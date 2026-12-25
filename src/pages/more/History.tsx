@@ -1,0 +1,53 @@
+import { Undo2 } from "lucide-react";
+import { useState } from "react";
+import type { HistoryEvent } from "../../../shared/types";
+import { t } from "../../i18n";
+import { useApp } from "../../lib/api";
+import { eventText } from "../../lib/events";
+import { dateTime } from "../../lib/format";
+import { eventIcon } from "../../lib/icons";
+import { Button, Card, Confirm, IconTile, Muted, Note, Row } from "../../ui";
+
+/** Последние действия и отмена самого последнего. */
+export function History() {
+  const { s, act } = useApp();
+  const [asking, setAsking] = useState<HistoryEvent | null>(null);
+  const last = s.events.find((e) => e.can_undo && !e.undone);
+  return (
+    <>
+      {last && (
+        <Button icon={Undo2} onClick={() => setAsking(last)}>
+          {t("more.undo")}
+        </Button>
+      )}
+      <Card>
+        {!s.events.length && <Muted>{t("empty")}</Muted>}
+        {s.events.map((e) => (
+          <Row key={e.seq}>
+            <IconTile icon={eventIcon(e.type)} />
+            <div className={`min-w-0 flex-1 break-words font-medium ${e.undone ? "text-muted line-through" : ""}`}>
+              {eventText(e)}
+              <Muted>
+                {e.user} · {dateTime(e.at)}
+                {e.undone ? ` · ${t("more.undone")}` : ""}
+              </Muted>
+            </div>
+          </Row>
+        ))}
+      </Card>
+      {asking && (
+        <Confirm
+          icon={Undo2}
+          title={t("more.undoTitle")}
+          submit={t("more.undoDo")}
+          cancel={t("more.undoKeep")}
+          onClose={() => setAsking(null)}
+          onConfirm={() => act("undo", { seq: asking.seq })}
+        >
+          <p className="font-semibold">{eventText(asking)}</p>
+          <Note>{t("more.undoHint")}</Note>
+        </Confirm>
+      )}
+    </>
+  );
+}

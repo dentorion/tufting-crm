@@ -1,0 +1,222 @@
+import { Check, Package, PackagePlus, Palette, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { type Kind, KINDS } from "../../../shared/domain";
+import type { Purchase, PurchaseItem } from "../../../shared/types";
+import { t } from "../../i18n";
+import { newId, useApp } from "../../lib/api";
+import { day, qty, today, zl } from "../../lib/format";
+import { kindIcon } from "../../lib/icons";
+import { productOf, yarnName } from "../../lib/stock";
+import { Button, Confirm, Field, IconButton, KindOptions, Note, Select, Sheet } from "../../ui";
+import { ItemLine, itemsTotal } from "./ItemLine";
+import { ItemFields, readItemFields } from "./ItemFields";
+
+/** Одно окно и для новой закупки, и для правки. Каждый товар записывается сразу. */
+export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onClose: () => void }) {
+  const { s, act } = useApp();
+  const [purchaseId] = useState(() => purchase?.id ?? newId());
+  const saved = s.purchases.find((p) => p.id === purchaseId),
+    items = saved?.items ?? [];
+
+  const [kind, setKind] = useState<Kind>("yarn"),
+    // Для каждого вида помним выбранный товар. Пустая строка: новый.
+    [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}),
+    [editing, setEditing] = useState<PurchaseItem | null>(null);
+  // round меняется после каждого товара и очищает поля. dirty: в них уже что-то ввели.
+  const [round, setRound] = useState(0),
+    [dirty, setDirty] = useState(false),
+    [removing, setRemoving] = useState<{ item: PurchaseItem; name: string; hint: string } | null>(null);
+
+  const panel = useRef<HTMLElement>(null);
+  useEffect(() => {
+    if (editing) panel.current?.scrollIntoView({ block: "start" });
+  }, [editing]);
+
+  const isYarn = kind === "yarn";
+  const options = isYarn
+    ? s.yarns.map((y) => ({ id: y.id, name: yarnName(y) }))
+    : s.materials.filter((m) => m.kind === kind);
+  const id = picked[kind] ?? options[0]?.id ?? "";
+  /** Правим товар, не меняя вид. */
+  const old = editing && productOf(s, editing).kind === kind ? editing : null;
+  /** И сам товар тот же, поэтому можно поправить и его описание. */
+  const same = old && id && (old.yarn_id ?? old.material_id) === id;
+
+  const reset = () => {
+    setEditing(null);
+    setDirty(false);
+    setRound((n) => n + 1);
+  };
+  const edit = (i: PurchaseItem) => {
+    const k = productOf(s, i).kind;
+    reset();
+    setKind(k);
+    setPicked({ ...picked, [k]: i.yarn_id ?? i.material_id! });
+    setEditing(i);
+  };
+  const remove = async (i: PurchaseItem) => {
+    await act("item.remove", { item_id: i.id });
+    if (editing?.id === i.id) reset();
+  };
+  // Текст готовим заранее: сразу после удаления товара в данных уже нет.
+  const askRemove = (i: PurchaseItem) => {
+    const { kind, name } = productOf(s, i),
+      hint = t("buy.removeHint", { q: qty(kind, i.qty), p: zl(i.total) });
+    setRemoving({ item: i, name, hint: items.length === 1 ? `${hint} ${t("buy.removeLast")}` : hint });
+  };
+
+  const save = async (f: Record<string, string>, button: string) => {
+    const head = { purchase_id: purchaseId, date: f.date, shop_id: f.shop || null };
+    if (button !== "item" && items.length && !dirty) {
+      const headChanged = saved && (saved.bought_on !== head.date || saved.shop_id !== head.shop_id);
+      if (headChanged) await act("purchase.edit", head);
+      return;
+    }
+    const item = { ...readItemFields(f, kind), [isYarn ? "yarn_id" : "material_id"]: id || null };
+    await act(editing ? "item.edit" : "item.add", { ...head, ...item, kind, item_id: editing?.id });
+    // После новой пряжи снова предлагаем новую: обычно в закупке несколько цветов.
+    setPicked({ ...picked, [kind]: id });
+    reset();
+    if (button === "item") return "stay";
+  };
+
+  return (
+    <>
+      <Sheet
+        icon={ShoppingCart}
+        title={purchase ? t("buy.edit", { d: day(saved?.bought_on ?? purchase.bought_on) }) : t("buy.new")}
+        submit={t("buy.done")}
+        cancel={t(items.length ? "close" : "cancel")}
+        lax={items.length > 0 && !dirty}
+        onClose={onClose}
+        onSubmit={save}
+      >
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={t("f.date")} name="date" type="date" defaultValue={purchase?.bought_on ?? today()} />
+          <Select label={t("f.shop")} name="shop" defaultValue={purchase?.shop_id ?? ""}>
+            <option value="">{t("f.none")}</option>
+            {s.shops.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.name}
+              </option>
+            ))}
+          </Select>
+        </div>
+        {items.length > 0 && <SavedItems items={items} editingId={editing?.id} onEdit={edit} onRemove={askRemove} />}
+        <section
+          ref={panel}
+          aria-label={t(editing ? "buy.editItem" : "buy.newItem")}
+          className={`space-y-4 rounded-2xl border p-4 ${editing ? "border-accent" : "border-line"}`}
+          onInput={(e) => {
+            if (e.target instanceof HTMLInputElement) setDirty(true);
+          }}
+        >
+          <h3 className="flex items-center gap-2 font-semibold">
+            {editing ? (
+              <Pencil aria-hidden className="size-4 text-accent" />
+            ) : (
+              <PackagePlus aria-hidden className="size-[18px] text-accent" />
+            )}
+            {t(editing ? "buy.editItem" : "buy.newItem")}
+          </h3>
+          <Select
+            label={t("f.what")}
+            icon={kindIcon[kind]}
+            value={kind}
+            onChange={(e) => setKind(e.target.value as Kind)}
+          >
+            <KindOptions kinds={KINDS} />
+          </Select>
+          {options.length > 0 && (
+            <Select
+              label={t(isYarn ? "yarn.which" : "f.material")}
+              icon={isYarn ? Palette : Package}
+              value={id}
+              onChange={(e) => setPicked({ ...picked, [kind]: e.target.value })}
+            >
+              {options.map((o) => (
+                <option key={o.id} value={o.id}>
+                  {o.name}
+                </option>
+              ))}
+              <option value="">+ {t(isYarn ? "yarn.new" : "f.newMaterial")}</option>
+            </Select>
+          )}
+          <ItemFields
+            key={`${round} ${kind} ${same}`}
+            kind={kind}
+            isNew={!id}
+            yarn={same ? s.yarns.find((y) => y.id === id) : undefined}
+            material={same ? s.materials.find((m) => m.id === id) : undefined}
+            old={old}
+          />
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="submit"
+              value="item"
+              icon={editing ? Check : Plus}
+              className="flex-1 whitespace-nowrap border-accent! text-accent"
+            >
+              {t(editing ? "buy.saveItem" : "buy.addItem")}
+            </Button>
+            {editing && (
+              <Button className="flex-1 whitespace-nowrap" onClick={reset}>
+                {t("buy.stopEdit")}
+              </Button>
+            )}
+          </div>
+        </section>
+      </Sheet>
+      {removing && (
+        <Confirm
+          title={t("del.title", { name: removing.name })}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => remove(removing.item)}
+        >
+          <Note danger>{removing.hint}</Note>
+        </Confirm>
+      )}
+    </>
+  );
+}
+
+/** Товары, которые уже записаны в эту закупку. */
+function SavedItems({
+  items,
+  editingId,
+  onEdit,
+  onRemove,
+}: {
+  items: PurchaseItem[];
+  editingId?: string;
+  onEdit: (i: PurchaseItem) => void;
+  onRemove: (i: PurchaseItem) => void;
+}) {
+  const { s } = useApp();
+  return (
+    <section aria-live="polite" aria-label={t("buy.inside")} className="rounded-2xl border border-line px-4 py-2">
+      <div className="flex items-center justify-between py-2">
+        <h3 className="font-semibold">
+          {t("buy.inside")} · {items.length}
+        </h3>
+        <span className="text-lg font-bold text-accent">{zl(itemsTotal(items))}</span>
+      </div>
+      {items.map((i) => {
+        const { name } = productOf(s, i);
+        return (
+          <div
+            key={i.id}
+            className={`-mx-2 rounded-xl border-t border-line px-2 ${editingId === i.id ? "bg-accent/10" : ""}`}
+          >
+            <ItemLine item={i}>
+              <span className="flex shrink-0">
+                <IconButton icon={Pencil} label={t("buy.itemEdit", { name })} onClick={() => onEdit(i)} />
+                <IconButton danger icon={Trash2} label={t("buy.itemRemove", { name })} onClick={() => onRemove(i)} />
+              </span>
+            </ItemLine>
+          </div>
+        );
+      })}
+    </section>
+  );
+}

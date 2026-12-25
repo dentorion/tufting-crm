@@ -1,0 +1,184 @@
+// Строки таблиц из schema.sql и ответ сервера. Менять вместе со схемой.
+import type { CanvasStage, Kind, MaterialKind, RugStage, RugStep, ShopPlatform, WriteOffReason } from "./domain";
+
+export type User = { id: string; name: string; timezone: string | null };
+export type Platform = { id: string; name: string; removed: number };
+export type Status = { id: string; name: string; stage: RugStep; system: number; sort: number };
+export type Brand = { id: string; name: string };
+export type YarnModel = { id: string; brand_id: string; name: string };
+export type Yarn = {
+  id: string;
+  brand: string;
+  model: string;
+  color: string;
+  hex: string;
+  skein_g: number;
+  skein_m: number;
+};
+export type MaterialRow = { id: string; kind: MaterialKind; name: string };
+export type Shop = {
+  id: string;
+  name: string;
+  url: string;
+  platform: ShopPlatform;
+  /** Виды материалов через запятую. */
+  kinds: string;
+  comment: string;
+};
+export type PurchaseRow = { id: string; bought_on: string; shop_id: string | null };
+export type PurchaseItem = {
+  id: string;
+  purchase_id: string;
+  yarn_id: string | null;
+  material_id: string | null;
+  /** Пряжа в мотках, клей-основа в банках, остальное в единицах склада. */
+  qty: number;
+  total: number;
+  /** Вес клея в одной банке без тары. Только у клея-основы. */
+  can_g: number | null;
+};
+type Size = { width_cm: number; length_cm: number; work_w_cm: number; work_l_cm: number };
+export type Frame = Size & { id: string; name: string; removed: number };
+export type CanvasRow = Size & {
+  id: string;
+  frame_id: string;
+  number: number;
+  stretched_on: string;
+  stage: CanvasStage;
+  mockup: string | null;
+};
+/** glue_g: сколько клея-основы уже записано на полотно. */
+export type Canvas = CanvasRow & { glue_g: number };
+export type RugRow = {
+  id: string;
+  canvas_id: string;
+  name: string;
+  width_cm: number;
+  length_cm: number;
+  stage: RugStage;
+  has_backing: number;
+  scrap_backing: number;
+  /** Когда приклеили ткань. По этому времени позже можно разделить банку спрея между коврами. */
+  backed_at: string | null;
+  listed: number;
+  list_price: number | null;
+  status_id: string | null;
+};
+export type Sale = {
+  id: string;
+  rug_id: string;
+  price: number;
+  sold_on: string;
+  platform: string | null;
+  fee: number | null;
+  shipping: number | null;
+  comment: string;
+  returned_on: string | null;
+  return_comment: string;
+};
+export type Skein = {
+  id: string;
+  yarn_id: string;
+  full_g: number;
+  weight_g: number;
+  state: "shelf" | "rug" | "used";
+  rug_id: string | null;
+};
+export type SkeinRow = Skein & { item_id: string | null; cost: number };
+/** Банка клея-основы. tare_g: вес пустой банки, известен после первого взвешивания. */
+export type GlueCan = {
+  id: string;
+  material_id: string;
+  item_id: string;
+  full_g: number;
+  left_g: number;
+  tare_g: number | null;
+};
+export type YarnUsage = {
+  id: string;
+  skein_id: string;
+  rug_id: string | null;
+  grams: number;
+  cost: number;
+  seq: number | null;
+};
+export type Move = {
+  id: string;
+  material_id: string;
+  qty: number;
+  cost: number;
+  canvas_id: string | null;
+  rug_id: string | null;
+  item_id: string | null;
+  seq: number | null;
+};
+export type Minimum = {
+  id: string;
+  yarn_id: string | null;
+  material_id: string | null;
+  min_qty: number;
+  order_qty: number | null;
+};
+
+export type Material = MaterialRow & { qty: number };
+export type Rug = RugRow & { sold_price: number | null; sold_on: string | null; yarn_g: number; cost: number };
+export type Purchase = PurchaseRow & { items: PurchaseItem[] };
+/** Запись истории. В data лежат подробности действия для подписи: у каждого типа свои. */
+export type HistoryEvent = {
+  seq: number;
+  at: string;
+  user: string;
+  type: string;
+  data: EventData;
+  undone: number;
+  can_undo: number;
+};
+export type EventData = Partial<{
+  type: string;
+  kind: Kind;
+  qty: number;
+  price: number;
+  date: string;
+  number: number;
+  has_backing: boolean;
+}> &
+  Record<string, string | number | boolean | null | undefined>;
+/** Строка журнала списаний. type — действие, которым списали. Пряжа и клей-основа в граммах. date и reason есть только у ручных. */
+export type WriteOff = {
+  id: string;
+  seq: number;
+  at: string;
+  user: string;
+  type: string;
+  date: string | null;
+  reason: WriteOffReason | null;
+  comment: string;
+  yarn_id: string | null;
+  material_id: string | null;
+  canvas_id: string | null;
+  rug_id: string | null;
+  qty: number;
+};
+
+/** Всё, что нужно экранам. Сервер отдаёт это целиком после каждого действия. */
+export type State = {
+  yarn_price_100g: number | null;
+  users: User[];
+  platforms: Platform[];
+  statuses: Status[];
+  brands: Brand[];
+  models: YarnModel[];
+  frames: Frame[];
+  yarns: Yarn[];
+  skeins: Skein[];
+  materials: Material[];
+  glue_cans: GlueCan[];
+  shops: Shop[];
+  purchases: Purchase[];
+  canvases: Canvas[];
+  rugs: Rug[];
+  sales: Sale[];
+  minimums: Minimum[];
+  writeoffs: WriteOff[];
+  events: HistoryEvent[];
+};

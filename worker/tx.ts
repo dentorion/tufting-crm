@@ -1,39 +1,96 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
+import type {
+  Brand,
+  CanvasRow,
+  Frame,
+  GlueCan,
+  MaterialRow,
+  Minimum,
+  Move,
+  Platform,
+  PurchaseItem,
+  PurchaseRow,
+  RugRow,
+  Sale,
+  Shop,
+  SkeinRow,
+  Status,
+  Yarn,
+  YarnModel,
+  YarnUsage,
+} from "../shared/types";
+import { AppError } from "./errors";
 
-export type Row = Record<string, string | number | null>;
-export type Table = "frames" | "yarns" | "materials" | "shops" | "purchases" | "purchase_items" | "canvases" | "rugs" | "skeins" | "yarn_usage" | "moves";
+/** Таблицы, которые меняют действия. */
+export type Tables = {
+  frames: Frame;
+  yarns: Yarn;
+  materials: MaterialRow;
+  shops: Shop;
+  purchases: PurchaseRow;
+  purchase_items: PurchaseItem;
+  canvases: CanvasRow;
+  rugs: RugRow;
+  skeins: SkeinRow;
+  yarn_usage: YarnUsage;
+  moves: Move;
+  glue_cans: GlueCan;
+  sales: Sale;
+  minimums: Minimum;
+  platforms: Platform;
+  statuses: Status;
+  brands: Brand;
+  models: YarnModel;
+};
+type Table = keyof Tables;
+type Row = Record<string, string | number | null>;
 // before = null: строку создали. gone: строку удалили, before хранит её целиком.
 type Undo = { t: Table; id: string; before: Row | null; gone?: true };
-
-export class AppError extends Error {
-  constructor(public code: string) { super(code); }
-}
 
 /** Копит изменения и записывает их одним пакетом вместе с событием истории. */
 export class Tx {
   private stmts: D1PreparedStatement[] = [];
   private undo: Undo[] = [];
-  constructor(public db: D1Database, private seq: number, private userId: string) {}
+  constructor(
+    public db: D1Database,
+    readonly seq: number,
+    private userId: string,
+  ) {}
 
   static async open(db: D1Database, userId: string) {
     const last = await db.prepare("SELECT COALESCE(MAX(seq),0) AS n FROM events").first<{ n: number }>();
     return new Tx(db, (last?.n ?? 0) + 1, userId);
   }
 
-  async get(t: Table, id: unknown): Promise<any> {
-    const row = typeof id === "string" ? await this.db.prepare(`SELECT * FROM ${t} WHERE id = ?`).bind(id).first() : null;
+  async get<T extends Table>(t: T, id: unknown): Promise<Tables[T]> {
+    const row =
+      typeof id === "string"
+        ? await this.db.prepare(`SELECT * FROM ${t} WHERE id = ?`).bind(id).first<Tables[T]>()
+        : null;
     if (!row) throw new AppError("not_found");
     return row;
   }
 
-  private put(t: Table, row: Row) {
-    const cols = Object.keys(row);
-    this.stmts.push(this.db.prepare(`INSERT INTO ${t} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`).bind(...Object.values(row)));
+  /** Есть ли хоть одна строка по запросу. */
+  async exists(sql: string, ...params: (string | number | null)[]): Promise<boolean> {
+    return !!(await this.db
+      .prepare(sql)
+      .bind(...params)
+      .first());
   }
 
-  insert(t: Table, row: Row): string {
-    const id = (row.id as string) ?? crypto.randomUUID();
-    this.put(t, { ...row, id });
+  private put(t: Table, row: Row) {
+    const cols = Object.keys(row);
+    this.stmts.push(
+      this.db
+        .prepare(`INSERT INTO ${t} (${cols.join(",")}) VALUES (${cols.map(() => "?").join(",")})`)
+        .bind(...Object.values(row)),
+    );
+  }
+
+  insert<T extends Table>(t: T, row: Partial<Tables[T]>): string {
+    const id = row.id ?? crypto.randomUUID();
+    this.put(t, { ...row, id } as Row);
     this.undo.push({ t, id, before: null });
     return id;
   }
@@ -47,24 +104,38 @@ export class Tx {
   }
 
   private set(t: Table, id: string, patch: Row) {
-    this.stmts.push(this.db.prepare(`UPDATE ${t} SET ${Object.keys(patch).map((c) => `${c} = ?`).join(",")} WHERE id = ?`).bind(...Object.values(patch), id));
+    const assignments = Object.keys(patch)
+      .map((c) => `${c} = ?`)
+      .join(",");
+    this.stmts.push(this.db.prepare(`UPDATE ${t} SET ${assignments} WHERE id = ?`).bind(...Object.values(patch), id));
   }
 
-  update(t: Table, row: Row, patch: Row) {
-    const before = Object.fromEntries(Object.keys(patch).map((c) => [c, row[c]]));
-    this.set(t, row.id as string, patch);
-    this.undo.push({ t, id: row.id as string, before });
+  update<T extends Table>(t: T, row: Tables[T], patch: Partial<Tables[T]>) {
+    const before = Object.fromEntries(Object.keys(patch).map((c) => [c, (row as Row)[c]]));
+    this.set(t, row.id, patch as Row);
+    this.undo.push({ t, id: row.id, before });
   }
 
   async commit(type: string, data: object, canUndo = true) {
-    const event = this.db.prepare("INSERT INTO events (seq, at, user_id, type, data, undo) VALUES (?,?,?,?,?,?)")
-      .bind(this.seq, new Date().toISOString(), this.userId, type, JSON.stringify(data), canUndo ? JSON.stringify(this.undo) : null);
+    const event = this.db
+      .prepare("INSERT INTO events (seq, at, user_id, type, data, undo) VALUES (?,?,?,?,?,?)")
+      .bind(
+        this.seq,
+        new Date().toISOString(),
+        this.userId,
+        type,
+        JSON.stringify(data),
+        canUndo ? JSON.stringify(this.undo) : null,
+      );
     await this.db.batch([event, ...this.stmts]);
   }
 
   /** Отменяет последнее ещё не отменённое действие. Только последнее: иначе остатки разойдутся. */
-  async revertLast(expected: number) {
-    const ev = await this.db.prepare("SELECT seq, type, data, undo FROM events WHERE undone = 0 AND undo IS NOT NULL ORDER BY seq DESC LIMIT 1")
+  async revertLast(expected: unknown) {
+    const ev = await this.db
+      .prepare(
+        "SELECT seq, type, data, undo FROM events WHERE undone = 0 AND undo IS NOT NULL ORDER BY seq DESC LIMIT 1",
+      )
       .first<{ seq: number; type: string; data: string; undo: string }>();
     if (!ev || ev.seq !== expected) throw new AppError("undo_stale");
     for (const u of (JSON.parse(ev.undo) as Undo[]).reverse()) {

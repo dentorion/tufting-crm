@@ -1,8 +1,8 @@
 {
   "compilerOptions": {
     "target": "ES2023", "lib": ["ES2023", "DOM", "DOM.Iterable"], "module": "ESNext",
-    "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noEmit": true,
+    "moduleResolution": "bundler", "jsx": "react-jsx", "strict": true, "noEmit": true, "allowImportingTsExtensions": true,
     "skipLibCheck": true, "noUnusedLocals": true, "types": ["vite/client", "node"]
   },
-  "include": ["src", "worker"]
+  "include": ["src", "shared", "worker"]
 }

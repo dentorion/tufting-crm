@@ -1,0 +1,133 @@
+import type { LucideIcon } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { Yarn } from "../../shared/types";
+import { zl } from "../lib/format";
+
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
+  /** Главное действие экрана. */
+  primary?: boolean;
+  /** Важное, но не главное: янтарный текст на приглушённом фоне. */
+  soft?: boolean;
+  icon?: LucideIcon;
+};
+export function Button({ primary, soft, icon: Icon, className = "", children, ...p }: ButtonProps) {
+  const look = primary
+    ? "bg-accent text-on-accent hover:bg-accent-soft"
+    : soft
+      ? "bg-accent/15 text-accent hover:bg-accent/25"
+      : "border border-line bg-raised hover:border-muted";
+  return (
+    <button
+      type="button"
+      {...p}
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2 font-semibold transition active:scale-[.98] disabled:opacity-50 ${look} ${className}`}
+    >
+      {Icon && <Icon aria-hidden className="size-[18px] shrink-0" />}
+      {children}
+    </button>
+  );
+}
+
+/** Маленькая кнопка в строке списка: только иконка, название читает экранный диктор. */
+export function IconButton({
+  icon: Icon,
+  label,
+  danger,
+  onClick,
+}: {
+  icon: LucideIcon;
+  label: string;
+  danger?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      onClick={onClick}
+      className={`grid h-11 w-9 place-items-center rounded-lg text-muted ${danger ? "hover:bg-danger/10 hover:text-danger" : "hover:bg-raised hover:text-ink"}`}
+    >
+      <Icon aria-hidden className="size-4" />
+    </button>
+  );
+}
+
+export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
+  <section className={`rounded-3xl border border-line bg-surface p-4 sm:p-5 ${className}`}>{children}</section>
+);
+
+export const Muted = ({ children }: { children: ReactNode }) => (
+  <div className="text-sm font-normal text-muted">{children}</div>
+);
+
+type Tone = "good" | "accent";
+export function IconTile({ icon: Icon, tone }: { icon: LucideIcon; tone?: Tone }) {
+  const color =
+    tone === "good" ? "bg-good/15 text-good" : tone === "accent" ? "bg-accent/15 text-accent" : "bg-raised text-muted";
+  return (
+    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}>
+      <Icon className="size-[18px]" />
+    </span>
+  );
+}
+
+export const Title = ({
+  icon,
+  tone,
+  right,
+  children,
+}: {
+  icon: LucideIcon;
+  tone?: Tone;
+  right?: ReactNode;
+  children: ReactNode;
+}) => (
+  <div className="flex items-center gap-3">
+    <IconTile icon={icon} tone={tone} />
+    <h2 className="flex-1 text-lg font-semibold leading-tight">{children}</h2>
+    {right}
+  </div>
+);
+
+export const Row = ({ children }: { children: ReactNode }) => (
+  <div className="flex items-center gap-3 border-b border-line py-3 last:border-0">{children}</div>
+);
+
+/** Крупная сумма: число главное, валюта мельче. */
+export function Money({ gr, className = "" }: { gr: number; className?: string }) {
+  const [, amount, unit] = /^(.*?)(\D*)$/.exec(zl(gr))!;
+  return (
+    <div className={`whitespace-nowrap font-bold tracking-tight ${className}`}>
+      {amount}
+      <span className="text-[0.5em] font-semibold">{unit}</span>
+    </div>
+  );
+}
+
+/** Название товара, у пряжи с образцом цвета. */
+export const ProductName = ({ name, yarn }: { name: string; yarn?: Yarn }) => (
+  <div className="flex items-center gap-2 font-medium">
+    {yarn && (
+      <span aria-hidden className="size-3.5 shrink-0 rounded border border-white/30" style={{ background: yarn.hex }} />
+    )}
+    <span className="min-w-0 break-words">{name}</span>
+  </div>
+);
+
+export const ErrorText = ({ children }: { children: string }) => (
+  <p role="alert" className="text-sm text-danger empty:hidden">
+    {children}
+  </p>
+);
+
+type PageTitleProps = { icon: LucideIcon; right?: ReactNode; children: ReactNode };
+/** Заголовок страницы с её иконкой из меню. right: кнопка у правого края. */
+export const PageTitle = ({ icon: Icon, right, children }: PageTitleProps) => (
+  <div className="flex min-h-11 items-center justify-between gap-3">
+    <h1 className="flex min-w-0 items-center gap-3 text-3xl font-bold">
+      <Icon aria-hidden className="size-8 shrink-0 text-accent" />
+      {children}
+    </h1>
+    {right}
+  </div>
+);

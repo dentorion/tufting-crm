@@ -1,5 +1,27 @@
--- Деньги: гроши. Вес: граммы. Ткани: см². Клей: мл. Баллончик: сотые доли. Палочки и инструменты: штуки.
-CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE);
+-- Деньги: гроши. Вес: граммы. Ткани: см². Клей-основа: граммы. Клей-спрей: сотые доли банки. Палочки и инструменты: штуки.
+-- timezone: имя пояса, например Europe/Warsaw. Пусто = как на устройстве.
+CREATE TABLE IF NOT EXISTS users (id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, timezone TEXT);
+
+-- Списки из «Настроек». Удалённая площадка остаётся в базе: на неё ссылаются старые продажи.
+CREATE TABLE IF NOT EXISTS platforms (id TEXT PRIMARY KEY, name TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0);
+INSERT OR IGNORE INTO platforms (id, name) VALUES
+  ('allegro','Allegro'), ('olx','OLX'), ('site','Сайт'), ('personal','Лично'), ('other','Другое');
+
+-- Статусы ковра. system = основной этап, его id равен stage: на нём держится учёт, поэтому его можно только переименовать.
+-- Остальные статусы уточняют свой этап.
+CREATE TABLE IF NOT EXISTS statuses (
+  id TEXT PRIMARY KEY, name TEXT NOT NULL,
+  stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','listed','sold')),
+  system INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0 -- порядок своих статусов внутри этапа
+);
+INSERT OR IGNORE INTO statuses (id, name, stage, system) VALUES
+  ('tufting','Набивается','tufting',1), ('tufted','Набит','tufted',1), ('wait_shear','Ждут стрижку','wait_shear',1),
+  ('shearing','На стрижке','shearing',1), ('ready','Готовые','ready',1), ('listed','В продаже','listed',1),
+  ('sold','Проданные','sold',1);
+
+-- Справочник пряжи: подсказывает фирму и модель при закупке.
+CREATE TABLE IF NOT EXISTS brands (id TEXT PRIMARY KEY, name TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY, brand_id TEXT NOT NULL REFERENCES brands(id), name TEXT NOT NULL);
 
 CREATE TABLE IF NOT EXISTS yarns (
   id TEXT PRIMARY KEY, brand TEXT NOT NULL, model TEXT NOT NULL, color TEXT NOT NULL, hex TEXT NOT NULL,
@@ -20,10 +42,11 @@ CREATE TABLE IF NOT EXISTS purchases (
   id TEXT PRIMARY KEY, bought_on TEXT NOT NULL, shop_id TEXT REFERENCES shops(id)
 );
 
--- Товары закупки: либо пряжа, либо материал.
+-- Товары закупки: либо пряжа, либо материал. can_g: вес клея в одной банке без тары, тогда qty это число банок.
 CREATE TABLE IF NOT EXISTS purchase_items (
   id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), yarn_id TEXT REFERENCES yarns(id),
-  material_id TEXT REFERENCES materials(id), qty INTEGER NOT NULL, total INTEGER NOT NULL
+  material_id TEXT REFERENCES materials(id), qty INTEGER NOT NULL, total INTEGER NOT NULL,
+  can_g INTEGER
 );
 CREATE INDEX IF NOT EXISTS purchase_items_purchase ON purchase_items(purchase_id);
 
@@ -33,11 +56,11 @@ CREATE TABLE IF NOT EXISTS frames (
   work_w_cm INTEGER NOT NULL, work_l_cm INTEGER NOT NULL, removed INTEGER NOT NULL DEFAULT 0
 );
 
--- Размеры скопированы с рамы в момент натяжки. torn = порвалось и списано вместе с коврами.
+-- Размеры скопированы с рамы в момент натяжки. glued = проклеено и снято с рамы. torn = порвалось и списано вместе с коврами.
 CREATE TABLE IF NOT EXISTS canvases (
   id TEXT PRIMARY KEY, frame_id TEXT NOT NULL REFERENCES frames(id), number INTEGER NOT NULL UNIQUE, stretched_on TEXT NOT NULL,
   width_cm INTEGER NOT NULL, length_cm INTEGER NOT NULL,
-  work_w_cm INTEGER NOT NULL, work_l_cm INTEGER NOT NULL, stage TEXT NOT NULL CHECK (stage IN ('tufting','glued','cut','torn')),
+  work_w_cm INTEGER NOT NULL, work_l_cm INTEGER NOT NULL, stage TEXT NOT NULL CHECK (stage IN ('tufting','glued','torn')),
   mockup TEXT -- имя файла макета в хранилище FILES
 );
 
@@ -47,8 +70,18 @@ CREATE TABLE IF NOT EXISTS rugs (
   stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','sold','scrapped')),
   -- Ткань могут приклеить после стрижки, перед продажей или уже после неё. listed = выставлен на площадках.
   has_backing INTEGER NOT NULL DEFAULT 0, scrap_backing INTEGER NOT NULL DEFAULT 0,
-  listed INTEGER NOT NULL DEFAULT 0, list_price INTEGER, sold_price INTEGER, sold_on TEXT
+  backed_at TEXT, -- когда приклеили ткань
+  listed INTEGER NOT NULL DEFAULT 0, list_price INTEGER,
+  status_id TEXT REFERENCES statuses(id) -- свой статус внутри этапа
 );
+
+-- Каждая продажа отдельно: после возврата (returned_on) ковёр можно продать снова. Действующая продажа у ковра одна.
+CREATE TABLE IF NOT EXISTS sales (
+  id TEXT PRIMARY KEY, rug_id TEXT NOT NULL REFERENCES rugs(id), price INTEGER NOT NULL, sold_on TEXT NOT NULL,
+  platform TEXT, fee INTEGER, shipping INTEGER, comment TEXT NOT NULL DEFAULT '',
+  returned_on TEXT, return_comment TEXT NOT NULL DEFAULT ''
+);
+CREATE UNIQUE INDEX IF NOT EXISTS sales_active ON sales(rug_id) WHERE returned_on IS NULL;
 
 -- Каждый моток отдельно: на полке, в наборе ковра или закончился.
 CREATE TABLE IF NOT EXISTS skeins (
@@ -58,18 +91,33 @@ CREATE TABLE IF NOT EXISTS skeins (
 );
 CREATE INDEX IF NOT EXISTS skeins_state ON skeins(state);
 
+-- Расход пряжи. rug_id пустой, если списали вручную. seq — событие, которым списали: там дата, автор и причина.
 CREATE TABLE IF NOT EXISTS yarn_usage (
-  id TEXT PRIMARY KEY, skein_id TEXT NOT NULL REFERENCES skeins(id), rug_id TEXT NOT NULL REFERENCES rugs(id),
-  grams INTEGER NOT NULL, cost INTEGER NOT NULL
+  id TEXT PRIMARY KEY, skein_id TEXT NOT NULL REFERENCES skeins(id), rug_id TEXT REFERENCES rugs(id),
+  grams INTEGER NOT NULL, cost INTEGER NOT NULL, seq INTEGER REFERENCES events(seq)
 );
 CREATE INDEX IF NOT EXISTS yarn_usage_rug ON yarn_usage(rug_id);
 
--- Остаток материала = сумма движений. Приход с плюсом (item_id = товар закупки), расход с минусом.
+-- Остаток материала = сумма движений. Приход с плюсом (item_id = товар закупки), расход с минусом (seq = событие, которым списали).
 CREATE TABLE IF NOT EXISTS moves (
   id TEXT PRIMARY KEY, material_id TEXT NOT NULL REFERENCES materials(id), qty INTEGER NOT NULL, cost INTEGER NOT NULL,
-  canvas_id TEXT REFERENCES canvases(id), rug_id TEXT REFERENCES rugs(id), item_id TEXT REFERENCES purchase_items(id)
+  canvas_id TEXT REFERENCES canvases(id), rug_id TEXT REFERENCES rugs(id), item_id TEXT REFERENCES purchase_items(id),
+  seq INTEGER REFERENCES events(seq)
 );
 CREATE INDEX IF NOT EXISTS moves_material ON moves(material_id);
+
+-- Банки клея-основы, каждая отдельно. Сумма left_g равна остатку клея в moves. tare_g: вес пустой банки, узнаём при первом взвешивании.
+CREATE TABLE IF NOT EXISTS glue_cans (
+  id TEXT PRIMARY KEY, material_id TEXT NOT NULL REFERENCES materials(id), item_id TEXT NOT NULL REFERENCES purchase_items(id),
+  full_g INTEGER NOT NULL, left_g INTEGER NOT NULL CHECK (left_g >= 0), tare_g INTEGER
+);
+CREATE INDEX IF NOT EXISTS glue_cans_item ON glue_cans(item_id);
+
+-- План закупки: на складе min_qty или меньше — пора заказать. Пряжа в мотках, клей-основа в банках, остальное в единицах склада.
+CREATE TABLE IF NOT EXISTS minimums (
+  id TEXT PRIMARY KEY, yarn_id TEXT UNIQUE REFERENCES yarns(id), material_id TEXT UNIQUE REFERENCES materials(id),
+  min_qty INTEGER NOT NULL, order_qty INTEGER, CHECK ((yarn_id IS NULL) <> (material_id IS NULL))
+);
 
 -- undo хранит, как вернуть всё назад. Номер seq заодно не даёт двум людям записать одновременно.
 CREATE TABLE IF NOT EXISTS events (

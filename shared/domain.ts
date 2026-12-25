@@ -1,0 +1,48 @@
+// Справочники, единицы и ограничения, общие для сервера и экранов.
+
+export const MATERIAL_KINDS = ["canvas", "backing", "glue", "spray", "stick", "tool"] as const;
+export type MaterialKind = (typeof MATERIAL_KINDS)[number];
+/** Всё, что бывает на складе. Пряжа учитывается мотками, остальное движениями. */
+export const KINDS = ["yarn", ...MATERIAL_KINDS] as const;
+export type Kind = (typeof KINDS)[number];
+
+export const SHOP_PLATFORMS = ["allegro", "aliexpress", "site", "offline", "other"] as const;
+export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
+/** У обычного магазина ссылки может не быть. */
+export const isShopLinkOptional = (platform: ShopPlatform) => platform === "offline" || platform === "other";
+
+export const WRITEOFF_REASONS = ["scraps", "defect", "lost", "fix", "other"] as const;
+export type WriteOffReason = (typeof WRITEOFF_REASONS)[number];
+
+/** В базе только целые числа: деньги в грошах, вес пряжи и клея-основы в граммах, площадь в см², клей-спрей в сотых долях штуки. */
+export const GROSZ_PER_ZLOTY = 100;
+export const GRAMS_PER_KG = 1_000;
+/** Сколько единиц базы в одной единице, которую вводит человек: м², штука, грамм. */
+export const UNIT: Record<Kind, number> = {
+  yarn: 1,
+  canvas: 10_000,
+  backing: 10_000,
+  glue: 1,
+  spray: 100,
+  stick: 1,
+  tool: 1,
+};
+/** Пряжу и клей-основу покупают и считают штуками (мотки, банки), а расходуют граммами. */
+export const isWeighed = (kind: Kind) => kind === "yarn" || kind === "glue";
+/** Ткани меряют площадью. */
+export const isCloth = (kind: Kind) => kind === "canvas" || kind === "backing";
+
+/** Основные этапы ковра по порядку. «В продаже» (listed) — готовый ковёр, который выставили на площадке. */
+export const RUG_STEPS = ["tufting", "tufted", "wait_shear", "shearing", "ready", "listed", "sold"] as const;
+export type RugStep = (typeof RUG_STEPS)[number];
+export type RugStage = Exclude<RugStep, "listed"> | "scrapped";
+export const stepOf = (rug: { stage: RugStage; listed: number }): RugStep | "scrapped" =>
+  rug.stage === "ready" && rug.listed ? "listed" : rug.stage;
+
+/** glued: проклеено, ковры ушли на стрижку, рама свободна. torn: порвалось и списано. */
+export type CanvasStage = "tufting" | "glued" | "torn";
+/** Полотно ещё натянуто. То же условие есть в запросе canvasOnFrame. */
+export const isOnFrame = (canvas: { stage: CanvasStage }) => canvas.stage === "tufting";
+
+/** Наибольшая длина текста. Экран не даёт ввести больше, сервер проверяет. */
+export const MAX_LENGTH = { name: 120, frameName: 60, userName: 60, comment: 200, url: 500, listName: 60 };

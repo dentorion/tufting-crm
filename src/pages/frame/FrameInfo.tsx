@@ -1,0 +1,81 @@
+import { Frame as FrameIcon, Trash2, TriangleAlert, Unlink } from "lucide-react";
+import { useState } from "react";
+import type { Canvas, Frame } from "../../../shared/types";
+import { t } from "../../i18n";
+import { useApp } from "../../lib/api";
+import { day } from "../../lib/format";
+import { rugsOf } from "../../lib/stock";
+import { Card, Menu, Muted, Note, Sheet } from "../../ui";
+import { CanvasSteps } from "./CanvasSteps";
+import { RemoveFrame } from "./FramesSheet";
+import { Mockup } from "./Mockup";
+
+/** Рама, полотно на ней и общие шаги полотна. На телефоне это шапка, на компьютере колонка, которая не уезжает. */
+export function FrameInfo({ frame, canvas }: { frame: Frame; canvas?: Canvas }) {
+  const rugs = rugsOf(useApp().s, canvas);
+  const [open, setOpen] = useState<"tear" | "remove" | null>(null);
+  // У полотна свой размер: раму могли изменить после натяжки.
+  const { width_cm: w, length_cm: l, work_w_cm: work_w, work_l_cm: work_l } = canvas ?? frame;
+  const close = () => setOpen(null);
+  return (
+    // На невысоком экране карточка прокручивается вместе со страницей, иначе её низ был бы не виден.
+    <Card className="space-y-4 lg:top-8 lg:[@media(min-height:52rem)]:sticky">
+      <div className="flex gap-4 lg:block lg:space-y-4">
+        {canvas ? (
+          <Mockup canvas={canvas} />
+        ) : (
+          <span
+            aria-hidden
+            className="grid size-20 shrink-0 place-items-center rounded-xl bg-raised text-muted lg:h-40 lg:w-full"
+          >
+            <FrameIcon className="size-7" />
+          </span>
+        )}
+        <div className="min-w-0 flex-1">
+          <div className="flex items-start justify-between gap-1">
+            <h2 className="min-w-0 flex-1 line-clamp-2 break-words text-lg font-semibold leading-snug lg:line-clamp-none lg:text-xl">
+              {frame.name}
+            </h2>
+            <Menu
+              label={`${t("frame.more")}: ${frame.name}`}
+              items={[
+                ...(canvas
+                  ? [{ icon: Unlink, label: t("frame.tear"), danger: true, onClick: () => setOpen("tear") }]
+                  : []),
+                ...(rugs.length
+                  ? []
+                  : [{ icon: Trash2, label: t("frames.removeThis"), danger: true, onClick: () => setOpen("remove") }]),
+              ]}
+            />
+          </div>
+          <Muted>{canvas ? t("home.canvas", { n: canvas.number }) : t("home.free")}</Muted>
+          {canvas && <Muted>{t("frame.date", { d: day(canvas.stretched_on) })}</Muted>}
+          <Muted>{t("frame.size", { w, l })}</Muted>
+          <Muted>{t("frame.work", { w: work_w, l: work_l })}</Muted>
+        </div>
+      </div>
+      {canvas && rugs.length > 0 && <CanvasSteps canvas={canvas} rugs={rugs} />}
+      {open === "tear" && canvas && <TearSheet canvas={canvas} rugCount={rugs.length} onClose={close} />}
+      {open === "remove" && <RemoveFrame frame={frame} onClose={close} />}
+    </Card>
+  );
+}
+
+function TearSheet({ canvas, rugCount, onClose }: { canvas: Canvas; rugCount: number; onClose: () => void }) {
+  const { act } = useApp();
+  return (
+    <Sheet
+      danger
+      icon={Unlink}
+      submitIcon={Trash2}
+      title={t("frame.tear")}
+      submit={t("frame.tearSubmit")}
+      onClose={onClose}
+      onSubmit={() => act("canvas.tear", { canvas_id: canvas.id })}
+    >
+      <Note danger icon={TriangleAlert}>
+        {t("frame.tearHint", { n: rugCount })}
+      </Note>
+    </Sheet>
+  );
+}
