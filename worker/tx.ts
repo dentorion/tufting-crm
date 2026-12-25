@@ -55,11 +55,17 @@ export class Tx {
     public db: D1Database,
     readonly seq: number,
     private userId: string,
+    private requestId: string | null,
   ) {}
 
-  static async open(db: D1Database, userId: string) {
+  static async open(db: D1Database, userId: string, requestId: string | null) {
     const last = await db.prepare("SELECT COALESCE(MAX(seq),0) AS n FROM events").first<{ n: number }>();
-    return new Tx(db, (last?.n ?? 0) + 1, userId);
+    return new Tx(db, (last?.n ?? 0) + 1, userId, requestId);
+  }
+
+  /** Этот запрос уже записан: экран повторил его, потому что не дождался ответа. */
+  async isRepeat(): Promise<boolean> {
+    return !!this.requestId && this.exists("SELECT 1 FROM requests WHERE id = ?", this.requestId);
   }
 
   async get<T extends Table>(t: T, id: unknown): Promise<Tables[T]> {
@@ -127,7 +133,10 @@ export class Tx {
         JSON.stringify(data),
         canUndo ? JSON.stringify(this.undo) : null,
       );
-    await this.db.batch([event, ...this.stmts]);
+    const request = this.requestId
+      ? [this.db.prepare("INSERT INTO requests (id) VALUES (?)").bind(this.requestId)]
+      : [];
+    await this.db.batch([event, ...request, ...this.stmts]);
   }
 
   /** Отменяет последнее ещё не отменённое действие. Только последнее: иначе остатки разойдутся. */

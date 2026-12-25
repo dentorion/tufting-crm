@@ -34,16 +34,18 @@ app.post("/api/timezone", async (c) => {
   return c.json(await readState(c.env.DB));
 });
 
-/** Выполняет изменение от имени пользователя и отдаёт свежие данные. */
+/** Выполняет изменение от имени пользователя и отдаёт свежие данные. Повтор того же запроса ничего не меняет. */
 async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
   const user = await c.env.DB.prepare("SELECT id FROM users WHERE id = ?")
     .bind(c.req.header("x-user") ?? "")
     .first<{ id: string }>();
   must(user, "no_user");
+  const requestId = c.req.header("x-request") ?? null;
   // Если кто-то записал раньше нас, номер события занят: перечитываем данные и пробуем снова.
   for (let attempt = 1; ; attempt++) {
     try {
-      await work(await Tx.open(c.env.DB, user.id));
+      const tx = await Tx.open(c.env.DB, user.id, requestId);
+      if (!(await tx.isRepeat())) await work(tx);
       return c.json(await readState(c.env.DB));
     } catch (e) {
       const taken = e instanceof Error && /UNIQUE constraint failed: events\.seq/.test(e.message);

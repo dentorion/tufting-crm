@@ -1,4 +1,5 @@
 // Вопросы к данным, которые задают разные экраны.
+import { isNewCan } from "../../shared/glue";
 import { isOnFrame, type Kind, KINDS, type MaterialKind, type RugStep, UNIT } from "../../shared/domain";
 import type { Canvas, Frame, GlueCan, Material, Minimum, Skein, State, Yarn } from "../../shared/types";
 
@@ -38,7 +39,6 @@ export const newCanGroups = (cans: GlueCan[]): GlueCan[][] => [
     .values(),
 ];
 export const openCans = (cans: GlueCan[]) => cans.filter((c) => !isNewCan(c));
-export const isNewCan = (c: GlueCan) => c.tare_g === null && c.left_g === c.full_g;
 /** Остаток материала в единицах плана закупки: клей-основу считаем банками. */
 export const materialUnits = (s: State, m: Material) =>
   m.kind === "glue" ? s.glue_cans.filter((c) => c.material_id === m.id).length : m.qty;

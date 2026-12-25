@@ -23,9 +23,9 @@ afterAll(() => dispose());
 /** Любая дата, если для теста она не важна. */
 export const d = "2026-12-24";
 
-/** Отправляет действие, как это делает экран. Ответ: новое состояние или { error }. */
-export async function act(type: string, body: object): Promise<any> {
-  const init = { method: "POST", headers: { "x-user": user }, body: JSON.stringify(body) };
+/** Отправляет действие, как это делает экран. Ответ: новое состояние или { error }. request: номер запроса, у повтора он прежний. */
+export async function act(type: string, body: object, request: string = crypto.randomUUID()): Promise<any> {
+  const init = { method: "POST", headers: { "x-user": user, "x-request": request }, body: JSON.stringify(body) };
   return (await app.request(`/api/act/${type}`, init, env)).json();
 }
 export const get = async (): Promise<any> => (await app.request("/api/state", {}, env)).json();

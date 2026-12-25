@@ -1,4 +1,5 @@
 import { MAX_LENGTH } from "../../shared/domain";
+import { sameName } from "../catalog";
 import { must } from "../errors";
 import { type Input, int, text } from "../input";
 import type { Tx } from "../tx";
@@ -10,11 +11,10 @@ const MAX_LENGTH_CM = 5_000;
 
 async function frameInput(tx: Tx, p: Input, ownId = "") {
   const name = text(p.name, MAX_LENGTH.frameName);
-  // Сравниваем здесь, а не в запросе: SQLite не умеет менять регистр кириллицы.
   const { results } = await tx.db
     .prepare("SELECT id, name FROM frames WHERE removed = 0")
     .all<{ id: string; name: string }>();
-  must(!results.some((f) => f.id !== ownId && f.name.toLowerCase() === name.toLowerCase()), "frame_name_taken");
+  must(!results.some((f) => f.id !== ownId && sameName(f.name, name)), "frame_name_taken");
   const row = {
     name,
     width_cm: int(p.width_cm, 1, MAX_WIDTH_CM),

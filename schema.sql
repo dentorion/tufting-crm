@@ -124,3 +124,6 @@ CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY, at TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), type TEXT NOT NULL,
   data TEXT NOT NULL, undo TEXT, undone INTEGER NOT NULL DEFAULT 0
 );
+
+-- Номера записанных запросов. Если ответ не дошёл и экран отправил то же ещё раз, второй раз не записываем.
+CREATE TABLE IF NOT EXISTS requests (id TEXT PRIMARY KEY);

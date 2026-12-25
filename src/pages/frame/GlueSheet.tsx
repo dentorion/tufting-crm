@@ -1,11 +1,11 @@
 import { PaintBucket, Plus, Scale, Trash2, Unlink2 } from "lucide-react";
 import { useState } from "react";
-import { weigh } from "../../../shared/glue";
+import { isNewCan, weigh } from "../../../shared/glue";
 import type { Canvas, GlueCan, State } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams, num, weight } from "../../lib/format";
-import { isNewCan, stepName } from "../../lib/stock";
+import { stepName } from "../../lib/stock";
 import { Button, Field, IconButton, Muted, Note, Select, Sheet } from "../../ui";
 
 /** Одна банка в проклейке. Вес вводят вместе с банкой. */
@@ -33,8 +33,11 @@ type GlueSheetProps = {
 /** Сколько клея ушло на полотно, видно по весу банки до и после. Записанный раньше клей второй раз не спрашиваем. */
 export function GlueSheet({ canvas, unframe, onClose }: GlueSheetProps) {
   const { s, act } = useApp();
+  const [picked, setUsed] = useState<Used[]>([]);
+  // Пока окно открыто, выбранную банку мог израсходовать другой человек.
+  const left = picked.filter((u) => s.glue_cans.some((c) => c.id === u.canId));
   // Начатые банки сервер отдаёт первыми: их и предлагаем.
-  const [used, setUsed] = useState<Used[]>(() => s.glue_cans.slice(0, 1).map(start));
+  const used = left.length ? left : s.glue_cans.slice(0, 1).map(start);
   const free = s.glue_cans.filter((c) => !used.some((u) => u.canId === c.id));
   const change = (i: number, patch: Partial<Used>) => setUsed(used.map((u, n) => (n === i ? { ...u, ...patch } : u)));
   const look = {

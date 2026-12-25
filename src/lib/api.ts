@@ -2,14 +2,28 @@ import { createContext, useContext, useState } from "react";
 import type { State, User } from "../../shared/types";
 import { type Key, t } from "../i18n";
 
+/** Столько помним действие без ответа. Позже такое же считаем новым. */
+const RETRY_MS = 5 * 60_000;
+/** Ответ не пришёл, но сервер мог успеть записать. Повтор уходит с тем же номером, и второй раз он не запишется.
+ *  Файлы не сравниваем: повторная загрузка картинки учёт не меняет. */
+let unanswered: { action: string; id: string; at: number } | null = null;
+
+function requestId(action: string): string {
+  if (unanswered?.action === action && Date.now() - unanswered.at < RETRY_MS) return unanswered.id;
+  return newId();
+}
+
 /** Без body читает данные, с body отправляет действие или файл. */
 export async function request(path: string, body?: object | Blob, user = ""): Promise<State> {
-  const isFile = body instanceof Blob;
+  const isFile = body instanceof Blob,
+    content = isFile ? body : JSON.stringify(body);
+  const action = `${user} ${path} ${content}`,
+    id = isFile ? newId() : requestId(action);
   const options: RequestInit = body
     ? {
         method: "POST",
-        headers: { "content-type": isFile ? body.type : "application/json", "x-user": user },
-        body: isFile ? body : JSON.stringify(body),
+        headers: { "content-type": isFile ? body.type : "application/json", "x-user": user, "x-request": id },
+        body: content,
       }
     : {};
   let res: Response, json: unknown;
@@ -17,8 +31,10 @@ export async function request(path: string, body?: object | Blob, user = ""): Pr
     res = await fetch(`/api/${path}`, options);
     json = await res.json();
   } catch {
+    if (body && !isFile) unanswered = { action, id, at: Date.now() };
     throw new Error(t("err.network"));
   }
+  if (body) unanswered = null;
   if (!res.ok) throw new Error(t(`err.${(json as { error: string }).error}` as Key));
   return json as State;
 }

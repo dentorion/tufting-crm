@@ -1,9 +1,10 @@
 import { type Kind, KINDS, MAX_LENGTH } from "../../shared/domain";
+import { isNewCan } from "../../shared/glue";
 import type { PurchaseItem, YarnUsage } from "../../shared/types";
 import { must } from "../errors";
 import { bad, date, type Input, int, oneOf, text } from "../input";
 import { catalogued } from "../catalog";
-import { addCan, cansOf, untouchedCan } from "../glue";
+import { addCan, cansOf } from "../glue";
 import { addSkein, movesOf, recost, share, skeinsBy, stockOut, untouched, yarnCost, yarnName } from "../stock";
 import type { Tx } from "../tx";
 import type { Actions } from "./types";
@@ -153,7 +154,7 @@ async function recostUsage(tx: Tx, skeinId: string, cost: number, full_g: number
 /** Правка купленных банок: вес нетто и количество. Трогать можно только те, из которых ещё не брали. */
 async function editCans(tx: Tx, item: PurchaseItem, qty: number, can_g: number) {
   const cans = await cansOf(tx, item.id),
-    fresh = cans.filter(untouchedCan),
+    fresh = cans.filter(isNewCan),
     extra = Math.max(0, cans.length - qty);
   if (can_g !== item.can_g) must(fresh.length === cans.length, "can_g_used");
   must(fresh.length >= extra, "item_used");

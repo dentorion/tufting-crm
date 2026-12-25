@@ -27,13 +27,15 @@ import {
 /** Вкладка «План закупки»: что пора заказать и все заданные минимумы. */
 export function Plan() {
   const { s, act } = useApp();
-  const [open, setOpen] = useState<Minimum | "new" | null>(null),
+  // "new" или номер правила, которое правят.
+  const [open, setOpen] = useState<string | null>(null),
     [removing, setRemoving] = useState<PlanLine | null>(null);
   const lines = s.minimums.map((m) => planLine(s, m)),
     low = lines.filter((l) => l.low),
     enough = lines.filter((l) => !l.low);
+  const editing = s.minimums.find((m) => m.id === open);
   const row = (l: PlanLine) => (
-    <PlanRow key={l.rule.id} line={l} onEdit={() => setOpen(l.rule)} onRemove={() => setRemoving(l)} />
+    <PlanRow key={l.rule.id} line={l} onEdit={() => setOpen(l.rule.id)} onRemove={() => setRemoving(l)} />
   );
   return (
     <div className="space-y-4">
@@ -58,7 +60,7 @@ export function Plan() {
         </Card>
       )}
       {open === "new" && <AddSheet onClose={() => setOpen(null)} />}
-      {open && open !== "new" && <EditSheet rule={open} onClose={() => setOpen(null)} />}
+      {editing && <EditSheet rule={editing} onClose={() => setOpen(null)} />}
       {removing && (
         <Confirm
           title={t("plan.removeTitle", { name: removing.name })}

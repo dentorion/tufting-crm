@@ -21,7 +21,9 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
   const [kind, setKind] = useState<Kind>("yarn"),
     // Для каждого вида помним выбранный товар. Пустая строка: новый.
     [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}),
-    [editing, setEditing] = useState<PurchaseItem | null>(null);
+    [editingId, setEditingId] = useState<string | null>(null);
+  // Ищем среди записанных: пока окно открыто, товар мог удалить другой человек.
+  const editing = items.find((i) => i.id === editingId) ?? null;
   // round меняется после каждого товара и очищает поля. dirty: в них уже что-то ввели.
   const [round, setRound] = useState(0),
     [dirty, setDirty] = useState(false),
@@ -29,21 +31,23 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
 
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
-    if (editing) panel.current?.scrollIntoView({ block: "start" });
-  }, [editing]);
+    if (editingId) panel.current?.scrollIntoView({ block: "start" });
+  }, [editingId]);
 
   const isYarn = kind === "yarn";
   const options = isYarn
     ? s.yarns.map((y) => ({ id: y.id, name: yarnName(y) }))
     : s.materials.filter((m) => m.kind === kind);
-  const id = picked[kind] ?? options[0]?.id ?? "";
+  // Выбранного товара уже нет, если его строку удалили: тогда предлагаем первый из списка.
+  const isKnown = picked[kind] === "" || options.some((o) => o.id === picked[kind]);
+  const id = (isKnown ? picked[kind] : options[0]?.id) ?? "";
   /** Правим товар, не меняя вид. */
   const old = editing && productOf(s, editing).kind === kind ? editing : null;
   /** И сам товар тот же, поэтому можно поправить и его описание. */
   const same = old && id && (old.yarn_id ?? old.material_id) === id;
 
   const reset = () => {
-    setEditing(null);
+    setEditingId(null);
     setDirty(false);
     setRound((n) => n + 1);
   };
@@ -52,11 +56,11 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
     reset();
     setKind(k);
     setPicked({ ...picked, [k]: i.yarn_id ?? i.material_id! });
-    setEditing(i);
+    setEditingId(i.id);
   };
   const remove = async (i: PurchaseItem) => {
     await act("item.remove", { item_id: i.id });
-    if (editing?.id === i.id) reset();
+    if (editingId === i.id) reset();
   };
   // Текст готовим заранее: сразу после удаления товара в данных уже нет.
   const askRemove = (i: PurchaseItem) => {

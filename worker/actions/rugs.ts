@@ -1,8 +1,8 @@
-import { MAX_LENGTH, stepOf } from "../../shared/domain";
+import { isOnFrame, MAX_LENGTH, stepOf } from "../../shared/domain";
 import { settle } from "../../shared/returns";
 import type { RugRow, SkeinRow } from "../../shared/types";
 import { must } from "../errors";
-import { bad, type Input, int, optionalText, text, uniqueList } from "../input";
+import { bad, type Input, int, optionalText, text, uniqueList, uniqueRecords } from "../input";
 import { consume, useYarn } from "../stock";
 import type { Tx } from "../tx";
 import { isGlued, moveRug } from "../workshop";
@@ -43,6 +43,13 @@ async function takenSkeins(tx: Tx, rug: RugRow, yarnId: unknown): Promise<SkeinR
   return results;
 }
 
+/** Ковёр отдаёт моток, в котором осталось left граммов: разница ушла в ковёр. to: какому ковру передан остаток. */
+function giveBack(tx: Tx, rug: RugRow, s: SkeinRow, left: number, to: string | null = null) {
+  const rug_id = left ? to : null;
+  if (left < s.weight_g) useYarn(tx, s, s.weight_g - left, rug.id);
+  tx.update("skeins", s, { weight_g: left, state: !left ? "used" : rug_id ? "rug" : "shelf", rug_id });
+}
+
 const leftovers = (v: unknown): number[] =>
   Array.isArray(v) && v.length <= MAX_SKEINS_AT_ONCE ? v.map((grams) => int(grams, 1)) : bad();
 
@@ -62,7 +69,7 @@ export const rugActions: Actions = {
 
   async "rug.add"(tx, p) {
     const c = await tx.get("canvases", p.canvas_id);
-    must(c.stage === "tufting", "wrong_stage");
+    must(isOnFrame(c), "wrong_stage");
     must(!(await isGlued(tx, c)), "glue_recorded");
     const name = text(p.name, MAX_LENGTH.name),
       width_cm = int(p.width_cm, 1),
@@ -91,16 +98,14 @@ export const rugActions: Actions = {
    *  меньше — разница ушла в ковёр, ноль — моток закончился. */
   async "skein.back"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    const list = uniqueList(p.skeins, MAX_SKEINS_AT_ONCE) as Input[];
-    if (new Set(list.map((x) => x.skein_id)).size !== list.length) bad();
+    const list = uniqueRecords(p.skeins, MAX_SKEINS_AT_ONCE, "skein_id");
     let used = 0;
     for (const x of list) {
       const s = await tx.get("skeins", x.skein_id),
         left = int(x.weight_g, 0);
       must(s.state === "rug" && s.rug_id === rug.id, "skein_busy");
       must(left <= s.weight_g, "weight_too_big");
-      if (left < s.weight_g) useYarn(tx, s, s.weight_g - left, rug.id);
-      tx.update("skeins", s, { weight_g: left, state: left ? "shelf" : "used", rug_id: null });
+      giveBack(tx, rug, s, left);
       used += s.weight_g - left;
     }
     return { rug: rug.name, count: list.length, grams: used };
@@ -109,8 +114,7 @@ export const rugActions: Actions = {
   /** Сдача пряжи по видам: сколько целых мотков вернулось и сколько весят остатки. Всё, что не вернулось, ушло в ковёр. */
   async "skein.return"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    const yarns = uniqueList(p.yarns, MAX_SKEINS_AT_ONCE) as Input[];
-    if (new Set(yarns.map((y) => y.yarn_id)).size !== yarns.length) bad();
+    const yarns = uniqueRecords(p.yarns, MAX_SKEINS_AT_ONCE, "yarn_id");
     let count = 0,
       grams = 0;
     for (const y of yarns) {
@@ -118,12 +122,7 @@ export const rugActions: Actions = {
         result = settle(taken, int(y.whole, 0), leftovers(y.left));
       must(result.error === undefined, result.error!);
       const to = y.to_rug_id ? await nextRug(tx, rug, y.to_rug_id) : null;
-      for (const s of taken) {
-        const left = result.left.get(s.id)!,
-          rug_id = left ? to : null;
-        if (left < s.weight_g) useYarn(tx, s, s.weight_g - left, rug.id);
-        tx.update("skeins", s, { weight_g: left, state: !left ? "used" : rug_id ? "rug" : "shelf", rug_id });
-      }
+      for (const s of taken) giveBack(tx, rug, s, result.left.get(s.id)!, to);
       count += taken.length;
       grams += result.used;
     }

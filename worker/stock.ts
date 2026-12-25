@@ -1,8 +1,9 @@
 // Правила склада: приход, расход и себестоимость. Действия меняют остатки только через эти функции.
 import type { MaterialKind } from "../shared/domain";
+import { isNewCan } from "../shared/glue";
 import type { Move, PurchaseItem, SkeinRow, Yarn } from "../shared/types";
 import { must } from "./errors";
-import { cansOf, untouchedCan } from "./glue";
+import { cansOf } from "./glue";
 import { bad } from "./input";
 import type { Tx } from "./tx";
 
@@ -103,7 +104,7 @@ export async function stockOut(tx: Tx, item: PurchaseItem) {
     for (const s of skeins) await tx.remove("skeins", s.id);
   } else {
     const cans = await cansOf(tx, item.id);
-    must(cans.every(untouchedCan), "item_used");
+    must(cans.every(isNewCan), "item_used");
     for (const c of cans) await tx.remove("glue_cans", c.id);
     const all = await movesOf(tx, item.material_id!),
       mine = all.find((m) => m.item_id === item.id)!;

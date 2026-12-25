@@ -2,15 +2,12 @@
 import type { GlueCan } from "../shared/types";
 import { weigh } from "../shared/glue";
 import { must } from "./errors";
-import { bad, type Input, int, uniqueList } from "./input";
+import { bad, int, uniqueRecords } from "./input";
 import { consume, moveOut, type Remainder, remainder } from "./stock";
 import type { Tx } from "./tx";
 
 const MAX_CANS_AT_ONCE = 100;
 const MAX_WEIGHT_G = 200_000;
-
-/** Банку ещё не взвешивали и ничего из неё не списывали. */
-export const untouchedCan = (c: GlueCan) => c.tare_g === null && c.left_g === c.full_g;
 
 export async function cansOf(tx: Tx, itemId: string): Promise<GlueCan[]> {
   const { results } = await tx.db
@@ -26,8 +23,7 @@ export const addCan = (tx: Tx, item_id: string, material_id: string, full_g: num
 /** Проклейка: расход каждой банки это вес до минус вес после.
  *  Если до проклейки банка весила не столько, сколько в прошлый раз, разница поправляет остаток, а не расход полотна. */
 export async function spendGlue(tx: Tx, list: unknown, canvas_id: string): Promise<number> {
-  const items = uniqueList(list, MAX_CANS_AT_ONCE) as Input[];
-  if (new Set(items.map((i) => i.can_id)).size !== items.length) bad();
+  const items = uniqueRecords(list, MAX_CANS_AT_ONCE, "can_id");
   const stock = new Map<string, Remainder>();
   let total = 0;
   for (const item of items) {

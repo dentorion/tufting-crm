@@ -1,5 +1,9 @@
 // Взвешивание банки клея вместе с тарой. По этим правилам считают и форма, и сервер.
 type Can = { left_g: number; tare_g: number | null };
+
+/** Банку ещё не взвешивали и ничего из неё не списывали. */
+export const isNewCan = (c: Can & { full_g: number }) => c.tare_g === null && c.left_g === c.full_g;
+
 type Weighed =
   | { error: "glue_before_low" | "glue_after_high" | "glue_after_low" }
   /** fix: насколько остаток разошёлся с учётом ещё до проклейки. used: ушло на полотно. left: осталось клея. */
