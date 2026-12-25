@@ -27,8 +27,8 @@ test("начатый моток: больше его веса вернуть н�
 });
 
 test("банка клея: тара из первого взвешивания, расход это до минус после", () => {
-  const fresh = { left_g: 5000, tare_g: null },
-    open = { left_g: 4000, tare_g: 300 };
+  const fresh = { full_g: 5000, left_g: 5000, tare_g: null },
+    open = { full_g: 5000, left_g: 4000, tare_g: 300 };
   expect(weigh(fresh, 5300, 4300)).toEqual({ tare: 300, fix: 0, used: 1000, left: 4000 });
   expect(weigh(fresh, 5300, null)).toMatchObject({ used: 5000, left: 0 });
   expect(weigh(fresh, 4999, 4000)).toEqual({ error: "glue_before_low" });
@@ -38,5 +38,6 @@ test("банка клея: тара из первого взвешивания, 
   expect(weigh(open, 4310, 3800)).toMatchObject({ fix: 10, used: 510 });
   expect(weigh(open, 4300, 4300)).toEqual({ error: "glue_after_high" });
   expect(weigh(open, 4300, 299)).toEqual({ error: "glue_after_low" });
+  expect(weigh(open, 5301, 3800)).toEqual({ error: "glue_before_high" });
   expect(weigh(open, 300, null)).toEqual({ error: "glue_before_low" });
 });

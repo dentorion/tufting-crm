@@ -32,12 +32,12 @@ async function nextRug(tx: Tx, from: RugRow, id: unknown): Promise<string> {
   return to.id;
 }
 
-/** Мотки одного вида, которые числятся за ковром. */
-async function takenSkeins(tx: Tx, rug: RugRow, yarnId: unknown): Promise<SkeinRow[]> {
+/** Мотки одной пряжи и одного полного веса, которые числятся за ковром. */
+async function takenSkeins(tx: Tx, rug: RugRow, yarnId: unknown, full_g: number): Promise<SkeinRow[]> {
   if (typeof yarnId !== "string") return bad();
   const { results } = await tx.db
-    .prepare("SELECT * FROM skeins WHERE rug_id = ? AND yarn_id = ? AND state = 'rug' ORDER BY rowid")
-    .bind(rug.id, yarnId)
+    .prepare("SELECT * FROM skeins WHERE rug_id = ? AND yarn_id = ? AND full_g = ? AND state = 'rug' ORDER BY rowid")
+    .bind(rug.id, yarnId, full_g)
     .all<SkeinRow>();
   must(results.length, "skein_busy");
   return results;
@@ -70,7 +70,7 @@ export const rugActions: Actions = {
   async "rug.add"(tx, p) {
     const c = await tx.get("canvases", p.canvas_id);
     must(isOnFrame(c), "wrong_stage");
-    must(!(await isGlued(tx, c)), "glue_recorded");
+    must(!(await isGlued(tx, c)), "already_glued");
     const name = text(p.name, MAX_LENGTH.name),
       width_cm = int(p.width_cm, 1),
       length_cm = int(p.length_cm, 1);
@@ -98,7 +98,7 @@ export const rugActions: Actions = {
    *  меньше — разница ушла в ковёр, ноль — моток закончился. */
   async "skein.back"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    const list = uniqueRecords(p.skeins, MAX_SKEINS_AT_ONCE, "skein_id");
+    const list = uniqueRecords(p.skeins, MAX_SKEINS_AT_ONCE, (x) => x.skein_id);
     let used = 0;
     for (const x of list) {
       const s = await tx.get("skeins", x.skein_id),
@@ -111,14 +111,14 @@ export const rugActions: Actions = {
     return { rug: rug.name, count: list.length, grams: used };
   },
 
-  /** Сдача пряжи по видам: сколько целых мотков вернулось и сколько весят остатки. Всё, что не вернулось, ушло в ковёр. */
+  /** Сдача пряжи. По каждой пряже и весу мотка: сколько целых мотков вернулось и сколько весят остатки. Всё, что не вернулось, ушло в ковёр. */
   async "skein.return"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    const yarns = uniqueRecords(p.yarns, MAX_SKEINS_AT_ONCE, "yarn_id");
+    const yarns = uniqueRecords(p.yarns, MAX_SKEINS_AT_ONCE, (x) => `${x.yarn_id} ${x.full_g}`);
     let count = 0,
       grams = 0;
     for (const y of yarns) {
-      const taken = await takenSkeins(tx, rug, y.yarn_id),
+      const taken = await takenSkeins(tx, rug, y.yarn_id, int(y.full_g, 1)),
         result = settle(taken, int(y.whole, 0), leftovers(y.left));
       must(result.error === undefined, result.error!);
       const to = y.to_rug_id ? await nextRug(tx, rug, y.to_rug_id) : null;
@@ -127,14 +127,6 @@ export const rugActions: Actions = {
       grams += result.used;
     }
     return { rug: rug.name, count, grams };
-  },
-
-  async "rug.tufted"(tx, p) {
-    const rug = await tx.get("rugs", p.rug_id);
-    must(rug.stage === "tufting", "wrong_stage");
-    must(!(await tx.exists("SELECT 1 FROM skeins WHERE rug_id = ?", rug.id)), "return_yarn_first");
-    moveRug(tx, rug, { stage: "tufted" });
-    return { rug: rug.name };
   },
 
   async "rug.shear"(tx, p) {

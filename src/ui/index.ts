@@ -5,3 +5,4 @@ export * from "./Menu";
 export * from "./RugStatus";
 export * from "./Sheet";
 export * from "./SkeinIcon";
+export * from "./UserIcon";

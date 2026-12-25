@@ -10,17 +10,18 @@ import {
 } from "lucide-react";
 import { type FormEvent, type ReactNode, useEffect, useState } from "react";
 import { APP } from "../shared/app";
-import { MAX_LENGTH } from "../shared/domain";
-import type { State } from "../shared/types";
+import { MAX_LENGTH, type UserIcon as UserIconName } from "../shared/domain";
+import type { State, User } from "../shared/types";
 import { t } from "./i18n";
 import { AppContext, request } from "./lib/api";
 import { setTimeZone } from "./lib/format";
+import { links } from "./lib/links";
 import { Buy } from "./pages/buy/Buy";
 import { FramePage } from "./pages/frame/FramePage";
 import { Home } from "./pages/home/Home";
 import { isMoreSection, More } from "./pages/more/More";
 import { Stock } from "./pages/stock/Stock";
-import { Button, Muted, PageTitle } from "./ui";
+import { Button, Muted, PageTitle, UserIcon } from "./ui";
 
 const pages = { home: House, stock: Warehouse, frame: FrameIcon, buy: ShoppingCart, more: Menu };
 type Page = keyof typeof pages;
@@ -49,16 +50,32 @@ function NavLink({ page, icon: Icon, current }: { page: Page; icon: LucideIcon; 
   );
 }
 
+/** Иконка того, кто работает: ведёт к её выбору. */
+const MyIcon = ({ me }: { me: User }) => (
+  <a
+    href={links.userIcon}
+    aria-label={t("home.myIcon", { name: me.name })}
+    title={me.name}
+    className="rounded-full transition hover:brightness-110 active:scale-95"
+  >
+    <UserIcon icon={me.icon} className="size-11" />
+  </a>
+);
+
 /** Меню (внизу на телефоне, слева на компьютере) и заголовок раздела. «Рама» и подразделы «Ещё» рисуют заголовок сами. */
-function Layout({ page, section, children }: { page: Page; section?: string; children: ReactNode }) {
+type LayoutProps = { page: Page; section?: string; me: User; children: ReactNode };
+function Layout({ page, section, me, children }: LayoutProps) {
   const ownTitle = page === "frame" || (page === "more" && isMoreSection(section));
   return (
     <div className="md:flex">
       <nav className="fixed inset-x-0 bottom-0 z-10 flex border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] md:sticky md:top-0 md:h-dvh md:w-52 md:shrink-0 md:flex-col md:gap-1 md:border-r md:border-t-0 md:p-4">
-        <div className="hidden items-center gap-2.5 whitespace-nowrap px-2 py-3 text-[17px] font-bold md:flex">
+        <a
+          href={links.home}
+          className="hidden items-center gap-2.5 whitespace-nowrap rounded-xl px-2 py-3 text-[17px] font-bold transition hover:text-accent md:flex"
+        >
           <img src="/logo.svg" alt="" className="size-8" />
           {APP.name}
-        </div>
+        </a>
         {(Object.keys(pages) as Page[]).map((k) => (
           <NavLink key={k} page={k} icon={pages[k]} current={k === page} />
         ))}
@@ -66,7 +83,9 @@ function Layout({ page, section, children }: { page: Page; section?: string; chi
       <main className="mx-auto w-full max-w-6xl p-4 pb-32 md:p-8">
         {!ownTitle && (
           <div className="mb-5">
-            <PageTitle icon={pages[page]}>{t(`nav.${page}`)}</PageTitle>
+            <PageTitle icon={pages[page]} right={page === "home" && <MyIcon me={me} />}>
+              {t(`nav.${page}`)}
+            </PageTitle>
           </div>
         )}
         {children}
@@ -186,16 +205,18 @@ export function Root() {
   const act = async (type: string, body: object) => setS(await request(`act/${type}`, body, me.id));
   const upload = async (path: string, file: Blob) => setS(await request(path, file, me.id));
   const setZone = async (timezone: string | null) => setS(await request("timezone", { timezone }, me.id));
+  const setIcon = async (icon: UserIconName) => setS(await request("icon", { icon }, me.id));
   const content: Record<Page, ReactNode> = {
     home: <Home />,
-    stock: <Stock />,
+    // key: переход из меню после ссылки на часть раздела открывает раздел с начала.
+    stock: <Stock key={section} link={section} />,
     frame: <FramePage />,
-    buy: <Buy />,
+    buy: <Buy key={section} link={section} />,
     more: <More section={section} path={path} onChangeUser={forget} />,
   };
   return (
-    <AppContext value={{ s, me, act, upload, setZone }}>
-      <Layout page={page} section={section}>
+    <AppContext value={{ s, me, act, upload, setZone, setIcon }}>
+      <Layout page={page} section={section} me={me}>
         {content[page]}
       </Layout>
     </AppContext>

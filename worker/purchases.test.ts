@@ -40,7 +40,7 @@ test("закупка из нескольких товаров: правка це
     .slice(0, 2)
     .map((k: any) => k.id);
   await act("skein.take", { rug_id, skein_ids: [ids[0]] });
-  await act("skein.return", { rug_id, yarns: [{ yarn_id: wool.yarn_id, whole: 0, left: [50] }] });
+  await act("skein.return", { rug_id, yarns: [{ yarn_id: wool.yarn_id, full_g: 100, whole: 0, left: [50] }] });
   s = await act("skein.take", { rug_id, skein_ids: [ids[1]] });
   expect(rug().cost).toBe(500);
 

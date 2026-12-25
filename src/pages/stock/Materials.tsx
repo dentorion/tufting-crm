@@ -2,11 +2,12 @@ import { PackageMinus, PackageOpen, Plus, Scale } from "lucide-react";
 import { useState } from "react";
 import type { Kind, MaterialKind } from "../../../shared/domain";
 import type { Material, Skein } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { STOCK_KINDS, yarnName } from "../../lib/stock";
+import { STOCK_KINDS } from "../../lib/stock";
 import { Button, Cabinet, Card, Chips, Confirm, Field, IconTile, Muted, Note, Row, Select, Sheet } from "../../ui";
 import { GlueShelf } from "./GlueShelf";
 import { WriteOffSheet } from "./WriteOffSheet";
@@ -116,7 +117,7 @@ function AdjustSheet({ skein, onClose }: { skein: Skein; onClose: () => void }) 
   if (dropping)
     return (
       <Confirm
-        title={t("yarn.dropTitle", { name: s.yarns.find((y) => y.id === skein.yarn_id)!.color })}
+        title={t("yarn.dropTitle", { name: yarnName(s.yarns.find((y) => y.id === skein.yarn_id)!) })}
         submit={t("yarn.drop")}
         onClose={onClose}
         onConfirm={() => save(0)}

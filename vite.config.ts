@@ -36,5 +36,9 @@ const appInfo: Plugin = {
 
 export default defineConfig({
   plugins: [react(), tailwindcss(), appInfo],
-  server: { port: 5174, strictPort: true, proxy: { "/api": "http://localhost:8787" } },
+  server: {
+    port: 5174,
+    strictPort: true, // changeOrigin: false, иначе сервер примет страницу разработки за чужой сайт.
+    proxy: { "/api": { target: "http://localhost:8787", changeOrigin: false } },
+  },
 });

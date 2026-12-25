@@ -18,12 +18,20 @@ export async function rugsOf(tx: Tx, canvas: CanvasRow): Promise<RugRow[]> {
   return results;
 }
 
+/** Хотя бы за одним ковром полотна ещё числятся мотки. */
+export const hasYarnOut = (tx: Tx, canvas: CanvasRow): Promise<boolean> =>
+  tx.exists("SELECT 1 FROM skeins WHERE rug_id IN (SELECT id FROM rugs WHERE canvas_id = ?)", canvas.id);
+
 /** Переводит ковёр на другой этап. Свой статус относился к прежнему этапу, поэтому сбрасывается. */
 export const moveRug = (tx: Tx, rug: RugRow, patch: Partial<RugRow>) =>
   tx.update("rugs", rug, { ...patch, status_id: null });
 
-/** Клей на это полотно уже записан: второй раз его не списываем, новых ковров не добавляем. */
+/** Полотно проклеено, но ещё на раме: новых ковров не добавляем. Вес клея при этом могли и не записать. */
 export const isGlued = (tx: Tx, canvas: CanvasRow): Promise<boolean> =>
+  tx.exists("SELECT 1 FROM rugs WHERE canvas_id = ? AND stage = 'tufted'", canvas.id);
+
+/** Клей на это полотно уже списан: при снятии с рамы второй раз его не спрашиваем. */
+export const isGlueWeighed = (tx: Tx, canvas: CanvasRow): Promise<boolean> =>
   tx.exists(
     "SELECT 1 FROM moves v JOIN materials m ON m.id = v.material_id WHERE v.canvas_id = ? AND m.kind = 'glue'",
     canvas.id,

@@ -1,11 +1,11 @@
 // Взвешивание банки клея вместе с тарой. По этим правилам считают и форма, и сервер.
-type Can = { left_g: number; tare_g: number | null };
+type Can = { full_g: number; left_g: number; tare_g: number | null };
 
 /** Банку ещё не взвешивали и ничего из неё не списывали. */
-export const isNewCan = (c: Can & { full_g: number }) => c.tare_g === null && c.left_g === c.full_g;
+export const isNewCan = (c: Can) => c.tare_g === null && c.left_g === c.full_g;
 
 type Weighed =
-  | { error: "glue_before_low" | "glue_after_high" | "glue_after_low" }
+  | { error: "glue_before_low" | "glue_before_high" | "glue_after_high" | "glue_after_low" }
   /** fix: насколько остаток разошёлся с учётом ещё до проклейки. used: ушло на полотно. left: осталось клея. */
   | { error?: undefined; tare: number; fix: number; used: number; left: number };
 
@@ -15,6 +15,7 @@ export function weigh(can: Can, before: number, after: number | null): Weighed {
   const tare = can.tare_g ?? before - can.left_g,
     net = before - tare;
   if (tare < 0 || net <= 0) return { error: "glue_before_low" };
+  if (net > can.full_g) return { error: "glue_before_high" };
   const left = after === null ? 0 : after - tare;
   if (left < 0) return { error: "glue_after_low" };
   if (left >= net) return { error: "glue_after_high" };

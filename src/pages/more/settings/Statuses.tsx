@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus } from "lucide-react";
 import { useState } from "react";
-import { RUG_STEPS, type RugStep } from "../../../../shared/domain";
+import { isOptionalStep, RUG_STEPS, type RugStep } from "../../../../shared/domain";
 import type { Status } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp, useRun } from "../../../lib/api";
@@ -37,7 +37,19 @@ export function Statuses() {
                     onClick={() => setAdding(isAdding ? null : step)}
                   />
                 }
-              />
+              >
+                {isOptionalStep(step) && (
+                  <div className="py-2">
+                    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                      {name}
+                      <span className="rounded-md border border-dashed border-accent/50 px-2 py-0.5 text-xs font-medium text-accent">
+                        {t("set.status.optional")}
+                      </span>
+                    </span>
+                    <span className="block text-[13px] text-muted">{t("set.status.optionalHint")}</span>
+                  </div>
+                )}
+              </EditableRow>
               {(own.length > 0 || isAdding) && (
                 <div className="mb-2 ml-2 border-l border-line pl-[18px] text-sm">
                   {own.map((status, i) => (

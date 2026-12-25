@@ -1,9 +1,10 @@
 import { type KeyboardEvent, useEffect, useRef, useState } from "react";
 import type { Skein, Yarn } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams } from "../../lib/format";
-import { isWhole, yarnName } from "../../lib/stock";
+import { isWhole } from "../../lib/stock";
 import { Muted, SkeinIcon } from "../../ui";
 
 /** Ширина мотка: берём самую большую, при которой помещаются все. */
@@ -115,7 +116,7 @@ function Details({ skein, yarn }: { skein: Skein; yarn: Yarn }) {
   return (
     <div className="break-words text-sm font-medium">
       {yarnName(yarn)}
-      <Muted>{[yarn.brand, weight, rug && t("home.skeinRug", { name: rug.name })].filter(Boolean).join(" · ")}</Muted>
+      <Muted>{[weight, rug && t("home.skeinRug", { name: rug.name })].filter(Boolean).join(" · ")}</Muted>
     </div>
   );
 }

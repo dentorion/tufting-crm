@@ -1,10 +1,11 @@
 import { Minus, Undo2 } from "lucide-react";
 import { useState } from "react";
 import type { Rug, Skein } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num } from "../../lib/format";
-import { lightFirst, yarnName } from "../../lib/stock";
+import { lightFirst } from "../../lib/stock";
 import { Field, Muted, Note, Sheet, SkeinButton } from "../../ui";
 
 type Props = {

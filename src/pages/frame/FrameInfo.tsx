@@ -10,8 +10,9 @@ import { CanvasSteps } from "./CanvasSteps";
 import { RemoveFrame } from "./FramesSheet";
 import { Mockup } from "./Mockup";
 
+type FrameInfoProps = { frame: Frame; canvas?: Canvas; onUnframed: (canvasId: string) => void };
 /** Рама, полотно на ней и общие шаги полотна. На телефоне это шапка, на компьютере колонка, которая не уезжает. */
-export function FrameInfo({ frame, canvas }: { frame: Frame; canvas?: Canvas }) {
+export function FrameInfo({ frame, canvas, onUnframed }: FrameInfoProps) {
   const rugs = rugsOf(useApp().s, canvas);
   const [open, setOpen] = useState<"tear" | "remove" | null>(null);
   // У полотна свой размер: раму могли изменить после натяжки.
@@ -54,7 +55,9 @@ export function FrameInfo({ frame, canvas }: { frame: Frame; canvas?: Canvas }) 
           <Muted>{t("frame.work", { w: work_w, l: work_l })}</Muted>
         </div>
       </div>
-      {canvas && rugs.length > 0 && <CanvasSteps canvas={canvas} rugs={rugs} />}
+      {canvas && rugs.length > 0 && (
+        <CanvasSteps frame={frame} canvas={canvas} rugs={rugs} onUnframed={() => onUnframed(canvas.id)} />
+      )}
       {open === "tear" && canvas && <TearSheet canvas={canvas} rugCount={rugs.length} onClose={close} />}
       {open === "remove" && <RemoveFrame frame={frame} onClose={close} />}
     </Card>

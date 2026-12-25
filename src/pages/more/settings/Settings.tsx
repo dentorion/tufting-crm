@@ -1,9 +1,10 @@
-import { ChevronRight, Clock, ListChecks, type LucideIcon, Megaphone, Spool } from "lucide-react";
+import { ChevronRight, CircleUserRound, Clock, ListChecks, type LucideIcon, Megaphone, Spool } from "lucide-react";
 import type { ComponentType } from "react";
 import type { State } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
 import { Muted } from "../../../ui";
+import { IconPicker } from "./IconPicker";
 import { Platforms } from "./Platforms";
 import { Statuses } from "./Statuses";
 import { YarnCatalog } from "./YarnCatalog";
@@ -17,6 +18,7 @@ type Section = { icon: LucideIcon; Page: ComponentType<SectionProps>; count?: (s
 /** Разделы по порядку. Новый раздел: строка здесь и надписи set.<имя>.title и set.<имя>.hint. */
 const sections = {
   zone: { icon: Clock, Page: Zone },
+  icon: { icon: CircleUserRound, Page: IconPicker },
   platform: { icon: Megaphone, Page: Platforms, count: (s) => s.platforms.filter((p) => !p.removed).length },
   status: { icon: ListChecks, Page: Statuses, count: (s) => s.statuses.length },
   yarn: { icon: Spool, Page: YarnCatalog, count: (s) => s.brands.length },

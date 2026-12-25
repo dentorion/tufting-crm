@@ -39,7 +39,7 @@ test("на второй раме своё полотно; порванное с�
     rug = s.rugs[0],
     skein = s.skeins[0];
   expect((await act("canvas.tear", { canvas_id: first.id })).error).toBe("return_yarn_all");
-  await act("skein.return", { rug_id: rug.id, yarns: [{ yarn_id: skein.yarn_id, whole: 0, left: [70] }] });
+  await act("skein.return", { rug_id: rug.id, yarns: [{ yarn_id: skein.yarn_id, full_g: 100, whole: 0, left: [70] }] });
   s = await act("canvas.tear", { canvas_id: first.id });
   expect(s.rugs[0]).toMatchObject({ stage: "scrapped", yarn_g: 30 });
   expect(s.canvases.map((c: any) => c.stage)).toEqual(["tufting", "torn"]);

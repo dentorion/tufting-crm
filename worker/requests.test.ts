@@ -46,6 +46,5 @@ test("испорченный список отклоняется понятно 
   }
   expect((await get()).skeins).toEqual(s.skeins);
   await act("skein.back", { rug_id, skeins: [{ skein_id: s.skeins[0].id, weight_g: 0 }] });
-  await act("rug.tufted", { rug_id });
   expect((await act("canvas.glue", { canvas_id, cans: [null] })).error).toBe("bad_input");
 });

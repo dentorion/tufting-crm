@@ -1,7 +1,16 @@
 // Строки таблиц из schema.sql и ответ сервера. Менять вместе со схемой.
-import type { CanvasStage, Kind, MaterialKind, RugStage, RugStep, ShopPlatform, WriteOffReason } from "./domain";
+import type {
+  CanvasStage,
+  Kind,
+  MaterialKind,
+  RugStage,
+  RugStep,
+  ShopPlatform,
+  WriteOffReason,
+  UserIcon,
+} from "./domain";
 
-export type User = { id: string; name: string; timezone: string | null };
+export type User = { id: string; name: string; timezone: string | null; icon: UserIcon | null };
 export type Platform = { id: string; name: string; removed: number };
 export type Status = { id: string; name: string; stage: RugStep; system: number; sort: number };
 export type Brand = { id: string; name: string };
@@ -12,6 +21,7 @@ export type Yarn = {
   model: string;
   color: string;
   hex: string;
+  /** Вес и длина мотка из последней закупки. Настоящий вес записан у каждого мотка. */
   skein_g: number;
   skein_m: number;
 };
@@ -47,8 +57,10 @@ export type CanvasRow = Size & {
   stage: CanvasStage;
   mockup: string | null;
 };
-/** glue_g: сколько клея-основы уже записано на полотно. */
-export type Canvas = CanvasRow & { glue_g: number };
+/** Чем закончилась работа на полотне: сняли с рамы, порвалось или списали вместе с рамой. */
+export type CanvasEnd = { type: "canvas.unframe" | "canvas.tear" | "frame.remove"; at: string; user: string };
+/** glue_g: сколько клея-основы уже записано на полотно. ended: пусто, пока полотно на раме. */
+export type Canvas = CanvasRow & { glue_g: number; ended: CanvasEnd | null };
 export type RugRow = {
   id: string;
   canvas_id: string;
@@ -122,7 +134,9 @@ export type Minimum = {
 
 export type Material = MaterialRow & { qty: number };
 export type Rug = RugRow & { sold_price: number | null; sold_on: string | null; yarn_g: number; cost: number };
-export type Purchase = PurchaseRow & { items: PurchaseItem[] };
+/** skein_g: вес мотков в этой закупке, только у пряжи. */
+export type BoughtItem = PurchaseItem & { skein_g: number | null };
+export type Purchase = PurchaseRow & { items: BoughtItem[] };
 /** Запись истории. В data лежат подробности действия для подписи: у каждого типа свои. */
 export type HistoryEvent = {
   seq: number;

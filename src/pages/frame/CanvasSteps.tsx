@@ -1,40 +1,43 @@
 import { PaintBucket, Unlink2 } from "lucide-react";
 import { useState } from "react";
-import type { Canvas, Rug } from "../../../shared/types";
+import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
+import { useApp } from "../../lib/api";
 import { grams } from "../../lib/format";
+import { isGlued, withYarnOut } from "../../lib/stock";
 import { Button, Muted } from "../../ui";
-import { GlueSheet } from "./GlueSheet";
+import { glueLabel, GlueSheet } from "./GlueSheet";
+import { UnframeSheet } from "./UnframeSheet";
 
-/** Проклейка, общая для всего полотна. Клей можно записать сразу, а снять полотно с рамы, когда высохнет. */
-export function CanvasSteps({ canvas, rugs }: { canvas: Canvas; rugs: Rug[] }) {
+type CanvasStepsProps = { frame: Frame; canvas: Canvas; rugs: Rug[]; onUnframed: () => void };
+/** Проклейка, общая для всего полотна. Её можно отметить сразу, а снять полотно с рамы, когда высохнет. */
+export function CanvasSteps({ frame, canvas, rugs, onUnframed }: CanvasStepsProps) {
+  const { s } = useApp();
   const [open, setOpen] = useState<"glue" | "unframe" | null>(null);
-  const tufted = rugs.filter((r) => r.stage === "tufted").length,
-    ready = tufted === rugs.length;
-  const hint = canvas.glue_g
-    ? t("frame.glueDone", { g: grams(canvas.glue_g) })
-    : ready
-      ? t("frame.readyGlue")
-      : t("frame.waitTufted", { n: tufted, all: rugs.length });
+  const glued = isGlued(rugs),
+    waiting = withYarnOut(s, rugs).length;
+  const hint = () => {
+    if (canvas.glue_g) return t("frame.glueDone", { g: grams(canvas.glue_g) });
+    if (glued) return t("frame.glueUnweighed");
+    return waiting ? t("frame.waitYarn", { n: waiting, all: rugs.length }) : t("frame.readyGlue");
+  };
+  const close = () => setOpen(null);
   return (
     <div className="space-y-3 border-t border-line pt-4">
       <div>
         <h3 className="font-semibold">{t("frame.whole")}</h3>
-        <Muted>{hint}</Muted>
+        <Muted>{hint()}</Muted>
       </div>
-      {ready && (
-        <>
-          {!canvas.glue_g && (
-            <Button icon={PaintBucket} className="w-full" onClick={() => setOpen("glue")}>
-              {t("frame.glue")}
-            </Button>
-          )}
-          <Button primary icon={Unlink2} className="w-full" onClick={() => setOpen("unframe")}>
-            {t("frame.unframe")}
-          </Button>
-        </>
+      <Button icon={PaintBucket} className="w-full" onClick={() => setOpen("glue")}>
+        {t(glueLabel(canvas, glued))}
+      </Button>
+      <Button primary={glued} icon={Unlink2} className="w-full" onClick={() => setOpen("unframe")}>
+        {t("frame.unframe")}
+      </Button>
+      {open === "glue" && <GlueSheet canvas={canvas} rugs={rugs} onClose={close} />}
+      {open === "unframe" && (
+        <UnframeSheet frame={frame} canvas={canvas} rugs={rugs} onDone={onUnframed} onClose={close} />
       )}
-      {open && <GlueSheet canvas={canvas} unframe={open === "unframe"} onClose={() => setOpen(null)} />}
     </div>
   );
 }

@@ -1,4 +1,4 @@
-import { PackageCheck, Plus, Scale, Spool, Undo2 } from "lucide-react";
+import { Check, Plus, Scale, Spool, Undo2 } from "lucide-react";
 import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -16,19 +16,15 @@ type Props = {
   onBack: (skeinId?: string) => void;
   /** Сдать всё, что осталось после набивки. */
   onSettle: () => void;
-  onTufted: () => void;
 };
-/** Ковёр на полотне. Главная кнопка подсказывает следующий шаг: взять пряжу, сдать остатки, отметить набитым. */
-export function RugCard({ rug: r, onTake, onBack, onSettle, onTufted }: Props) {
+/** Ковёр на полотне. Главная кнопка подсказывает следующий шаг: взять пряжу или сдать остатки.
+ *  Дальше полотно клеят целиком, поэтому после сдачи у ковра шагов нет. */
+export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
   const { s } = useApp();
   const taken = s.skeins.filter((k) => k.rug_id === r.id),
     tufting = r.stage === "tufting",
+    settled = !taken.length && r.yarn_g > 0,
     hidden = taken.length - SKEINS_SHOWN;
-  const next = taken.length
-    ? { icon: Scale, label: t("frame.settle"), onClick: onSettle }
-    : r.yarn_g
-      ? { icon: PackageCheck, label: t("frame.tufted"), onClick: onTufted }
-      : { icon: Spool, label: t("frame.take"), onClick: onTake };
   return (
     <Card className="flex flex-col gap-3">
       <div className="flex items-start justify-between gap-3">
@@ -70,9 +66,15 @@ export function RugCard({ rug: r, onTake, onBack, onSettle, onTufted }: Props) {
       <div className="mt-auto text-sm">
         {taken.length > 0 && <div>{t("frame.kit", { n: taken.length, g: totalGrams(taken) })}</div>}
         {r.yarn_g > 0 && <Muted>{t("frame.used", { g: r.yarn_g })}</Muted>}
+        {settled && tufting && (
+          <div className="flex items-center gap-1.5 text-good">
+            <Check aria-hidden className="size-4" />
+            {t("frame.settled")}
+          </div>
+        )}
         {!taken.length && !r.yarn_g && <Muted>{t("frame.noKit")}</Muted>}
       </div>
-      {tufting && next.onClick !== onTake && (
+      {tufting && (taken.length > 0 || settled) && (
         <div className="flex flex-wrap gap-2 *:flex-1">
           <Button
             icon={Plus}
@@ -94,9 +96,14 @@ export function RugCard({ rug: r, onTake, onBack, onSettle, onTufted }: Props) {
           )}
         </div>
       )}
-      {tufting && (
-        <Button primary icon={next.icon} className="w-full" onClick={next.onClick}>
-          {next.label}
+      {tufting && taken.length > 0 && (
+        <Button primary icon={Scale} className="w-full" onClick={onSettle}>
+          {t("frame.settle")}
+        </Button>
+      )}
+      {tufting && !taken.length && !settled && (
+        <Button primary icon={Spool} className="w-full" onClick={onTake}>
+          {t("frame.take")}
         </Button>
       )}
     </Card>

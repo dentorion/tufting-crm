@@ -1,8 +1,8 @@
 import type { Kind } from "../../shared/domain";
 import type { Minimum } from "../../shared/types";
+import { yarnName } from "../../shared/yarn";
 import { must } from "../errors";
 import { bad, type Input, int, optionalInt } from "../input";
-import { yarnName } from "../stock";
 import type { Tx } from "../tx";
 import type { Actions } from "./types";
 

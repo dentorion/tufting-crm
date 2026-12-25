@@ -1,10 +1,11 @@
 import type { LucideIcon } from "lucide-react";
-import type { RugStage } from "../../../shared/domain";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { zl } from "../../lib/format";
 import { stageIcon } from "../../lib/icons";
-import { stepName } from "../../lib/stock";
+import { links, RUG_VIEWS, type RugView } from "../../lib/links";
+import { rugsAt, stepName } from "../../lib/stock";
+import { LinkArrow } from "./LinkCard";
 import { sample } from "./sample";
 
 type Step = {
@@ -14,42 +15,33 @@ type Step = {
   /** Подпись и сумма под числом. */
   sum?: { label: Key; grosz: number };
   earned?: boolean;
+  /** Список этих ковров на складе. */
+  href?: string;
 };
 
 /** Путь ковра слева направо: сколько ковров на каждом этапе. */
 export function RugStages() {
   const { s } = useApp();
-  const count = (...stages: RugStage[]) => s.rugs.filter((r) => stages.includes(r.stage)).length;
-  const listed = s.rugs.filter((r) => r.stage === "ready" && r.listed),
-    sold = s.rugs.filter((r) => r.stage === "sold");
+  const sums: Partial<Record<RugView, Step["sum"]>> = {
+    ready: { label: "home.sumOf", grosz: sample.inStockSum },
+    listed: { label: "home.sumOf", grosz: rugsAt(s, "listed").reduce((sum, r) => sum + r.list_price!, 0) },
+    sold: { label: "home.sumOf", grosz: rugsAt(s, "sold").reduce((sum, r) => sum + r.sold_price!, 0) },
+  };
   const steps: Step[] = [
     {
       label: t("home.tufting"),
       icon: stageIcon.tufting,
-      count: count("tufting", "tufted"),
+      count: rugsAt(s, "tufting", "tufted").length,
       sum: { label: "home.costOf", grosz: sample.onCanvasCost },
     },
-    { label: stepName(s, "wait_shear"), icon: stageIcon.wait_shear, count: count("wait_shear") },
-    { label: stepName(s, "shearing"), icon: stageIcon.shearing, count: count("shearing") },
-    {
-      label: stepName(s, "ready"),
-      icon: stageIcon.ready,
-      count: count("ready") - listed.length,
-      sum: { label: "home.sumOf", grosz: sample.inStockSum },
-    },
-    {
-      label: stepName(s, "listed"),
-      icon: stageIcon.listed,
-      count: listed.length,
-      sum: { label: "home.sumOf", grosz: listed.reduce((sum, r) => sum + r.list_price!, 0) },
-    },
-    {
-      label: stepName(s, "sold"),
-      icon: stageIcon.sold,
-      count: sold.length,
-      sum: { label: "home.sumOf", grosz: sold.reduce((sum, r) => sum + r.sold_price!, 0) },
-      earned: true,
-    },
+    ...RUG_VIEWS.map((view) => ({
+      label: stepName(s, view),
+      icon: stageIcon[view],
+      count: rugsAt(s, view).length,
+      sum: sums[view],
+      earned: view === "sold",
+      href: links.rugs(view),
+    })),
   ];
   return (
     <section
@@ -63,15 +55,18 @@ export function RugStages() {
   );
 }
 
-function StepCell({ label, icon: Icon, count, sum, earned }: Step) {
+function StepCell({ label, icon: Icon, count, sum, earned, href }: Step) {
   const iconColor = !count ? "" : earned ? "text-good" : "text-accent";
-  return (
-    <div className="bg-surface p-4 sm:p-5">
+  const content = (
+    <>
       <div className="flex items-center gap-2 text-sm text-muted">
         <Icon aria-hidden className={`size-4 shrink-0 ${iconColor}`} />
         {label}
       </div>
-      <div className={`mt-2 text-4xl font-bold tracking-tight ${count ? "" : "text-muted/60"}`}>{count}</div>
+      <div className="mt-2 flex items-center justify-between">
+        <span className={`text-4xl font-bold tracking-tight ${count ? "" : "text-muted/60"}`}>{count}</span>
+        {href && <LinkArrow />}
+      </div>
       {sum && (
         <div className="mt-2 text-xs text-muted">
           {t(sum.label)}
@@ -80,6 +75,15 @@ function StepCell({ label, icon: Icon, count, sum, earned }: Step) {
           </div>
         </div>
       )}
-    </div>
+    </>
+  );
+  const look = "bg-surface p-4 sm:p-5";
+  // Рамка фокуса внутри: снаружи её срезает край блока.
+  return href ? (
+    <a href={href} className={`group transition -outline-offset-2! hover:bg-raised ${look}`}>
+      {content}
+    </a>
+  ) : (
+    <div className={look}>{content}</div>
   );
 }

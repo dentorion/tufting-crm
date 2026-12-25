@@ -3,7 +3,7 @@ import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
 import { day } from "../../lib/format";
-import { activeFrames, canvasOf, rugsOf } from "../../lib/stock";
+import { isGlued, activeFrames, canvasOf, rugsOf } from "../../lib/stock";
 
 /** Карточки всех рам. Сначала те, на которых идёт работа: от нового полотна к старому. */
 export function FrameCards() {
@@ -30,12 +30,10 @@ export function FrameCards() {
   );
 }
 
-/** Что происходит на полотне: дата натяжки, а с коврами — сколько их и сколько готово. */
+/** Что происходит на полотне: дата натяжки, а с коврами — сколько их и проклеены ли они. */
 function progress(canvas: Canvas, rugs: Rug[]): string {
   if (!rugs.length) return t("frame.date", { d: day(canvas.stretched_on) });
-  const tufted = rugs.filter((r) => r.stage === "tufted").length;
-  const done = tufted > 0 && t("home.tufted", { n: tufted });
-  return [t("home.monthCount", { n: rugs.length }), done].filter(Boolean).join(", ");
+  return [t("home.monthCount", { n: rugs.length }), isGlued(rugs) && t("home.glued")].filter(Boolean).join(", ");
 }
 
 /** Слева макет, рядом текст, справа стрелка. Нажимается вся. Янтарная, если на раме есть полотно. */

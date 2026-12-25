@@ -5,12 +5,14 @@ import { lang, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { pieces } from "../../lib/format";
 import { isWhole, lightFirst, totalGrams } from "../../lib/stock";
+import { links } from "../../lib/links";
 import { Card, Muted, Title } from "../../ui";
+import { LinkArrow } from "./LinkCard";
 import { SkeinGrid } from "./SkeinGrid";
 
 /** Два списка пряжи. more: где посмотреть его целиком. */
 const lists = {
-  shelf: { label: "home.inStock", empty: "home.noStock", more: "#stock" },
+  shelf: { label: "home.inStock", empty: "home.noStock", more: links.materials("yarn") },
   rug: { label: "home.inWork", empty: "home.noWork", more: "#frame" },
 } as const;
 type ListName = keyof typeof lists;
@@ -32,7 +34,21 @@ export function YarnStock() {
   );
   return (
     <Card className="flex flex-col lg:col-span-3">
-      <Title icon={Spool}>{t("home.yarn")}</Title>
+      {/* Ссылка только стрелка: в блоке свои кнопки. */}
+      <Title
+        icon={Spool}
+        right={
+          <a
+            href={links.materials("yarn")}
+            aria-label={t("home.toYarn")}
+            className="group -my-1 -mr-3 grid size-11 shrink-0 place-items-center rounded-xl hover:bg-raised"
+          >
+            <LinkArrow />
+          </a>
+        }
+      >
+        {t("home.yarn")}
+      </Title>
       <div className="my-4 flex gap-2">
         {(Object.keys(lists) as ListName[]).map((k) => (
           <ListButton key={k} label={t(lists[k].label)} skeins={inList(k)} on={k === name} onClick={() => setName(k)} />

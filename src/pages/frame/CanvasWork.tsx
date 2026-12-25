@@ -1,9 +1,9 @@
 import { useState } from "react";
 import type { Canvas, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
-import { useApp, useRun } from "../../lib/api";
+import { useApp } from "../../lib/api";
 import { rugsOf } from "../../lib/stock";
-import { Card, ErrorText, Muted } from "../../ui";
+import { Card, Muted } from "../../ui";
 import { BackYarnSheet } from "./BackYarnSheet";
 import { RugCard } from "./RugCard";
 import { ReturnYarnSheet } from "./ReturnYarnSheet";
@@ -11,8 +11,7 @@ import { TakeYarnSheet } from "./TakeYarnSheet";
 
 /** Ковры на полотне: пряжа и набивка. */
 export function CanvasWork({ canvas }: { canvas: Canvas }) {
-  const { s } = useApp(),
-    { error, run } = useRun();
+  const { s } = useApp();
   const [open, setOpen] = useState<{ sheet: "take" | "back" | "settle"; rug: Rug; picked?: string[] } | null>(null);
   const close = () => setOpen(null);
   const rugs = rugsOf(s, canvas);
@@ -25,7 +24,6 @@ export function CanvasWork({ canvas }: { canvas: Canvas }) {
     );
   return (
     <div className="min-w-0 space-y-4">
-      <ErrorText>{error}</ErrorText>
       <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
         {rugs.map((r) => (
           <RugCard
@@ -34,7 +32,6 @@ export function CanvasWork({ canvas }: { canvas: Canvas }) {
             onTake={() => setOpen({ sheet: "take", rug: r })}
             onBack={(id) => setOpen({ sheet: "back", rug: r, picked: id ? [id] : [] })}
             onSettle={() => setOpen({ sheet: "settle", rug: r })}
-            onTufted={() => run("rug.tufted", { rug_id: r.id })}
           />
         ))}
       </div>

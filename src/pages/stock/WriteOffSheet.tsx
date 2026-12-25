@@ -12,20 +12,12 @@ import {
 import { useState } from "react";
 import { isCloth, isWeighed, type Kind, MAX_LENGTH, UNIT, WRITEOFF_REASONS } from "../../../shared/domain";
 import type { GlueCan, Skein, State, Yarn } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, num, today, usedQty, weight } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import {
-  inStock,
-  isWhole,
-  newCanGroups,
-  openCans,
-  shelfSkeins,
-  STOCK_KINDS,
-  totalGrams,
-  yarnName,
-} from "../../lib/stock";
+import { inStock, isWhole, newCanGroups, openCans, shelfSkeins, STOCK_KINDS, totalGrams } from "../../lib/stock";
 import { Button, Choice, Field, KindOptions, Note, Select, Sheet } from "../../ui";
 
 const kinds: Kind[] = [...STOCK_KINDS, "tool"];

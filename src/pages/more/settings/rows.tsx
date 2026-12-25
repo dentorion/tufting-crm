@@ -2,7 +2,7 @@ import { type LucideIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { MAX_LENGTH } from "../../../../shared/domain";
 import { t } from "../../../i18n";
-import { useApp } from "../../../lib/api";
+import { useActWithMerge, useApp } from "../../../lib/api";
 import { Button, Confirm, ErrorText, Field, IconButton, Note, Sheet } from "../../../ui";
 
 /** Чем управляет строка. Из имени складываются действия сервера (brand.edit) и надписи (set.brand.editTitle). */
@@ -21,14 +21,15 @@ type EditableRowProps = {
 };
 /** Строка списка настроек: переименовать и удалить. */
 export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }: EditableRowProps) {
-  const { act } = useApp();
+  const { act } = useApp(),
+    actWithMerge = useActWithMerge();
   const [open, setOpen] = useState<"edit" | "remove" | null>(null);
   const close = () => setOpen(null),
     { id, name } = item;
   return (
     <div className="flex min-h-11 items-center gap-2.5">
       {Icon && <Icon aria-hidden className="size-[18px] shrink-0 text-muted" />}
-      <div className="min-w-0 flex-1 break-words">{children ?? name}</div>
+      <div className="min-w-0 flex-1 break-words">{children || name}</div>
       <div className="-mr-2 flex shrink-0">
         {actions}
         <IconButton icon={Pencil} label={t("set.edit", { name })} onClick={() => setOpen("edit")} />
@@ -41,7 +42,7 @@ export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }
           icon={Pencil}
           title={t(`set.${kind}.editTitle`)}
           onClose={close}
-          onSubmit={(f) => act(`${kind}.edit`, { id, name: f.name })}
+          onSubmit={(f) => actWithMerge(`${kind}.edit`, { id, name: f.name })}
         >
           <Field label={t("f.name")} name="name" maxLength={MAX_LENGTH.listName} defaultValue={name} />
           <Note>{t(`set.${kind}.editHint`)}</Note>

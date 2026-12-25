@@ -1,17 +1,14 @@
 import { BadgeCheck, Grid2x2, PackageCheck, PackageX, Scissors, Store, Trash2, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { type RugStep, stepOf } from "../../../shared/domain";
 import type { Rug, Sale, State } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp, useRun } from "../../lib/api";
 import { day, size, zl } from "../../lib/format";
 import { stageIcon } from "../../lib/icons";
-import { stepName } from "../../lib/stock";
+import { RUG_VIEWS, type RugView } from "../../lib/links";
+import { rugsAt, stepName } from "../../lib/stock";
 import { Button, Card, Chips, ErrorText, Menu, Muted, Row, RugStatus, StatusBadge, Title } from "../../ui";
 import { BackingSheet, ListingSheet, ReturnSheet, SellSheet, SpoilSheet } from "./RugSheets";
-
-export type RugView = Exclude<RugStep, "tufting" | "tufted">;
-const views: RugView[] = ["wait_shear", "shearing", "ready", "listed", "sold"];
 
 const sheets = {
   backing: BackingSheet,
@@ -26,18 +23,14 @@ export function Rugs({ view, onView }: { view: RugView; onView: (v: RugView) => 
   const { s } = useApp(),
     { error, run } = useRun();
   const [open, setOpen] = useState<{ sheet: SheetName; rug: Rug } | null>(null);
-  const rugs = s.rugs.filter((r) => stepOf(r) === view);
+  const rugs = rugsAt(s, view);
   const OpenSheet = open && sheets[open.sheet];
   return (
     <>
       <Chips
         value={view}
         onChange={onView}
-        items={views.map((k) => [
-          k,
-          `${stepName(s, k)} · ${s.rugs.filter((r) => stepOf(r) === k).length}`,
-          stageIcon[k],
-        ])}
+        items={RUG_VIEWS.map((k) => [k, `${stepName(s, k)} · ${rugsAt(s, k).length}`, stageIcon[k]])}
       />
       <ErrorText>{error}</ErrorText>
       <Card>

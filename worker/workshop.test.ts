@@ -10,8 +10,8 @@ async function undoRestores(before: any) {
 }
 
 let number = 100;
-/** Полотно с набитыми коврами, готовое к проклейке. */
-async function tufted(...names: string[]): Promise<string> {
+/** Полотно с коврами, за которыми не числится пряжа: его можно клеить. */
+async function onFrame(...names: string[]): Promise<string> {
   let s = await buy({ kind: "canvas", name: "Полотно", qty: 10_000, total: 0 });
   const frame = `Рама ${++number}`;
   s = await act("frame.add", { name: frame, width_cm: 100, length_cm: 100, work_w_cm: 90, work_l_cm: 90 });
@@ -19,10 +19,7 @@ async function tufted(...names: string[]): Promise<string> {
     stock = s.materials.find((m: any) => m.name === "Полотно" && m.qty >= 10_000);
   s = await act("canvas.stretch", { frame_id, number, date: d, material_id: stock.id });
   const canvas_id = s.canvases.find((c: any) => c.number === number).id;
-  for (const name of names) {
-    s = await act("rug.add", { canvas_id, name, width_cm: 40, length_cm: 40 });
-    await act("rug.tufted", { rug_id: s.rugs.find((r: any) => r.name === name).id });
-  }
+  for (const name of names) await act("rug.add", { canvas_id, name, width_cm: 40, length_cm: 40 });
   return canvas_id;
 }
 const rugOf = async (name: string) => (await get()).rugs.find((r: any) => r.name === name);
@@ -31,14 +28,14 @@ test("сдача пряжи: разница попадает в «Списани
   let s = await buy({ ...YARN, qty: 4, total: 4000 });
   s = await buy({ ...YARN, color: "Чёрный", hex: "#000000", qty: 2, total: 2000 });
   const [white, black] = ["Белый", "Чёрный"].map((c) => s.yarns.find((y: any) => y.color === c).id);
-  const canvas_id = await tufted();
+  const canvas_id = await onFrame();
   s = await act("rug.add", { canvas_id, name: "Пример", width_cm: 40, length_cm: 40 });
   const rug_id = (await rugOf("Пример")).id;
   const taken = await act("skein.take", { rug_id, skein_ids: s.skeins.map((k: any) => k.id) });
   expect(taken.skeins.every((k: any) => k.rug_id === rug_id)).toBe(true);
 
   // Белый сдали, чёрный ещё нужен и остаётся у ковра.
-  s = await act("skein.return", { rug_id, yarns: [{ yarn_id: white, whole: 1, left: [58] }] });
+  s = await act("skein.return", { rug_id, yarns: [{ yarn_id: white, full_g: 100, whole: 1, left: [58] }] });
   const shelf = s.skeins.filter((k: any) => k.state === "shelf").map((k: any) => k.weight_g);
   expect(shelf.sort()).toEqual([100, 58]);
   expect(s.skeins.filter((k: any) => k.rug_id === rug_id)).toHaveLength(2);
@@ -50,11 +47,14 @@ test("сдача пряжи: разница попадает в «Списани
 
   const back = (...yarns: object[]) => act("skein.return", { rug_id, yarns });
   expect((await back()).error).toBe("bad_input");
-  expect((await back({ yarn_id: white, whole: 1, left: [0] })).error).toBe("bad_input");
-  expect((await back({ yarn_id: white, whole: 1 })).error).toBe("bad_input");
-  const twice = { yarn_id: white, whole: 1, left: [] };
+  expect((await back({ yarn_id: white, full_g: 100, whole: 1, left: [0] })).error).toBe("bad_input");
+  expect((await back({ yarn_id: white, full_g: 100, whole: 1 })).error).toBe("bad_input");
+  const twice = { yarn_id: white, full_g: 100, whole: 1, left: [] };
   expect((await back(twice, twice)).error).toBe("bad_input");
-  s = await back({ yarn_id: white, whole: 4, left: [] }, { yarn_id: black, whole: 0, left: [] });
+  s = await back(
+    { yarn_id: white, full_g: 100, whole: 4, left: [] },
+    { yarn_id: black, full_g: 100, whole: 0, left: [] },
+  );
   expect(s.writeoffs.filter((w: any) => w.rug_id === rug_id)).toMatchObject([{ yarn_id: black, qty: 200 }]);
   expect((await back(twice)).error).toBe("skein_busy");
 });
@@ -70,7 +70,7 @@ test("клей: новая банка, начатая с расхождение�
   const [first, second] = (await get()).glue_cans.map((c: any) => c.id);
   expect(await qty()).toBe(10_000);
 
-  let canvas_id = await tufted("А", "Б");
+  let canvas_id = await onFrame("А", "Б");
   const glue = (...list: object[]) => act("canvas.unframe", { canvas_id, cans: list });
   expect((await glue()).error).toBe("bad_input");
   expect((await glue({ can_id: first, after_g: 4000 })).error).toBe("bad_input");
@@ -95,14 +95,18 @@ test("клей: новая банка, начатая с расхождение�
   await undo();
 
   // До проклейки банка легче, чем была: 50 г это исправление остатка, на полотно идут только 450.
-  canvas_id = await tufted("В");
+  canvas_id = await onFrame("В");
   await glue({ can_id: first, before_g: 4250, after_g: 3800 });
   expect(await log(canvas_id)).toEqual([450]);
   expect(await log(null)).toEqual([50]);
   expect(await qty()).toBe(8500);
 
+  // Тяжелее полной банки быть не может: это опечатка, а не найденный клей.
+  canvas_id = await onFrame("Опечатка");
+  expect((await glue({ can_id: first, before_g: 38000, after_g: 3700 })).error).toBe("glue_before_high");
+
   // Две банки сразу: первая закончилась, вторая новая.
-  canvas_id = await tufted("Г");
+  canvas_id = await onFrame("Г");
   before = await get();
   const two = [
     { can_id: first, before_g: 3810, finished: true },
@@ -120,12 +124,12 @@ test("клей: новая банка, начатая с расхождение�
   ).first();
   expect(Math.abs(costs.cost - 4900)).toBeLessThan(20);
 
-  canvas_id = await tufted("Д");
+  canvas_id = await onFrame("Д");
   expect((await glue({ can_id: first, before_g: 400, after_g: 350 })).error).toBe("not_enough");
 });
 
-test("клей записывают, пока полотно сохнет: второй раз он не списывается", async () => {
-  const canvas_id = await tufted("Сохнет"),
+test("клей записывают, пока полотно сохнет: ковры проклеены, при снятии с рамы он второй раз не списывается", async () => {
+  const canvas_id = await onFrame("Сохнет"),
     before = await get(),
     can = before.glue_cans[0],
     cans = [{ can_id: can.id, before_g: can.left_g + can.tare_g, after_g: can.left_g + can.tare_g - 200 }];
@@ -134,10 +138,13 @@ test("клей записывают, пока полотно сохнет: вт�
   const canvas = () => s.canvases.find((c: any) => c.id === canvas_id);
   expect(canvas()).toMatchObject({ stage: "tufting", glue_g: 200 });
   expect((await rugOf("Сохнет")).stage).toBe("tufted");
-  expect((await act("canvas.glue", { canvas_id, cans })).error).toBe("glue_recorded");
   expect((await act("canvas.unframe", { canvas_id, cans })).error).toBe("glue_recorded");
+  expect((await act("canvas.unframe", { canvas_id, no_weight: true })).error).toBe("glue_recorded");
+  const skein_ids = [(await buy({ ...YARN, qty: 1, total: 0 })).skeins.at(-1).id];
+  expect((await act("skein.take", { rug_id: (await rugOf("Сохнет")).id, skein_ids })).error).toBe("wrong_stage");
+  await undo();
   const extra = { canvas_id, name: "Поздний", width_cm: 10, length_cm: 10 };
-  expect((await act("rug.add", extra)).error).toBe("glue_recorded");
+  expect((await act("rug.add", extra)).error).toBe("already_glued");
 
   const recorded = await get();
   s = await act("canvas.unframe", { canvas_id });
@@ -270,7 +277,7 @@ test("возврат посреди работы: выбранные мотки 
   };
   const [one, two, three] = ids("Бежевый"),
     milk = ids("Молочный");
-  await act("rug.add", { canvas_id: await tufted(), name: "Замена", width_cm: 40, length_cm: 40 });
+  await act("rug.add", { canvas_id: await onFrame(), name: "Замена", width_cm: 40, length_cm: 40 });
   const rug_id = (await rugOf("Замена")).id,
     back = (...skeins: object[]) => act("skein.back", { rug_id, skeins }),
     skein = (id: string) => s.skeins.find((k: any) => k.id === id);

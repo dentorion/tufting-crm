@@ -15,7 +15,11 @@ beforeAll(async () => {
   const sql = readFileSync("schema.sql", "utf8").replace(/^--.*$/gm, "");
   const statements = sql.split(";").filter((s) => s.trim());
   await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
-  const res = await app.request("/api/users", { method: "POST", body: JSON.stringify({ name: "Тест" }) }, env);
+  const res = await app.request(
+    "/api/users",
+    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Тест" }) },
+    env,
+  );
   user = ((await res.json()) as any).users[0].id;
 });
 afterAll(() => dispose());
@@ -25,7 +29,8 @@ export const d = "2026-12-24";
 
 /** Отправляет действие, как это делает экран. Ответ: новое состояние или { error }. request: номер запроса, у повтора он прежний. */
 export async function act(type: string, body: object, request: string = crypto.randomUUID()): Promise<any> {
-  const init = { method: "POST", headers: { "x-user": user, "x-request": request }, body: JSON.stringify(body) };
+  const headers = { "content-type": "application/json", "x-user": user, "x-request": request },
+    init = { method: "POST", headers, body: JSON.stringify(body) };
   return (await app.request(`/api/act/${type}`, init, env)).json();
 }
 export const get = async (): Promise<any> => (await app.request("/api/state", {}, env)).json();

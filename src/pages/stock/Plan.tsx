@@ -2,11 +2,12 @@ import { BellPlus, Hash, Package, Palette, Pencil, Plus, ShoppingCart, Trash2 } 
 import { useState } from "react";
 import { type Kind, UNIT } from "../../../shared/domain";
 import type { Minimum, State } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, num, optNum, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { materialUnits, type PlanLine, planLine, shelfSkeins, STOCK_KINDS, yarnName } from "../../lib/stock";
+import { materialUnits, type PlanLine, planLine, shelfSkeins, STOCK_KINDS } from "../../lib/stock";
 import {
   Button,
   Card,

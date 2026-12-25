@@ -2,10 +2,11 @@ import { Minus, Plus, Scale, Warehouse } from "lucide-react";
 import { useState } from "react";
 import { settle } from "../../../shared/returns";
 import type { Rug, Skein, Yarn } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams, num } from "../../lib/format";
-import { isWhole, yarnName } from "../../lib/stock";
+import { isWhole } from "../../lib/stock";
 import { Field, Muted, Note, Select, Sheet, SkeinIcon, Stepper } from "../../ui";
 
 /** Что вернулось с ковра у одного вида пряжи. skip: эту пряжу пока не сдают, она остаётся у ковра. */
@@ -18,17 +19,27 @@ const leftGrams = (b: Back) => b.left.filter((x) => x.trim()).map((x) => num(x))
 export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => void }) {
   const { s, act } = useApp();
   const [backs, setBacks] = useState<Record<string, Back>>({});
-  const yarns = s.yarns
-    .map((yarn) => ({ yarn, taken: s.skeins.filter((k) => k.rug_id === rug.id && k.yarn_id === yarn.id) }))
-    .filter((x) => x.taken.length);
+  // Мотки одной пряжи могут весить по-разному. Их сдают отдельно, иначе неясно, какой из целых вернулся.
+  const groups = s.yarns.flatMap((yarn) => {
+    const taken = s.skeins.filter((k) => k.rug_id === rug.id && k.yarn_id === yarn.id),
+      weights = [...new Set(taken.map((k) => k.full_g))];
+    return weights.map((full_g) => ({
+      id: `${yarn.id} ${full_g}`,
+      yarn,
+      full_g,
+      name: weights.length > 1 ? `${yarnName(yarn)}, ${grams(full_g)}` : yarnName(yarn),
+      taken: taken.filter((k) => k.full_g === full_g),
+    }));
+  });
   const others = s.rugs.filter((r) => r.canvas_id === rug.canvas_id && r.id !== rug.id && r.stage === "tufting");
   const save = async () => {
-    const chosen = yarns.map(({ yarn }) => ({ yarn, ...(backs[yarn.id] ?? nothing) })).filter((x) => !x.skip);
+    const chosen = groups.map((g) => ({ ...g, ...(backs[g.id] ?? nothing) })).filter((x) => !x.skip);
     if (!chosen.length) throw new Error(t("ret.nothing"));
     await act("skein.return", {
       rug_id: rug.id,
       yarns: chosen.map((b) => ({
         yarn_id: b.yarn.id,
+        full_g: b.full_g,
         whole: b.whole,
         left: leftGrams(b),
         to_rug_id: b.toRug || null,
@@ -44,15 +55,16 @@ export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => voi
       onSubmit={save}
     >
       <Note>{t("ret.hint")}</Note>
-      {yarns.map(({ yarn, taken }) => (
+      {groups.map(({ id, yarn, name, taken }) => (
         <YarnBack
-          key={yarn.id}
+          key={id}
           yarn={yarn}
+          name={name}
           taken={taken}
           otherRugs={others}
-          canSkip={yarns.length > 1}
-          value={backs[yarn.id] ?? nothing}
-          onChange={(b) => setBacks({ ...backs, [yarn.id]: b })}
+          canSkip={groups.length > 1}
+          value={backs[id] ?? nothing}
+          onChange={(b) => setBacks({ ...backs, [id]: b })}
         />
       ))}
     </Sheet>
@@ -61,13 +73,14 @@ export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => voi
 
 type YarnBackProps = {
   yarn: Yarn;
+  name: string;
   taken: Skein[];
   otherRugs: Rug[];
   canSkip: boolean;
   value: Back;
   onChange: (b: Back) => void;
 };
-function YarnBack({ yarn, taken, otherRugs, canSkip, value, onChange }: YarnBackProps) {
+function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: YarnBackProps) {
   const whole = taken.filter(isWhole).length,
     started = taken.filter((k) => !isWhole(k)).map((k) => grams(k.weight_g));
   const set = (patch: Partial<Back>) => onChange({ ...value, ...patch }),
@@ -76,13 +89,13 @@ function YarnBack({ yarn, taken, otherRugs, canSkip, value, onChange }: YarnBack
   return (
     <div
       role="group"
-      aria-label={yarnName(yarn)}
+      aria-label={name}
       className="space-y-3 rounded-xl border border-line bg-surface p-3.5 has-[[data-skip]:checked]:opacity-60"
     >
       <div className="flex items-center gap-3">
         <SkeinIcon hex={yarn.hex} part={1} label={`×${taken.length}`} />
         <div className="min-w-0 flex-1 break-words font-medium">
-          {yarnName(yarn)}
+          {name}
           <Muted>
             {[
               whole > 0 && t("ret.takenWhole", { n: whole }),

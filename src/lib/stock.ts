@@ -1,12 +1,13 @@
 // Вопросы к данным, которые задают разные экраны.
 import { isNewCan } from "../../shared/glue";
-import { isOnFrame, type Kind, KINDS, type MaterialKind, type RugStep, UNIT } from "../../shared/domain";
-import type { Canvas, Frame, GlueCan, Material, Minimum, Skein, State, Yarn } from "../../shared/types";
+import { yarnName } from "../../shared/yarn";
+import { isOnFrame, type Kind, KINDS, type MaterialKind, type RugStep, stepOf, UNIT } from "../../shared/domain";
+import type { Canvas, Frame, GlueCan, Material, Minimum, Rug, Skein, State, Yarn } from "../../shared/types";
 
 /** Что расходуется, в порядке пунктов на складе. Инструменты лежат отдельно. */
 export const STOCK_KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing"] as const satisfies Kind[];
-
-export const yarnName = (y: Yarn) => `${y.color}, ${y.model}`;
+/** Что покупают: то же самое и инструменты. */
+export const BUY_KINDS = [...STOCK_KINDS, "tool"] as const satisfies Kind[];
 
 /** Пряжа или материал, на который ссылается строка закупки, плана или журнала. */
 export function productOf(s: State, link: { yarn_id: string | null; material_id: string | null }) {
@@ -15,6 +16,10 @@ export function productOf(s: State, link: { yarn_id: string | null; material_id:
   const material = s.materials.find((m) => m.id === link.material_id)!;
   return { kind: material.kind as Kind, name: material.name, material };
 }
+
+/** Закупки, где есть хотя бы один товар вида. Без вида: все. */
+export const purchasesWith = (s: State, kind?: Kind) =>
+  kind ? s.purchases.filter((p) => p.items.some((i) => productOf(s, i).kind === kind)) : s.purchases;
 
 /** Материалы вида, которые сейчас есть на складе. */
 export const inStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && m.qty > 0);
@@ -46,7 +51,14 @@ export const materialUnits = (s: State, m: Material) =>
 export const activeFrames = (s: State) => s.frames.filter((f) => !f.removed);
 export const canvasOf = (s: State, frame: Frame): Canvas | undefined =>
   s.canvases.find((c) => c.frame_id === frame.id && isOnFrame(c));
+/** Полотно проклеено, но ещё на раме. */
+export const isGlued = (rugs: Rug[]) => rugs.some((r) => r.stage === "tufted");
+/** Ковры, за которыми ещё числится пряжа. */
+export const withYarnOut = (s: State, rugs: Rug[]) => rugs.filter((r) => s.skeins.some((k) => k.rug_id === r.id));
 export const rugsOf = (s: State, canvas?: Canvas) => s.rugs.filter((r) => r.canvas_id === canvas?.id);
+
+/** Ковры на этих этапах. По нему считает главная и показывает списки склад. */
+export const rugsAt = (s: State, ...steps: RugStep[]) => s.rugs.filter((r) => steps.some((step) => step === stepOf(r)));
 
 /** Название основного этапа: его можно поменять в «Настройках». */
 export const stepName = (s: State, step: RugStep) => s.statuses.find((x) => x.id === step)!.name;

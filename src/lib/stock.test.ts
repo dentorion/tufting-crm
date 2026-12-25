@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import type { MaterialKind } from "../../shared/domain";
+import type { Kind, MaterialKind } from "../../shared/domain";
 import type { State } from "../../shared/types";
 import { newId } from "./api";
 import { optNum } from "./format";
-import { planLine } from "./stock";
+import { planLine, purchasesWith } from "./stock";
 
 const line = (kind: MaterialKind, qty: number, min_qty: number, order_qty: number | null = null) =>
   planLine({ yarns: [], skeins: [], materials: [{ id: "m", kind, name: "М", qty }] } as unknown as State, {
@@ -26,7 +26,7 @@ test("минимум или меньше — пора заказать; сове
 test("пряжа: начатый моток считается за один, взятый в работу не считается", () => {
   const skein = (state: string, weight_g: number) => ({ yarn_id: "y", state, weight_g, full_g: 100 });
   const s = {
-    yarns: [{ id: "y", color: "Белый", model: "Bulky" }],
+    yarns: [{ id: "y", brand: "YarnArt", model: "Bulky", color: "Белый" }],
     materials: [],
     skeins: [skein("shelf", 100), skein("shelf", 7), skein("rug", 100)],
   } as unknown as State;
@@ -34,7 +34,7 @@ test("пряжа: начатый моток считается за один, в
     have: 2,
     low: true,
     order: 1,
-    name: "Белый, Bulky",
+    name: "YarnArt Bulky Белый",
   });
 });
 
@@ -47,6 +47,29 @@ test("клей-основа: план считает банки, начатая 
   } as unknown as State;
   const rule = { id: "r", yarn_id: null, material_id: "m", min_qty: 2, order_qty: null };
   expect(planLine(s, rule)).toMatchObject({ have: 2, low: true, order: 1 });
+});
+
+test("фильтр закупок: показывает каждую закупку, где есть товар вида", () => {
+  const item = (yarn_id: string | null, material_id: string | null) => ({ yarn_id, material_id });
+  const s = {
+    yarns: [{ id: "y", brand: "YarnArt", model: "Norway", color: "30" }],
+    materials: [
+      { id: "c", kind: "canvas", name: "Полотно" },
+      { id: "t", kind: "tool", name: "Ножницы" },
+    ],
+    purchases: [
+      { id: "смешанная", items: [item(null, "c"), item("y", null)] },
+      { id: "полотно", items: [item(null, "c")] },
+      { id: "пряжа", items: [item("y", null), item("y", null)] },
+      { id: "инструмент", items: [item(null, "t")] },
+    ],
+  } as unknown as State;
+  const ids = (kind?: Kind) => purchasesWith(s, kind).map((p) => p.id);
+  expect(ids()).toEqual(["смешанная", "полотно", "пряжа", "инструмент"]);
+  expect(ids("yarn")).toEqual(["смешанная", "пряжа"]);
+  expect(ids("canvas")).toEqual(["смешанная", "полотно"]);
+  expect(ids("tool")).toEqual(["инструмент"]);
+  expect(ids("glue")).toEqual([]);
 });
 
 test("пустое необязательное поле не отправляется, неверное становится null", () => {

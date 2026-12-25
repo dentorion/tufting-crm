@@ -2,20 +2,28 @@ import { isOnFrame } from "../../shared/domain";
 import type { CanvasRow, RugRow } from "../../shared/types";
 import { must } from "../errors";
 import { spendGlue } from "../glue";
-import { date, int } from "../input";
+import { type Input, date, int } from "../input";
 import { consume } from "../stock";
 import type { Tx } from "../tx";
-import { activeFrame, canvasOnFrame, isGlued, moveRug, rugsOf } from "../workshop";
+import { activeFrame, canvasOnFrame, hasYarnOut, isGlued, isGlueWeighed, moveRug, rugsOf } from "../workshop";
 import type { Actions } from "./types";
 
 const MAX_CANVAS_NUMBER = 1_000_000;
 
-/** Ковры полотна, которое пора клеить: все набиты, пряжа сдана. */
-async function tuftedRugs(tx: Tx, canvas: CanvasRow): Promise<RugRow[]> {
+/** Ковры полотна, которое можно клеить и снимать: оно на раме, а вся пряжа сдана. */
+async function finishedRugs(tx: Tx, canvas: CanvasRow): Promise<RugRow[]> {
   must(isOnFrame(canvas), "wrong_stage");
   const rugs = await rugsOf(tx, canvas);
-  must(rugs.length && rugs.every((r) => r.stage === "tufted"), "rugs_not_tufted");
+  must(rugs.length, "no_rugs");
+  must(!(await hasYarnOut(tx, canvas)), "return_yarn_all");
   return rugs;
+}
+
+/** Списывает клей по весу банок. Без веса можно, только если человек прямо так и сказал: no_weight. */
+async function glueWeight(tx: Tx, p: Input, canvas: CanvasRow): Promise<number> {
+  if (p.no_weight !== true) return spendGlue(tx, p.cans, canvas.id);
+  must(!p.cans, "bad_input");
+  return 0;
 }
 
 export const canvasActions: Actions = {
@@ -46,32 +54,41 @@ export const canvasActions: Actions = {
     return { number: canvas.number };
   },
 
-  /** Записать клей сразу после нанесения. Полотно ещё сохнет на раме, ковры остаются на своём этапе. */
+  /** Полотно проклеено: ковры становятся проклеенными, полотно ещё сохнет на раме. Вес клея можно дописать позже.
+   *  Второй слой или вторую банку записывают так же, расход прибавляется. */
   async "canvas.glue"(tx, p) {
-    const canvas = await tx.get("canvases", p.canvas_id);
-    await tuftedRugs(tx, canvas);
-    must(!(await isGlued(tx, canvas)), "glue_recorded");
-    return { number: canvas.number, grams: await spendGlue(tx, p.cans, canvas.id) };
+    const canvas = await tx.get("canvases", p.canvas_id),
+      rugs = await finishedRugs(tx, canvas),
+      more = await isGlued(tx, canvas);
+    must(!more || p.no_weight !== true, "already_glued");
+    const grams = await glueWeight(tx, p, canvas);
+    for (const r of rugs) if (r.stage === "tufting") moveRug(tx, r, { stage: "tufted" });
+    return { number: canvas.number, ...(grams && { grams }), ...(more && { more }) };
   },
 
-  /** Проклеено и снято с рамы: ковры ждут стрижку, рама свободна. Клей спрашиваем, только если его не записали раньше. */
+  /** Проклеено и снято с рамы: ковры ждут стрижку, рама свободна. Отдельно отмечать проклейку перед этим не обязательно.
+   *  Вес клея спрашиваем, только если его не записали раньше. */
   async "canvas.unframe"(tx, p) {
     const canvas = await tx.get("canvases", p.canvas_id),
-      rugs = await tuftedRugs(tx, canvas);
-    let grams = 0;
-    if (await isGlued(tx, canvas)) must(!p.cans, "glue_recorded");
-    else grams = await spendGlue(tx, p.cans, canvas.id);
+      rugs = await finishedRugs(tx, canvas),
+      weighed = await isGlueWeighed(tx, canvas);
+    must(!weighed || (!p.cans && !p.no_weight), "glue_recorded");
+    const grams = weighed ? 0 : await glueWeight(tx, p, canvas);
     tx.update("canvases", canvas, { stage: "glued" });
     for (const r of rugs) moveRug(tx, r, { stage: "wait_shear" });
-    return { number: canvas.number, count: rugs.length, ...(grams && { grams }) };
+    return {
+      number: canvas.number,
+      count: rugs.length,
+      ...(grams && { grams }),
+      ...(!weighed && !grams && { no_weight: true }),
+    };
   },
 
   /** Полотно порвалось: списывается со всеми коврами, рама освобождается. Взятую пряжу сначала возвращают. */
   async "canvas.tear"(tx, p) {
     const canvas = await tx.get("canvases", p.canvas_id);
     must(isOnFrame(canvas), "wrong_stage");
-    const taken = "SELECT 1 FROM skeins WHERE rug_id IN (SELECT id FROM rugs WHERE canvas_id = ?)";
-    must(!(await tx.exists(taken, canvas.id)), "return_yarn_all");
+    must(!(await hasYarnOut(tx, canvas)), "return_yarn_all");
     const rugs = await rugsOf(tx, canvas);
     tx.update("canvases", canvas, { stage: "torn" });
     for (const r of rugs) moveRug(tx, r, { stage: "scrapped" });

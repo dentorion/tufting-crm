@@ -1,24 +1,32 @@
 import { Check, Package, PackagePlus, Palette, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Kind, KINDS } from "../../../shared/domain";
-import type { Purchase, PurchaseItem } from "../../../shared/types";
+import type { BoughtItem, Purchase } from "../../../shared/types";
+import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
-import { newId, useApp } from "../../lib/api";
+import { newId, useActWithMerge, useApp } from "../../lib/api";
 import { day, qty, today, zl } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { productOf, yarnName } from "../../lib/stock";
+import { productOf } from "../../lib/stock";
 import { Button, Confirm, Field, IconButton, KindOptions, Note, Select, Sheet } from "../../ui";
 import { ItemLine, itemsTotal } from "./ItemLine";
 import { ItemFields, readItemFields } from "./ItemFields";
 
 /** Одно окно и для новой закупки, и для правки. Каждый товар записывается сразу. */
-export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onClose: () => void }) {
-  const { s, act } = useApp();
+type Props = {
+  purchase: Purchase | null;
+  /** Вид первого товара. */
+  firstKind?: Kind;
+  onClose: () => void;
+};
+export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
+  const { s, act } = useApp(),
+    actWithMerge = useActWithMerge();
   const [purchaseId] = useState(() => purchase?.id ?? newId());
   const saved = s.purchases.find((p) => p.id === purchaseId),
     items = saved?.items ?? [];
 
-  const [kind, setKind] = useState<Kind>("yarn"),
+  const [kind, setKind] = useState<Kind>(firstKind),
     // Для каждого вида помним выбранный товар. Пустая строка: новый.
     [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}),
     [editingId, setEditingId] = useState<string | null>(null);
@@ -27,7 +35,7 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
   // round меняется после каждого товара и очищает поля. dirty: в них уже что-то ввели.
   const [round, setRound] = useState(0),
     [dirty, setDirty] = useState(false),
-    [removing, setRemoving] = useState<{ item: PurchaseItem; name: string; hint: string } | null>(null);
+    [removing, setRemoving] = useState<{ item: BoughtItem; name: string; hint: string } | null>(null);
 
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -51,19 +59,19 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
     setDirty(false);
     setRound((n) => n + 1);
   };
-  const edit = (i: PurchaseItem) => {
+  const edit = (i: BoughtItem) => {
     const k = productOf(s, i).kind;
     reset();
     setKind(k);
     setPicked({ ...picked, [k]: i.yarn_id ?? i.material_id! });
     setEditingId(i.id);
   };
-  const remove = async (i: PurchaseItem) => {
+  const remove = async (i: BoughtItem) => {
     await act("item.remove", { item_id: i.id });
     if (editingId === i.id) reset();
   };
   // Текст готовим заранее: сразу после удаления товара в данных уже нет.
-  const askRemove = (i: PurchaseItem) => {
+  const askRemove = (i: BoughtItem) => {
     const { kind, name } = productOf(s, i),
       hint = t("buy.removeHint", { q: qty(kind, i.qty), p: zl(i.total) });
     setRemoving({ item: i, name, hint: items.length === 1 ? `${hint} ${t("buy.removeLast")}` : hint });
@@ -77,7 +85,7 @@ export function BuySheet({ purchase, onClose }: { purchase: Purchase | null; onC
       return;
     }
     const item = { ...readItemFields(f, kind), [isYarn ? "yarn_id" : "material_id"]: id || null };
-    await act(editing ? "item.edit" : "item.add", { ...head, ...item, kind, item_id: editing?.id });
+    await actWithMerge(editing ? "item.edit" : "item.add", { ...head, ...item, kind, item_id: editing?.id });
     // После новой пряжи снова предлагаем новую: обычно в закупке несколько цветов.
     setPicked({ ...picked, [kind]: id });
     reset();
@@ -191,10 +199,10 @@ function SavedItems({
   onEdit,
   onRemove,
 }: {
-  items: PurchaseItem[];
+  items: BoughtItem[];
   editingId?: string;
-  onEdit: (i: PurchaseItem) => void;
-  onRemove: (i: PurchaseItem) => void;
+  onEdit: (i: BoughtItem) => void;
+  onRemove: (i: BoughtItem) => void;
 }) {
   const { s } = useApp();
   return (

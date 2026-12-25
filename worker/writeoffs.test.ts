@@ -67,16 +67,16 @@ test("списания: вручную и в работе попадают в ж
   expect((await off({ skein_ids: [ids[2]], qty: 1 })).error).toBe("skein_busy");
   s = await act("skein.return", {
     rug_id,
-    yarns: [{ yarn_id, whole: 0, left: [70] }],
+    yarns: [{ yarn_id, full_g: 100, whole: 0, left: [70] }],
   });
   expect(s.writeoffs[0]).toMatchObject({ yarn_id, rug_id, qty: 130, type: "skein.return" });
   expect(s.rugs.find((r: any) => r.id === rug_id).yarn_g).toBe(130);
 
-  // Исправление веса вниз тоже расход. Моток, из которого брали, с полным весом нетронутым не считается.
+  // Исправление веса вниз тоже расход, а исправление обратно его убирает.
   s = await act("skein.adjust", { skein_id: ids[2], weight_g: 60 });
   expect(s.writeoffs[0]).toMatchObject({ yarn_id, qty: 10, type: "skein.adjust" });
-  s = await act("skein.adjust", { skein_id: ids[2], weight_g: 100 });
-  expect(s.writeoffs[0].qty).toBe(10);
+  s = await act("skein.adjust", { skein_id: ids[2], weight_g: 70 });
+  expect(s.writeoffs[0]).toMatchObject({ type: "skein.return", qty: 130 });
   const item_id = s.purchases.flatMap((p: any) => p.items).find((i: any) => i.yarn_id === yarn_id).id;
   expect((await act("item.remove", { item_id })).error).toBe("item_used");
 });
@@ -107,7 +107,6 @@ test("вручную списывается любой вид материала
   const canvas_id = s.canvases.find((c: any) => c.number === 910).id;
   s = await act("rug.add", { canvas_id, name: "Учётный", width_cm: 50, length_cm: 50 });
   const rug_id = s.rugs.find((r: any) => r.name === "Учётный").id;
-  await act("rug.tufted", { rug_id });
   s = await buy({ kind: "glue", name: "Учётный клей", qty: 1, can_g: 700, total: 100 });
   await act("canvas.unframe", { canvas_id, cans: [{ can_id: s.glue_cans[0].id, before_g: 800, after_g: 600 }] });
   await act("rug.shear", { rug_id });

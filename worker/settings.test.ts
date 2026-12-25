@@ -84,17 +84,37 @@ test("фирмы и модели: приходят из закупок, пере
   expect([s.brands.length, s.models.length]).toEqual([1, 2]);
 });
 
+/** Меняет личную настройку, как это делает экран. */
+async function setOwn(path: string, body: object, id = user): Promise<any> {
+  const headers = { "content-type": "application/json", "x-user": id };
+  return (await app.request(`/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) }, env)).json();
+}
+
+test("иконка: у каждого своя, до выбора пусто, чужое значение не сохраняется, в историю не попадает", async () => {
+  let s = await setOwn("users", { name: "Второй" });
+  const other = s.users.find((u: any) => u.name === "Второй").id,
+    icons = (s: any) => [user, other].map((id) => s.users.find((u: any) => u.id === id).icon),
+    events = s.events.length;
+  expect(icons(s)).toEqual([null, null]);
+  for (const icon of ["cat", "", null, 1, ["man"]]) expect((await setOwn("icon", { icon })).error).toBe("bad_input");
+  expect((await setOwn("icon", { icon: "man" }, "unknown")).error).toBe("no_user");
+  expect(icons(await setOwn("icon", { icon: "woman" }))).toEqual(["woman", null]);
+  s = await setOwn("icon", { icon: "man" }, other);
+  expect(icons(s)).toEqual(["woman", "man"]);
+  expect(icons(await setOwn("icon", { icon: "man" }))).toEqual(["man", "man"]);
+  expect(icons(await get())).toEqual(["man", "man"]);
+  expect(s.events).toHaveLength(events);
+});
+
 test("часовой пояс: у каждого свой, неизвестный не сохраняется, в историю не попадает", async () => {
-  const set = async (timezone: unknown, id = user): Promise<any> => {
-    const init = { method: "POST", headers: { "x-user": id }, body: JSON.stringify({ timezone }) };
-    return (await app.request("/api/timezone", init, env)).json();
-  };
+  const set = (timezone: unknown, id = user) => setOwn("timezone", { timezone }, id);
   const events = (await get()).events.length;
   expect((await set("Mars/Base")).error).toBe("bad_input");
   expect((await set("Europe/Warsaw", "other")).error).toBe("no_user");
   let s = await set("Europe/Warsaw");
-  expect(s.users[0].timezone).toBe("Europe/Warsaw");
+  const zone = () => s.users.find((u: any) => u.id === user).timezone;
+  expect(zone()).toBe("Europe/Warsaw");
   s = await set(null);
-  expect(s.users[0].timezone).toBeNull();
+  expect(zone()).toBeNull();
   expect(s.events).toHaveLength(events);
 });

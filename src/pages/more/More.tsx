@@ -1,4 +1,5 @@
 import {
+  Archive as ArchiveIcon,
   ChartColumn,
   ChevronLeft,
   ChevronRight,
@@ -13,6 +14,7 @@ import type { ComponentType } from "react";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { Button, Card, IconTile, Muted, PageTitle } from "../../ui";
+import { Archive } from "./Archive";
 import { Export, Import, Reports } from "./Drafts";
 import { History } from "./History";
 import { Settings } from "./settings/Settings";
@@ -20,6 +22,7 @@ import { Settings } from "./settings/Settings";
 /** Подразделы по порядку. Новый подраздел: строка здесь и две надписи more.* в словаре. */
 const sections = {
   history: { icon: HistoryIcon, Page: History },
+  archive: { icon: ArchiveIcon, Page: Archive },
   reports: { icon: ChartColumn, Page: Reports },
   import: { icon: Upload, Page: Import },
   export: { icon: Download, Page: Export },

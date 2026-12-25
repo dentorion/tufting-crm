@@ -37,10 +37,10 @@ export function uniqueList(v: unknown, max: number): unknown[] {
   return list.length && list.length <= max ? list : bad();
 }
 
-/** Непустой список записей, у которых поле key не повторяется. */
-export function uniqueRecords(v: unknown, max: number, key: string): Input[] {
+/** Непустой список записей с разными key. */
+export function uniqueRecords(v: unknown, max: number, key: (x: Input) => unknown): Input[] {
   const list = uniqueList(v, max).map((x) => (x && typeof x === "object" ? (x as Input) : bad()));
-  return new Set(list.map((x) => x[key])).size === list.length ? list : bad();
+  return new Set(list.map(key)).size === list.length ? list : bad();
 }
 
 /** Имя часового пояса, которое знает движок. */

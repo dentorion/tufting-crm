@@ -7,6 +7,7 @@ export const setTimeZone = (zone: string | null) => {
   timeZone = zone ?? undefined;
 };
 
+const DAY_MS = 24 * 60 * 60 * 1000;
 const fraction = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
 const money = new Intl.NumberFormat(lang, {
   style: "currency",
@@ -40,6 +41,10 @@ export const dateTime = (d: string) =>
   new Date(d).toLocaleString(lang, { dateStyle: "short", timeStyle: "short", timeZone });
 /** Сегодня в поясе пользователя: 2026-12-24. Шведский формат даты совпадает с нужным. */
 export const today = (now = new Date()) => now.toLocaleDateString("sv-SE", { timeZone });
+
+/** Сколько календарных дней от даты до момента, в поясе пользователя. */
+export const daysUntil = (from: string, at: string) =>
+  Math.round((Date.parse(today(new Date(at))) - Date.parse(from)) / DAY_MS);
 
 // ---------- Ввод ----------
 

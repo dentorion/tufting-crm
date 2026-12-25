@@ -1,4 +1,5 @@
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useRef, useState } from "react";
+import type { UserIcon } from "../../shared/domain";
 import type { State, User } from "../../shared/types";
 import { type Key, t } from "../i18n";
 
@@ -11,6 +12,13 @@ let unanswered: { action: string; id: string; at: number } | null = null;
 function requestId(action: string): string {
   if (unanswered?.action === action && Date.now() - unanswered.at < RETRY_MS) return unanswered.id;
   return newId();
+}
+
+/** Сервер отказал. code: почему, текст берём из словаря. */
+class RefusedError extends Error {
+  constructor(readonly code: string) {
+    super(t(`err.${code}` as Key));
+  }
 }
 
 /** Без body читает данные, с body отправляет действие или файл. */
@@ -35,7 +43,7 @@ export async function request(path: string, body?: object | Blob, user = ""): Pr
     throw new Error(t("err.network"));
   }
   if (body) unanswered = null;
-  if (!res.ok) throw new Error(t(`err.${(json as { error: string }).error}` as Key));
+  if (!res.ok) throw new RefusedError((json as { error: string }).error);
   return json as State;
 }
 
@@ -46,6 +54,7 @@ export type App = {
   /** Кто сейчас работает. */
   me: User;
   setZone: (timezone: string | null) => Promise<void>;
+  setIcon: (icon: UserIcon) => Promise<void>;
 };
 export const AppContext = createContext<App>(null!);
 export const useApp = () => useContext(AppContext);
@@ -59,6 +68,22 @@ export function useRun() {
     act(type, body).catch((e: Error) => setError(e.message));
   };
   return { error, run };
+}
+
+/** Действие, после которого две записи пряжи могут стать одной. Первый раз сервер об этом предупреждает,
+ *  а повторное нажатие с теми же полями значит согласие. */
+export function useActWithMerge() {
+  const { act } = useApp();
+  const warned = useRef("");
+  return async (type: string, body: object) => {
+    const key = JSON.stringify(body);
+    try {
+      await act(type, warned.current === key ? { ...body, merge: true } : body);
+    } catch (e) {
+      if (e instanceof RefusedError && e.code === "yarn_merge") warned.current = key;
+      throw e;
+    }
+  };
 }
 
 /** crypto.randomUUID работает только по HTTPS, а с телефона приложение открывают по обычному http. */

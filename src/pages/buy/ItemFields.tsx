@@ -1,12 +1,9 @@
 import { GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
-import type { Material, PurchaseItem, Yarn } from "../../../shared/types";
+import type { BoughtItem, Material, Yarn } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { decimal, decimalZl, grosz, num } from "../../lib/format";
-import { Field, Note, Select } from "../../ui";
-import { BrandFields } from "./BrandFields";
-
-/** Обычный моток: подставляем в новую пряжу, чтобы реже вводить. */
-const DEFAULT_SKEIN = { g: 100, m: 100, hex: "#d8c3a5" };
+import { Field, Select } from "../../ui";
+import { YarnFields } from "./YarnFields";
 
 const quantityLabel: Record<Exclude<Kind, "canvas" | "backing">, Key> = {
   yarn: "yarn.count",
@@ -44,13 +41,13 @@ type Props = {
   yarn?: Yarn;
   material?: Material;
   /** Строка закупки, которую правят: её количество и сумма. */
-  old: PurchaseItem | null;
+  old: BoughtItem | null;
 };
 export function ItemFields({ kind, isNew, yarn, material, old }: Props) {
   const isYarn = kind === "yarn";
   return (
     <div className="space-y-4">
-      {isYarn && (isNew || yarn) && <YarnFields yarn={yarn} />}
+      {isYarn && (isNew || yarn) && <YarnFields yarn={yarn} skein_g={old?.skein_g} />}
       {!isYarn && (isNew || material) && (
         <Field
           label={t("f.name")}
@@ -64,35 +61,8 @@ export function ItemFields({ kind, isNew, yarn, material, old }: Props) {
   );
 }
 
-function YarnFields({ yarn }: { yarn?: Yarn }) {
-  return (
-    <>
-      <BrandFields yarn={yarn} />
-      <div className="grid grid-cols-[1fr_6.5rem] items-end gap-3">
-        <Field label={t("yarn.color")} name="color" maxLength={MAX_LENGTH.name} defaultValue={yarn?.color} />
-        <Field label={t("yarn.hex")} name="hex" type="color" defaultValue={yarn?.hex ?? DEFAULT_SKEIN.hex} />
-      </div>
-      <div className="grid grid-cols-2 gap-3">
-        <Field
-          label={t("yarn.skeinG")}
-          name="skein_g"
-          inputMode="numeric"
-          defaultValue={yarn?.skein_g ?? DEFAULT_SKEIN.g}
-        />
-        <Field
-          label={t("yarn.skeinM")}
-          name="skein_m"
-          inputMode="numeric"
-          defaultValue={yarn?.skein_m ?? DEFAULT_SKEIN.m}
-        />
-      </div>
-      {yarn && <Note>{t("buy.yarnHint")}</Note>}
-    </>
-  );
-}
-
 /** Количество и сумма. Ткань покупают размером, а правят уже площадью: размеров в базе нет. */
-function AmountFields({ kind, old }: { kind: Kind; old: PurchaseItem | null }) {
+function AmountFields({ kind, old }: { kind: Kind; old: BoughtItem | null }) {
   const total = (
     <Field
       label={t("f.total")}

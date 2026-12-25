@@ -1,13 +1,15 @@
-import { ArrowRight, Calculator, History, Spool, TrendingUp, TriangleAlert } from "lucide-react";
+import { Calculator, History, Spool, TrendingUp, TriangleAlert } from "lucide-react";
 import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { eventText } from "../../lib/events";
 import { dateTime, day, qty, today, zl } from "../../lib/format";
 import { eventIcon, kindIcon } from "../../lib/icons";
-import { type PlanLine, planLine } from "../../lib/stock";
+import { links } from "../../lib/links";
+import { type PlanLine, planLine, rugsAt } from "../../lib/stock";
 import { Card, IconTile, Money, Muted, Row, Title } from "../../ui";
 import { FrameCards } from "./FrameCards";
+import { LinkArrow, LinkCard } from "./LinkCard";
 import { RugStages } from "./RugStages";
 import { sample } from "./sample";
 import { YarnStock } from "./YarnStock";
@@ -19,7 +21,7 @@ const LOW_SHOWN = 3;
 
 export function Home() {
   const { s } = useApp();
-  const sold = s.rugs.filter((r) => r.stage === "sold").sort((a, b) => b.sold_on!.localeCompare(a.sold_on!));
+  const sold = rugsAt(s, "sold").sort((a, b) => b.sold_on!.localeCompare(a.sold_on!));
   const low = s.minimums.map((m) => planLine(s, m)).filter((l) => l.low);
   // На компьютере верхняя строка: рамы, цена пряжи, «Заканчивается».
   // На телефоне цена пряжи остаётся ниже, поэтому порядок в строке задаёт order.
@@ -39,6 +41,7 @@ export function Home() {
   );
 }
 
+/** Каждая строка ведёт к закупкам своего материала. */
 function MaterialCosts() {
   return (
     <Card className="lg:col-span-3">
@@ -49,21 +52,29 @@ function MaterialCosts() {
             <th className="text-left font-normal">{t("f.material")}</th>
             <th className="pb-2 pl-2 font-normal">{t("home.costUnit")}</th>
             <th className="pb-2 pl-2 font-normal">{t("home.costCanvas")}</th>
+            <td />
           </tr>
         </thead>
         <tbody>
           {sample.cost.map((c) => {
             const Icon = kindIcon[c.kind];
             return (
-              <tr key={c.kind} className="border-t border-line text-right">
-                <th className="py-2.5 text-left font-medium">
-                  <span className="flex items-center gap-2.5">
+              <tr key={c.kind} className="group relative h-11 border-t border-line text-right hover:bg-raised">
+                <th className="py-1.5 text-left font-medium">
+                  {/* Ссылка в первой ячейке растянута на всю строку. */}
+                  <a
+                    href={links.purchases(c.kind)}
+                    className="flex items-center gap-2.5 outline-none! after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-accent"
+                  >
                     <Icon aria-hidden className="hidden size-4 shrink-0 text-muted sm:block" />
                     {t(`kind.${c.kind}`)}
-                  </span>
+                  </a>
                 </th>
                 <td className="whitespace-nowrap pl-2 text-muted">{zl(c.unit)}</td>
                 <td className="whitespace-nowrap pl-2 font-semibold">{zl(c.canvas)}</td>
+                <td className="w-6 pl-2">
+                  <LinkArrow className="size-4" />
+                </td>
               </tr>
             );
           })}
@@ -73,11 +84,14 @@ function MaterialCosts() {
   );
 }
 
+/** Ведёт к закупкам пряжи: из них и складывается цена. */
 function YarnPrice({ className }: { className: string }) {
   const price = useApp().s.yarn_price_100g;
   return (
-    <Card className={`flex flex-col ${className}`}>
-      <Title icon={Spool}>{t("home.yarnPrice")}</Title>
+    <LinkCard href={links.purchases("yarn")} className={className}>
+      <Title icon={Spool} right={<LinkArrow />}>
+        {t("home.yarnPrice")}
+      </Title>
       <div className="my-auto pt-4">
         {price === null ? (
           <div className="text-4xl font-bold text-muted/60">—</div>
@@ -86,7 +100,7 @@ function YarnPrice({ className }: { className: string }) {
         )}
         <Muted>{t("home.per100")}</Muted>
       </div>
-    </Card>
+    </LinkCard>
   );
 }
 
@@ -94,15 +108,8 @@ function YarnPrice({ className }: { className: string }) {
 function LowStock({ low, planned, className }: { low: PlanLine[]; planned: boolean; className: string }) {
   const hidden = low.length - LOW_SHOWN;
   return (
-    <a
-      href="#stock/plan"
-      className={`group flex flex-col rounded-3xl border ${low.length ? "border-accent/70 hover:border-accent" : "border-line hover:border-muted"} bg-surface p-4 transition active:scale-[.98] sm:p-5 ${className}`}
-    >
-      <Title
-        icon={TriangleAlert}
-        tone={low.length ? "accent" : undefined}
-        right={<ArrowRight aria-hidden className="size-5 text-muted transition group-hover:translate-x-1" />}
-      >
+    <LinkCard href={links.plan} accent={low.length > 0} className={className}>
+      <Title icon={TriangleAlert} tone={low.length ? "accent" : undefined} right={<LinkArrow />}>
         {t("home.low")}
       </Title>
       {low.slice(0, LOW_SHOWN).map((l) => {
@@ -133,7 +140,7 @@ function LowStock({ low, planned, className }: { low: PlanLine[]; planned: boole
           <Muted>{t("home.lowMore", { n: hidden })}</Muted>
         </div>
       )}
-    </a>
+    </LinkCard>
   );
 }
 
@@ -141,8 +148,10 @@ function RecentEvents() {
   const { s } = useApp();
   const recent = s.events.filter((e) => !e.undone && e.type !== "undo").slice(0, RECENT_EVENTS);
   return (
-    <Card className="lg:col-span-4">
-      <Title icon={History}>{t("home.recent")}</Title>
+    <LinkCard href={links.history} className="lg:col-span-4">
+      <Title icon={History} right={<LinkArrow />}>
+        {t("home.recent")}
+      </Title>
       {!s.events.length && <Muted>{t("empty")}</Muted>}
       {recent.map((e) => (
         <Row key={e.seq}>
@@ -155,7 +164,7 @@ function RecentEvents() {
           </div>
         </Row>
       ))}
-    </Card>
+    </LinkCard>
   );
 }
 
@@ -164,8 +173,8 @@ function Sales({ sold }: { sold: Rug[] }) {
   const thisMonth = today().slice(0, "2026-12".length);
   const month = sold.filter((r) => r.sold_on!.startsWith(thisMonth));
   return (
-    <Card className="lg:col-span-2">
-      <Title icon={TrendingUp} tone="good">
+    <LinkCard href={links.rugs("sold")} className="lg:col-span-2">
+      <Title icon={TrendingUp} tone="good" right={<LinkArrow />}>
         {t("home.sales")}
       </Title>
       <div className="mt-4 rounded-2xl bg-raised p-4">
@@ -187,6 +196,6 @@ function Sales({ sold }: { sold: Rug[] }) {
         </Row>
       ))}
       {!sold.length && <div className="mt-1">{t("home.noSales")}</div>}
-    </Card>
+    </LinkCard>
   );
 }

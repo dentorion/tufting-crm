@@ -222,13 +222,16 @@ export function Chips<T extends string>({
   value,
   onChange,
   items,
+  label,
 }: {
   value: T;
   onChange: (v: T) => void;
   items: [T, string, LucideIcon?][];
+  /** Что выбирают: для экранного диктора. */
+  label?: string;
 }) {
   return (
-    <div className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+    <div role="group" aria-label={label} className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
       {items.map(([k, label, Icon]) => (
         <button
           type="button"

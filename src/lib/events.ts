@@ -12,11 +12,16 @@ export function eventText(e: HistoryEvent): string {
   if (data.kind && data.qty !== undefined)
     words.qty = (e.type === "stock.writeoff" ? usedQty : qty)(data.kind, data.qty);
   if (e.type === "rug.spoil") words.note = data.comment ? `: ${data.comment}` : "";
-  if (e.type === "canvas.unframe") words.note = data.grams ? t("ev.glueNote", { g: grams(Number(data.grams)) }) : "";
+  if (e.type === "canvas.unframe" || e.type === "canvas.glue") {
+    const glue = data.grams ? t("ev.glueNote", { g: grams(Number(data.grams)) }) : "";
+    // Снято с рамы после записанной проклейки: вес уже есть в прошлой строке истории.
+    words.note = data.no_weight || (e.type === "canvas.glue" && !glue) ? t("ev.noGlueNote") : glue;
+  }
   if (data.price !== undefined) words.price = zl(data.price);
   if (data.date) words.date = day(data.date);
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 
-  const withCanvas = e.type === "frame.remove" && data.number;
-  return t(withCanvas ? "ev.frame.remove_busy" : (`ev.${e.type}` as Key), words);
+  if (e.type === "frame.remove" && data.number) return t("ev.frame.remove_busy", words);
+  if (e.type === "canvas.glue" && data.more) return t("ev.canvas.glue_more", words);
+  return t(`ev.${e.type}` as Key, words);
 }

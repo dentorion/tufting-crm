@@ -1,5 +1,5 @@
 import { MAX_LENGTH } from "../../shared/domain";
-import { sameName } from "../catalog";
+import { sameName } from "../../shared/yarn";
 import { must } from "../errors";
 import { type Input, int, text } from "../input";
 import type { Tx } from "../tx";

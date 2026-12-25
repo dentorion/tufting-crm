@@ -32,17 +32,24 @@ export const isWeighed = (kind: Kind) => kind === "yarn" || kind === "glue";
 /** Ткани меряют площадью. */
 export const isCloth = (kind: Kind) => kind === "canvas" || kind === "backing";
 
-/** Основные этапы ковра по порядку. «В продаже» (listed) — готовый ковёр, который выставили на площадке. */
+/** Основные этапы ковра по порядку. tufted: набит и проклеен, полотно ещё на раме. shearing можно пропустить. «В продаже» (listed) — готовый ковёр, который выставили на площадке. */
 export const RUG_STEPS = ["tufting", "tufted", "wait_shear", "shearing", "ready", "listed", "sold"] as const;
 export type RugStep = (typeof RUG_STEPS)[number];
 export type RugStage = Exclude<RugStep, "listed"> | "scrapped";
 export const stepOf = (rug: { stage: RugStage; listed: number }): RugStep | "scrapped" =>
   rug.stage === "ready" && rug.listed ? "listed" : rug.stage;
 
+/** Этап, который можно пропустить: из «Ждут стрижку» ковёр сразу отмечают готовым. */
+export const isOptionalStep = (step: RugStep) => step === "shearing";
+
 /** glued: проклеено, ковры ушли на стрижку, рама свободна. torn: порвалось и списано. */
 export type CanvasStage = "tufting" | "glued" | "torn";
 /** Полотно ещё натянуто. То же условие есть в запросе canvasOnFrame. */
 export const isOnFrame = (canvas: { stage: CanvasStage }) => canvas.stage === "tufting";
+
+/** Силуэты, из которых человек выбирает свою иконку. */
+export const USER_ICONS = ["man", "woman"] as const;
+export type UserIcon = (typeof USER_ICONS)[number];
 
 /** Наибольшая длина текста. Экран не даёт ввести больше, сервер проверяет. */
 export const MAX_LENGTH = { name: 120, frameName: 60, userName: 60, comment: 200, url: 500, listName: 60 };

@@ -1,9 +1,10 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
-import { isOnFrame, MAX_LENGTH } from "../shared/domain";
+import { isOnFrame, MAX_LENGTH, USER_ICONS } from "../shared/domain";
 import { actions } from "./actions";
 import { AppError, must } from "./errors";
-import { type Input, text, timeZone } from "./input";
+import { homeOnly } from "./guard";
+import { bad, type Input, oneOf, text, timeZone } from "./input";
 import { readState } from "./state";
 import { Tx } from "./tx";
 
@@ -13,26 +14,41 @@ const MAX_FILE_BYTES = 10 * 1024 * 1024;
 const WRITE_ATTEMPTS = 5;
 
 const app = new Hono<Env>();
+app.use("/api/*", homeOnly);
+
+/** Поля из запроса. Другой тип содержимого не берём: такой запрос чужая страница отправляет без спроса у браузера. */
+async function fields(c: Context<Env>): Promise<Input> {
+  if (!c.req.header("content-type")?.startsWith("application/json")) bad();
+  const body = await c.req.json<unknown>();
+  return body && typeof body === "object" && !Array.isArray(body) ? (body as Input) : bad();
+}
 
 app.get("/api/state", async (c) => c.json(await readState(c.env.DB)));
 
 app.post("/api/users", async (c) => {
-  const { name } = await c.req.json<Input>();
+  const { name } = await fields(c);
   await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)")
     .bind(crypto.randomUUID(), text(name, MAX_LENGTH.userName))
     .run();
   return c.json(await readState(c.env.DB));
 });
 
-/** Личная настройка, в историю не попадает. Пустое значение: как на устройстве. */
-app.post("/api/timezone", async (c) => {
-  const { timezone } = await c.req.json<Input>();
-  const { meta } = await c.env.DB.prepare("UPDATE users SET timezone = ? WHERE id = ?")
-    .bind(timezone ? timeZone(timezone) : null, c.req.header("x-user") ?? "")
+/** Личная настройка того, кто прислал запрос. В историю не попадает. */
+async function saveOwn(c: Context<Env>, column: "timezone" | "icon", value: string | null) {
+  const { meta } = await c.env.DB.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`)
+    .bind(value, c.req.header("x-user") ?? "")
     .run();
   must(meta.changes, "no_user");
   return c.json(await readState(c.env.DB));
+}
+
+/** Пустое значение: как на устройстве. */
+app.post("/api/timezone", async (c) => {
+  const { timezone } = await fields(c);
+  return saveOwn(c, "timezone", timezone ? timeZone(timezone) : null);
 });
+
+app.post("/api/icon", async (c) => saveOwn(c, "icon", oneOf((await fields(c)).icon, USER_ICONS)));
 
 /** Выполняет изменение от имени пользователя и отдаёт свежие данные. Повтор того же запроса ничего не меняет. */
 async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
@@ -49,14 +65,15 @@ async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
       return c.json(await readState(c.env.DB));
     } catch (e) {
       const taken = e instanceof Error && /UNIQUE constraint failed: events\.seq/.test(e.message);
-      if (!taken || attempt === WRITE_ATTEMPTS) throw e;
+      if (!taken) throw e;
+      must(attempt < WRITE_ATTEMPTS, "busy");
     }
   }
 }
 
 app.post("/api/act/:type", async (c) => {
   const type = c.req.param("type"),
-    p = await c.req.json<Input>();
+    p = await fields(c);
   if (type === "undo") return write(c, (tx) => tx.revertLast(p.seq));
   must(Object.hasOwn(actions, type), "not_found");
   return write(c, async (tx) => tx.commit(type, await actions[type](tx, p)));

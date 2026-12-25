@@ -45,7 +45,7 @@ export const kindIcon: Record<Kind, LucideIcon> = {
 
 export const stageIcon = {
   tufting: Frame,
-  tufted: Spool,
+  tufted: PaintBucket,
   wait_shear: Hourglass,
   shearing: Scissors,
   ready: Package,
@@ -83,7 +83,6 @@ const events: Record<string, LucideIcon> = {
   "canvas.tear": Trash2,
 
   "rug.add": Plus,
-  "rug.tufted": Spool,
   "rug.shear": Scissors,
   "rug.spoil": Trash2,
   "rug.finish": Package,

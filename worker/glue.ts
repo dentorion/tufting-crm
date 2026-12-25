@@ -23,7 +23,7 @@ export const addCan = (tx: Tx, item_id: string, material_id: string, full_g: num
 /** Проклейка: расход каждой банки это вес до минус вес после.
  *  Если до проклейки банка весила не столько, сколько в прошлый раз, разница поправляет остаток, а не расход полотна. */
 export async function spendGlue(tx: Tx, list: unknown, canvas_id: string): Promise<number> {
-  const items = uniqueRecords(list, MAX_CANS_AT_ONCE, "can_id");
+  const items = uniqueRecords(list, MAX_CANS_AT_ONCE, (x) => x.can_id);
   const stock = new Map<string, Remainder>();
   let total = 0;
   for (const item of items) {

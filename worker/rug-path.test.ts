@@ -57,13 +57,12 @@ test("путь ковра от закупки до продажи", async () => 
     ids = s.skeins.map((x: any) => x.id);
   await act("skein.take", { rug_id: a.id, skein_ids: ids });
   expect((await act("skein.take", { rug_id: b.id, skein_ids: [ids[0]] })).error).toBe("skein_busy");
-  expect((await act("rug.tufted", { rug_id: a.id })).error).toBe("return_yarn_first");
   const yarn_id = s.yarns[0].id,
     give = (rug_id: string, whole: number, left: number[], to_rug_id?: string) =>
-      act("skein.return", { rug_id, yarns: [{ yarn_id, whole, left, to_rug_id }] });
+      act("skein.return", { rug_id, yarns: [{ yarn_id, full_g: 100, whole, left, to_rug_id }] });
   expect((await give(a.id, 1, [101])).error).toBe("weight_too_big");
   await give(a.id, 2, [38], b.id);
-  s = await act("skein.return", { rug_id: b.id, yarns: [{ yarn_id, whole: 2, left: [38] }] });
+  s = await act("skein.return", { rug_id: b.id, yarns: [{ yarn_id, full_g: 100, whole: 2, left: [38] }] });
   await act("skein.take", {
     rug_id: b.id,
     skein_ids: s.skeins.filter((x: any) => x.weight_g === 38).map((x: any) => x.id),
@@ -75,11 +74,9 @@ test("путь ковра от закупки до продажи", async () => 
     [100, "shelf", null],
     [100, "shelf", null],
   ]);
-  await act("rug.tufted", { rug_id: a.id });
   const glue = { canvas_id, cans: [{ can_id: s.glue_cans[0].id, before_g: 5200, after_g: 4700 }] };
-  expect((await act("canvas.unframe", glue)).error).toBe("rugs_not_tufted");
+  expect((await act("canvas.unframe", glue)).error).toBe("return_yarn_all");
   await give(b.id, 0, []);
-  await act("rug.tufted", { rug_id: b.id });
   s = await act("canvas.unframe", glue);
   expect(s.canvases[0].stage).toBe("glued");
   expect((await act("canvas.unframe", glue)).error).toBe("wrong_stage");

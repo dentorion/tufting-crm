@@ -1,5 +1,5 @@
 import { afterEach, expect, test } from "vitest";
-import { dateTime, day, setTimeZone, today } from "./format";
+import { dateTime, day, daysUntil, setTimeZone, today } from "./format";
 import { findZones, offsetIn, zoneLabel } from "./zones";
 
 afterEach(() => setTimeZone(null));
@@ -35,4 +35,11 @@ test("летнее время учитывается", () => {
 test("поиск пояса не зависит от регистра и пробела", () => {
   expect(findZones("new york")).toEqual(["America/New_York"]);
   expect(findZones("WARSAW")).toEqual(["Europe/Warsaw"]);
+});
+
+test("сколько дней прошло, считаем по календарю пользователя", () => {
+  setTimeZone("Europe/Warsaw");
+  expect(daysUntil("2026-12-24", "2026-12-24T10:00:00Z")).toBe(0);
+  expect(daysUntil("2026-12-24", "2026-12-24T23:30:00Z")).toBe(1);
+  expect(daysUntil("2026-03-28", "2026-03-30T10:00:00Z")).toBe(2);
 });

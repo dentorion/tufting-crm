@@ -3,23 +3,26 @@ import { useEffect, useRef, useState } from "react";
 import type { Frame } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { activeFrames, canvasOf, inStock } from "../../lib/stock";
+import { activeFrames, canvasOf, inStock, isGlued, rugsOf } from "../../lib/stock";
 import { Button, Card, IconTile, Muted, PageTitle } from "../../ui";
 import { AddRugSheet } from "./AddRugSheet";
 import { CanvasWork } from "./CanvasWork";
 import { FrameInfo } from "./FrameInfo";
 import { FrameForm, FramesSheet } from "./FramesSheet";
 import { StretchSheet } from "./StretchSheet";
+import { Unframed } from "./UnframeSheet";
 
 /** Раздел «Рама»: сверху выбор рамы, слева она сама, справа работа. Адрес #frame/<id> открывает нужную раму. */
 export function FramePage() {
   const { s } = useApp();
   const [picked, setPicked] = useState(location.hash.split("/")[1] ?? ""),
-    [open, setOpen] = useState<"add" | "frames" | "stretch" | "rug" | null>(null);
+    [open, setOpen] = useState<"add" | "frames" | "stretch" | "rug" | null>(null),
+    [unframedId, setUnframedId] = useState("");
   const frames = activeFrames(s);
   // Пока раму не выбрали, показываем ту, на которой идёт работа.
   const frame = frames.find((f) => f.id === picked) ?? frames.find((f) => canvasOf(s, f)) ?? frames[0];
-  const canvas = frame && canvasOf(s, frame);
+  const canvas = frame && canvasOf(s, frame),
+    unframed = s.canvases.find((c) => c.id === unframedId && c.frame_id === frame?.id);
   return (
     <div className="space-y-5">
       <PageTitle
@@ -38,7 +41,7 @@ export function FramePage() {
         <div className="space-y-4">
           <div className="flex items-center gap-2">
             <FrameSwitch frames={frames} current={frame} onPick={setPicked} />
-            {canvas && !canvas.glue_g && (
+            {canvas && !isGlued(rugsOf(s, canvas)) && (
               <Button
                 soft
                 icon={Plus}
@@ -51,8 +54,18 @@ export function FramePage() {
               </Button>
             )}
           </div>
+          {unframed && <Unframed canvas={unframed} />}
           <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-            <FrameInfo key={frame.id} frame={frame} canvas={canvas} />
+            <FrameInfo
+              key={frame.id}
+              frame={frame}
+              canvas={canvas}
+              onUnframed={(id) => {
+                // Остаёмся на этой раме: без выбора страница перешла бы на другую, где ещё идёт работа.
+                setPicked(frame.id);
+                setUnframedId(id);
+              }}
+            />
             {canvas ? (
               <CanvasWork key={canvas.id} canvas={canvas} />
             ) : (

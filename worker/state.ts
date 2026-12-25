@@ -1,8 +1,7 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { EventData, HistoryEvent, PurchaseItem, PurchaseRow, State } from "../shared/types";
+import type { BoughtItem, CanvasEnd, CanvasRow, EventData, HistoryEvent, PurchaseRow, State } from "../shared/types";
 
-// Сколько последних записей отдаём экранам. Всё остальное остаётся в базе.
-const PURCHASES_SHOWN = 100;
+// Сколько последних записей отдаём экранам. Всё остальное остаётся в базе. Закупки отдаём все: их фильтруют по виду.
 const EVENTS_SHOWN = 100;
 const WRITEOFFS_SHOWN = 500;
 
@@ -19,7 +18,7 @@ export async function readState(db: D1Database): Promise<State> {
       `SELECT m.*, COALESCE(SUM(v.qty),0) AS qty FROM materials m LEFT JOIN moves v ON v.material_id = m.id
        GROUP BY m.id ORDER BY m.kind, m.name`,
       "SELECT * FROM shops ORDER BY name",
-      `SELECT * FROM purchases ORDER BY bought_on DESC, rowid DESC LIMIT ${PURCHASES_SHOWN}`,
+      "SELECT * FROM purchases ORDER BY bought_on DESC, rowid DESC",
       `SELECT c.*, COALESCE((SELECT -SUM(v.qty) FROM moves v JOIN materials m ON m.id = v.material_id
            WHERE v.canvas_id = c.id AND m.kind = 'glue'),0) AS glue_g
        FROM canvases c ORDER BY c.number DESC`,
@@ -31,10 +30,11 @@ export async function readState(db: D1Database): Promise<State> {
       `SELECT e.seq, e.at, u.name AS user, e.type, e.data, e.undone, e.undo IS NOT NULL AS can_undo
        FROM events e JOIN users u ON u.id = e.user_id ORDER BY e.seq DESC LIMIT ${EVENTS_SHOWN}`,
       "SELECT * FROM frames ORDER BY name",
-      "SELECT * FROM purchase_items ORDER BY rowid",
+      `SELECT i.*, (SELECT full_g FROM skeins WHERE item_id = i.id LIMIT 1) AS skein_g
+       FROM purchase_items i ORDER BY i.rowid`,
       // Закупки с нулевой ценой (то, что уже лежало на складе) среднюю не занижают.
-      `SELECT ROUND(SUM(p.total) * 100.0 / SUM(p.qty * y.skein_g)) AS price
-       FROM purchase_items p JOIN yarns y ON y.id = p.yarn_id WHERE p.total > 0`,
+      `SELECT ROUND(SUM(s.cost) * 100.0 / SUM(s.full_g)) AS price
+       FROM skeins s JOIN purchase_items p ON p.id = s.item_id WHERE p.total > 0`,
       "SELECT * FROM sales ORDER BY COALESCE(returned_on, sold_on) DESC, rowid DESC",
       "SELECT * FROM minimums ORDER BY rowid",
       "SELECT * FROM platforms ORDER BY rowid",
@@ -52,6 +52,10 @@ export async function readState(db: D1Database): Promise<State> {
          FROM yarn_usage y JOIN skeins s ON s.id = y.skein_id GROUP BY y.seq, s.yarn_id, y.rug_id
        ) w JOIN events e ON e.seq = w.seq JOIN users u ON u.id = e.user_id
        ORDER BY COALESCE(date, substr(e.at, 1, 10)) DESC, w.seq DESC LIMIT ${WRITEOFFS_SHOWN}`,
+      // Когда и чем закончилась работа на полотнах. Номер полотна не повторяется.
+      `SELECT json_extract(e.data, '$.number') AS number, e.type, e.at, u.name AS user
+       FROM events e JOIN users u ON u.id = e.user_id
+       WHERE e.type IN ('canvas.unframe','canvas.tear','frame.remove') AND e.undone = 0`,
     ].map((sql) => db.prepare(sql)),
   );
   // Порядок тот же, что у запросов выше.
@@ -76,6 +80,7 @@ export async function readState(db: D1Database): Promise<State> {
     models,
     glue_cans,
     writeoffs,
+    ends,
   ] = rows.map((r) => r.results) as [
     State["users"],
     State["yarns"],
@@ -83,11 +88,11 @@ export async function readState(db: D1Database): Promise<State> {
     State["materials"],
     State["shops"],
     PurchaseRow[],
-    State["canvases"],
+    (CanvasRow & { glue_g: number })[],
     State["rugs"],
     EventRow[],
     State["frames"],
-    PurchaseItem[],
+    BoughtItem[],
     [{ price: number | null }],
     State["sales"],
     State["minimums"],
@@ -97,7 +102,9 @@ export async function readState(db: D1Database): Promise<State> {
     State["models"],
     State["glue_cans"],
     State["writeoffs"],
+    (CanvasEnd & { number: number | null })[],
   ];
+  const endOf = new Map(ends.map(({ number, ...end }) => [number, end]));
   return {
     yarn_price_100g: yarnPrice.price,
     users,
@@ -108,7 +115,7 @@ export async function readState(db: D1Database): Promise<State> {
     glue_cans,
     shops,
     purchases: purchases.map((p) => ({ ...p, items: items.filter((i) => i.purchase_id === p.id) })),
-    canvases,
+    canvases: canvases.map((c) => ({ ...c, ended: endOf.get(c.number) ?? null })),
     rugs,
     sales,
     minimums,
