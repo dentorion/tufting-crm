@@ -4,8 +4,8 @@ import { isNewCan, weigh } from "../../../shared/glue";
 import type { GlueCan, State } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { grams, num, weight } from "../../lib/format";
-import { Button, Field, IconButton, Muted, Note, Select } from "../../ui";
+import { grams, num, sign, weight } from "../../lib/format";
+import { Button, Field, IconButton, Muted, Note, Select, Checkbox } from "../../ui";
 
 /** Одна банка в проклейке. Вес вводят вместе с банкой. */
 type Used = { canId: string; before: string; after: string; finished: boolean };
@@ -53,15 +53,9 @@ export function GlueCans({ glue, skipHint }: { glue: Glue; skipHint?: string }) 
   return (
     <>
       {skipHint && (
-        <label className="flex min-h-11 items-center gap-3">
-          <input
-            type="checkbox"
-            className="size-5 shrink-0 accent-accent"
-            checked={noWeight}
-            onChange={(e) => setNoWeight(e.target.checked)}
-          />
+        <Checkbox checked={noWeight} onChange={(e) => setNoWeight(e.target.checked)}>
           {t("frame.noWeight")}
-        </label>
+        </Checkbox>
       )}
       {noWeight ? <Muted>{skipHint}</Muted> : <Cans {...glue} />}
     </>
@@ -156,15 +150,9 @@ function CanFields({ can, choices, value, onPick, onChange, onRemove }: CanField
           />
         )}
       </div>
-      <label className="flex min-h-11 items-center gap-3">
-        <input
-          type="checkbox"
-          className="size-5 accent-accent"
-          checked={value.finished}
-          onChange={(e) => onChange({ finished: e.target.checked })}
-        />
+      <Checkbox checked={value.finished} onChange={(e) => onChange({ finished: e.target.checked })}>
         {t("glue.finished")}
-      </label>
+      </Checkbox>
       <Weighing can={can} value={value} />
     </div>
   );
@@ -182,7 +170,7 @@ function Weighing({ can, value }: { can: GlueCan; value: Used }) {
     <Note>
       {t("glue.result", { used: grams(r.used!), left: grams(r.left!) })}
       {isNew && <Muted>{t("glue.tare", { g: grams(r.tare!) })}</Muted>}
-      {r.fix !== 0 && <Muted>{t("glue.fix", { g: `${r.fix! > 0 ? "+" : "−"}${grams(Math.abs(r.fix!))}` })}</Muted>}
+      {r.fix !== 0 && <Muted>{t("glue.fix", { g: sign(r.fix!) + grams(Math.abs(r.fix!)) })}</Muted>}
     </Note>
   );
 }

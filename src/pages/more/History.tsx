@@ -6,13 +6,14 @@ import { useApp } from "../../lib/api";
 import { eventText } from "../../lib/events";
 import { dateTime } from "../../lib/format";
 import { eventIcon } from "../../lib/icons";
+import { lastUndoable } from "../../lib/stock";
 import { Button, Card, Confirm, IconTile, Muted, Note, Row } from "../../ui";
 
 /** Последние действия и отмена самого последнего. */
 export function History() {
   const { s, act } = useApp();
   const [asking, setAsking] = useState<HistoryEvent | null>(null);
-  const last = s.events.find((e) => e.can_undo && !e.undone);
+  const last = lastUndoable(s);
   return (
     <>
       {last && (
@@ -44,7 +45,12 @@ export function History() {
           onClose={() => setAsking(null)}
           onConfirm={() => act("undo", { seq: asking.seq })}
         >
-          <p className="font-semibold">{eventText(asking)}</p>
+          <div className="font-semibold">
+            {eventText(asking)}
+            <Muted>
+              {asking.user} · {dateTime(asking.at)}
+            </Muted>
+          </div>
           <Note>{t("more.undoHint")}</Note>
         </Confirm>
       )}

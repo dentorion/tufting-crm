@@ -5,14 +5,14 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { activeFrames, canvasOf, inStock, isGlued, rugsOf } from "../../lib/stock";
 import { Button, Card, IconTile, Muted, PageTitle } from "../../ui";
-import { AddRugSheet } from "./AddRugSheet";
 import { CanvasWork } from "./CanvasWork";
 import { FrameInfo } from "./FrameInfo";
 import { FrameForm, FramesSheet } from "./FramesSheet";
+import { AddRugSheet } from "./RugForms";
 import { StretchSheet } from "./StretchSheet";
 import { Unframed } from "./UnframeSheet";
 
-/** Раздел «Рама»: сверху выбор рамы, слева она сама, справа работа. Адрес #frame/<id> открывает нужную раму. */
+/** Раздел «Рама»: сверху кнопки и выбор рамы, слева она сама, справа работа. Адрес #frame/<id> открывает нужную раму. */
 export function FramePage() {
   const { s } = useApp();
   const [picked, setPicked] = useState(location.hash.split("/")[1] ?? ""),
@@ -25,35 +25,20 @@ export function FramePage() {
     unframed = s.canvases.find((c) => c.id === unframedId && c.frame_id === frame?.id);
   return (
     <div className="space-y-5">
-      <PageTitle
-        icon={FrameIcon}
-        right={
-          frame && (
+      <PageTitle icon={FrameIcon}>{t("nav.frame")}</PageTitle>
+      {frame ? (
+        <div className="space-y-4">
+          <div className="flex gap-2">
             <Button icon={Settings2} onClick={() => setOpen("frames")}>
               {t("frames.title")}
             </Button>
-          )
-        }
-      >
-        {t("nav.frame")}
-      </PageTitle>
-      {frame ? (
-        <div className="space-y-4">
-          <div className="flex items-center gap-2">
-            <FrameSwitch frames={frames} current={frame} onPick={setPicked} />
             {canvas && !isGlued(rugsOf(s, canvas)) && (
-              <Button
-                soft
-                icon={Plus}
-                aria-label={t("frame.addRug")}
-                className="shrink-0"
-                onClick={() => setOpen("rug")}
-              >
-                <span className="sm:hidden">{t("frame.rug")}</span>
-                <span className="hidden sm:inline">{t("frame.addRug")}</span>
+              <Button soft icon={Plus} aria-label={t("frame.addRug")} onClick={() => setOpen("rug")}>
+                {t("frame.rug")}
               </Button>
             )}
           </div>
+          <FrameSwitch frames={frames} current={frame} onPick={setPicked} />
           {unframed && <Unframed canvas={unframed} />}
           <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
             <FrameInfo
@@ -118,11 +103,11 @@ function FrameSwitch({ frames, current, onPick }: SwitchProps) {
             aria-pressed={chosen}
             ref={chosen ? chosenRef : undefined}
             onClick={() => onPick(f.id)}
-            className="flex min-h-11 max-w-56 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:font-semibold aria-pressed:text-accent"
+            className="flex min-h-11 max-w-56 shrink-0 items-center gap-2 rounded-xl border border-line bg-surface px-3.5 text-sm transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:font-semibold aria-pressed:text-accent"
           >
             <span
               aria-hidden
-              className={`size-2 shrink-0 rounded-full ${canvasOf(s, f) ? "bg-accent" : "border border-muted"}`}
+              className={`size-2 shrink-0 rounded-full ${canvasOf(s, f) ? "bg-brand" : "border border-muted"}`}
             />
             <span className="truncate">{f.name}</span>
           </button>

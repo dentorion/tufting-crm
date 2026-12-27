@@ -1,4 +1,5 @@
 // Проверка того, что прислал экран. Сервер не верит форме: каждое поле проходит через эти функции.
+import { cleanName } from "../shared/names";
 import { AppError } from "./errors";
 
 export type Input = Record<string, unknown>;
@@ -19,6 +20,8 @@ export function text(v: unknown, max: number): string {
   const s = typeof v === "string" ? v.trim() : "";
   return s && s.length <= max ? s : bad();
 }
+/** Название чего угодно: лишние пробелы и невидимые знаки убираем до записи. */
+export const title = (v: unknown, max: number): string => text(typeof v === "string" ? cleanName(v) : v, max);
 export const optionalText = (v: unknown, max: number): string => (v ? text(v, max) : "");
 
 /** Дата вида 2026-12-24. Date.parse молча превращает 31 февраля в 3 марта, поэтому сверяем обратно. */

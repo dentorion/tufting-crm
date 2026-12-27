@@ -1,6 +1,5 @@
 import type { Skein, Yarn } from "../../shared/types";
 import { yarnName } from "../../shared/yarn";
-import { t } from "../i18n";
 import { grams } from "../lib/format";
 import { isWhole, lightFirst, totalGrams } from "../lib/stock";
 import { SkeinIcon } from "./SkeinIcon";
@@ -30,12 +29,15 @@ type CabinetProps = {
   /** Нажали на начатый моток при просмотре. */
   onOpen?: (s: Skein) => void;
 };
-/** Шкаф с пряжей: от светлых цветов к тёмным. */
+/** Шкаф с пряжей: от светлых цветов к тёмным. Пустых полок нет. */
 export function Cabinet({ yarns, skeins, ...rest }: CabinetProps) {
+  const shelves = lightFirst(yarns)
+    .map((yarn) => ({ yarn, skeins: skeins.filter((s) => s.yarn_id === yarn.id && s.state === "shelf") }))
+    .filter((x) => x.skeins.length);
   return (
     <div className="grid grid-cols-2 gap-x-3 sm:grid-cols-3 lg:grid-cols-4">
-      {lightFirst(yarns).map((y) => (
-        <Shelf key={y.id} yarn={y} skeins={skeins.filter((s) => s.yarn_id === y.id && s.state === "shelf")} {...rest} />
+      {shelves.map((x) => (
+        <Shelf key={x.yarn.id} {...x} {...rest} />
       ))}
     </div>
   );
@@ -51,8 +53,9 @@ function Shelf({ yarn: y, skeins, picked, onPick, onOpen }: Omit<CabinetProps, "
     onPick?.(ids);
   };
   return (
-    <div className="flex flex-col justify-end pt-4">
-      <div className="flex min-h-14 flex-wrap items-end gap-1.5 px-1">
+    // Ряды общие на всю строку шкафа: полки стоят на одной высоте при любой длине названий.
+    <div className="row-span-3 grid grid-rows-subgrid gap-y-0 pt-4">
+      <div className="flex min-h-14 flex-wrap content-end items-end gap-1.5 px-1">
         {open.map((s) => (
           <SkeinButton
             key={s.id}
@@ -72,9 +75,8 @@ function Shelf({ yarn: y, skeins, picked, onPick, onOpen }: Omit<CabinetProps, "
             onToggle={toggle}
           />
         ))}
-        {!skeins.length && <span className="pb-1 text-sm text-accent">{t("yarn.none")}</span>}
       </div>
-      <div className="mt-1.5 h-2 rounded-sm bg-shelf" />
+      <div className="mt-1.5 h-1 rounded-full bg-shelf" />
       <div className="px-1 pt-1 text-sm leading-tight">
         <div className="break-words font-semibold">{yarnName(y)}</div>
         <div className="text-xs text-muted">{grams(totalGrams(skeins))}</div>

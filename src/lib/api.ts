@@ -14,10 +14,13 @@ function requestId(action: string): string {
   return newId();
 }
 
-/** Сервер отказал. code: почему, текст берём из словаря. */
-class RefusedError extends Error {
-  constructor(readonly code: string) {
-    super(t(`err.${code}` as Key));
+/** Сервер отказал. code: почему, текст берём из словаря. subject: о какой записи речь. */
+export class RefusedError extends Error {
+  constructor(
+    readonly code: string,
+    subject = "",
+  ) {
+    super(t(`err.${code}` as Key, { name: subject }));
   }
 }
 
@@ -43,7 +46,10 @@ export async function request(path: string, body?: object | Blob, user = ""): Pr
     throw new Error(t("err.network"));
   }
   if (body) unanswered = null;
-  if (!res.ok) throw new RefusedError((json as { error: string }).error);
+  if (!res.ok) {
+    const { error, subject } = json as { error: string; subject?: string };
+    throw new RefusedError(error, subject);
+  }
   return json as State;
 }
 
@@ -70,17 +76,22 @@ export function useRun() {
   return { error, run };
 }
 
-/** Действие, после которого две записи пряжи могут стать одной. Первый раз сервер об этом предупреждает,
- *  а повторное нажатие с теми же полями значит согласие. */
-export function useActWithMerge() {
+/** Предупреждения сервера, с которыми можно согласиться, и поле запроса, которое значит согласие. */
+const consents: Partial<Record<string, object>> = { yarn_merge: { merge: true }, similar_name: { new_name: true } };
+/** Действие, перед которым сервер может переспросить: две записи пряжи станут одной или название похоже на старое.
+ *  Повторное нажатие с теми же полями значит согласие. */
+export function useActWithConsent() {
   const { act } = useApp();
-  const warned = useRef("");
+  const agreed = useRef({ key: "", fields: {} });
   return async (type: string, body: object) => {
-    const key = JSON.stringify(body);
+    const key = JSON.stringify([type, body]),
+      fields = agreed.current.key === key ? agreed.current.fields : {};
     try {
-      await act(type, warned.current === key ? { ...body, merge: true } : body);
+      await act(type, { ...body, ...fields });
+      agreed.current = { key: "", fields: {} };
     } catch (e) {
-      if (e instanceof RefusedError && e.code === "yarn_merge") warned.current = key;
+      const consent = e instanceof RefusedError && consents[e.code];
+      if (consent) agreed.current = { key, fields: { ...fields, ...consent } };
       throw e;
     }
   };

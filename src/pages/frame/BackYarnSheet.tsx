@@ -5,8 +5,8 @@ import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num } from "../../lib/format";
-import { lightFirst } from "../../lib/stock";
-import { Field, Muted, Note, Sheet, SkeinButton } from "../../ui";
+import { lightFirst, skeinsAt } from "../../lib/stock";
+import { Field, Muted, Note, Sheet, SkeinButton, Checkbox } from "../../ui";
 
 type Props = {
   rug: Rug;
@@ -21,7 +21,7 @@ export function BackYarnSheet({ rug, picked = [], onClose }: Props) {
     [weighing, setWeighing] = useState(false),
     [weights, setWeights] = useState<Record<string, string>>({});
   const colors = lightFirst(s.yarns)
-    .map((yarn) => ({ yarn, skeins: s.skeins.filter((k) => k.rug_id === rug.id && k.yarn_id === yarn.id) }))
+    .map((yarn) => ({ yarn, skeins: skeinsAt(s, rug).filter((k) => k.yarn_id === yarn.id) }))
     .filter((c) => c.skeins.length);
   const chosen = colors.flatMap((c) => c.skeins.filter((k) => ids.has(k.id)).map((skein) => ({ skein, ...c })));
   const typed = (k: Skein) => (weighing ? weights[k.id] : undefined) ?? String(k.weight_g),
@@ -79,18 +79,17 @@ export function BackYarnSheet({ rug, picked = [], onClose }: Props) {
       })}
       {chosen.length > 0 && (
         <>
-          <label className="flex min-h-11 items-center gap-3 border-t border-line pt-3">
-            <input
-              type="checkbox"
-              className="size-5 shrink-0 accent-accent"
-              checked={weighing}
-              onChange={(e) => setWeighing(e.target.checked)}
-            />
+          <Checkbox
+            className="gap-3 border-t border-line pt-3"
+
+            checked={weighing}
+            onChange={(e) => setWeighing(e.target.checked)}
+          >
             <span>
               {t("some.used")}
               <Muted>{t("some.usedHint")}</Muted>
             </span>
-          </label>
+          </Checkbox>
           {weighing && (
             <div className="grid grid-cols-2 gap-3">
               {chosen.map(({ skein, yarn }) => (

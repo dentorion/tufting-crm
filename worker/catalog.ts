@@ -1,25 +1,47 @@
 // Справочник фирм и моделей пряжи. У самой пряжи записаны названия, справочник только подсказывает их.
-import type { Brand, Minimum, PurchaseItem, SkeinRow, Yarn, YarnModel } from "../shared/types";
-import { sameName, sameYarn } from "../shared/yarn";
+import { isSimilarName, sameName } from "../shared/names";
+import type { Yarn } from "../shared/types";
+import { sameYarn, yarnName } from "../shared/yarn";
 import { must } from "./errors";
 import type { Tx } from "./tx";
 
-export const allBrands = async (tx: Tx) => (await tx.db.prepare("SELECT * FROM brands").all<Brand>()).results;
-export const modelsOf = async (tx: Tx, brandId: string) =>
-  (await tx.db.prepare("SELECT * FROM models WHERE brand_id = ?").bind(brandId).all<YarnModel>()).results;
-
-type Names = Pick<Yarn, "brand" | "model">;
-/** Добавляет новую фирму и модель в справочник. Отдаёт их в том написании, которое там уже есть. */
-export async function catalogued(tx: Tx, { brand, model }: Names): Promise<Names> {
-  const known = (await allBrands(tx)).find((b) => sameName(b.name, brand));
-  const brand_id = known?.id ?? tx.insert("brands", { name: brand });
-  const knownModel = known && (await modelsOf(tx, known.id)).find((m) => sameName(m.name, model));
-  if (!knownModel) tx.insert("models", { brand_id, name: model });
-  return { brand: known?.name ?? brand, model: knownModel?.name ?? model };
+/** Похожее название уже есть, например «030» и «30». Второе заводим, только если человек это подтвердил. */
+export function mustDiffer(name: string, known: string[], isConfirmed: boolean) {
+  const similar = isConfirmed ? undefined : known.find((x) => isSimilarName(x, name));
+  must(!similar, "similar_name", similar);
 }
 
-export const allYarns = async (tx: Tx) =>
-  (await tx.db.prepare("SELECT * FROM yarns ORDER BY rowid").all<Yarn>()).results;
+type Names = Pick<Yarn, "brand" | "model">;
+/** Добавляет новую фирму и модель в справочник. Отдаёт их в том написании, которое ввели первым:
+ *  из справочника, а если оттуда название убрали, то у купленной пряжи. */
+export async function catalogued(tx: Tx, { brand, model }: Names, isConfirmed: boolean): Promise<Names> {
+  const brands = await tx.all("brands"),
+    known = brands.find((b) => sameName(b.name, brand)),
+    yarns = await tx.all("yarns"),
+    ofBrand = yarns.filter((y) => sameName(y.brand, brand));
+  const brandName = known?.name ?? ofBrand[0]?.brand ?? brand;
+  if (!known && !ofBrand.length)
+    mustDiffer(brand, [...brands.map((b) => b.name), ...yarns.map((y) => y.brand)], isConfirmed);
+
+  const models = known ? await tx.all("models", { brand_id: known.id }) : [],
+    knownModel = models.find((m) => sameName(m.name, model)),
+    bought = ofBrand.find((y) => sameName(y.model, model));
+  const modelName = knownModel?.name ?? bought?.model ?? model;
+  if (!knownModel && !bought)
+    mustDiffer(model, [...models.map((m) => m.name), ...ofBrand.map((y) => y.model)], isConfirmed);
+
+  const brand_id = known?.id ?? tx.insert("brands", { name: brandName });
+  if (!knownModel) tx.insert("models", { brand_id, name: modelName });
+  return { brand: brandName, model: modelName };
+}
+
+/** Цвет той же модели, который легко спутать с новым. Без подтверждения второй не заводим. */
+export function mustBeNewColor(yarns: Yarn[], added: Omit<Yarn, "id">, isConfirmed: boolean) {
+  const similar = yarns.find(
+    (y) => sameYarn({ ...y, color: "" }, { ...added, color: "" }) && isSimilarName(y.color, added.color),
+  );
+  must(!similar || isConfirmed, "similar_name", similar && yarnName(similar));
+}
 
 /** Другая пряжа, с которой совпадёт эта после правки. Соединяем их, только если человек это подтвердил. */
 export function twinOf(yarns: Yarn[], changed: Yarn, isConfirmed: boolean): Yarn | undefined {
@@ -31,15 +53,14 @@ export function twinOf(yarns: Yarn[], changed: Yarn, isConfirmed: boolean): Yarn
 /** Переносит мотки, закупки и минимум с from на to и убирает from. Списания идут следом за мотками.
  *  Вызывать последним: отмена идёт с конца, и пряжа должна вернуться раньше того, что на неё ссылается. */
 export async function mergeYarn(tx: Tx, from: Yarn, to: Yarn) {
-  const linked = async <T>(table: "skeins" | "purchase_items" | "minimums", id: string) =>
-    (await tx.db.prepare(`SELECT * FROM ${table} WHERE yarn_id = ?`).bind(id).all<T>()).results;
-  const moved = { yarn_id: to.id };
-  for (const s of await linked<SkeinRow>("skeins", from.id)) tx.update("skeins", s, moved);
-  for (const i of await linked<PurchaseItem>("purchase_items", from.id)) tx.update("purchase_items", i, moved);
-  const [mine] = await linked<Minimum>("minimums", from.id),
-    [other] = await linked<Minimum>("minimums", to.id);
+  const mine = { yarn_id: from.id },
+    moved = { yarn_id: to.id };
+  for (const s of await tx.all("skeins", mine)) tx.update("skeins", s, moved);
+  for (const i of await tx.all("purchase_items", mine)) tx.update("purchase_items", i, moved);
+  const [rule] = await tx.all("minimums", mine),
+    [other] = await tx.all("minimums", moved);
   // Минимум у пряжи один: остаётся больший.
-  if (mine && other) await tx.remove("minimums", mine.min_qty > other.min_qty ? other.id : mine.id);
-  if (mine && (!other || mine.min_qty > other.min_qty)) tx.update("minimums", mine, moved);
+  if (rule && other) await tx.remove("minimums", rule.min_qty > other.min_qty ? other.id : rule.id);
+  if (rule && (!other || rule.min_qty > other.min_qty)) tx.update("minimums", rule, moved);
   await tx.remove("yarns", from.id);
 }

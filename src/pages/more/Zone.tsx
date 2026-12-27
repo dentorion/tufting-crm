@@ -1,9 +1,9 @@
 import { Clock, Pencil, Search, Smartphone } from "lucide-react";
 import { useEffect, useState } from "react";
-import { t } from "../../../i18n";
-import { useApp } from "../../../lib/api";
-import { deviceZone, findZones, timeIn, zoneLabel } from "../../../lib/zones";
-import { Button, ErrorText, Field, Muted, Sheet } from "../../../ui";
+import { t } from "../../i18n";
+import { useApp } from "../../lib/api";
+import { deviceZone, findZones, timeIn, zoneLabel } from "../../lib/zones";
+import { Button, ErrorText, Field, Muted, Sheet } from "../../ui";
 
 const ZONES_SHOWN = 30;
 const CLOCK_STEP_MS = 1000;
@@ -43,7 +43,7 @@ function ZoneSheet({ onClose }: { onClose: () => void }) {
       .then(onClose)
       .catch((e: Error) => setError(e.message));
   return (
-    <Sheet icon={Clock} title={t("set.zone.title")} onClose={onClose}>
+    <Sheet icon={Clock} title={t("more.zone")} onClose={onClose}>
       <Field
         label={t("zone.search")}
         icon={Search}

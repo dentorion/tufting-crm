@@ -1,23 +1,94 @@
 @import "tailwindcss";
 @import "@fontsource-variable/onest";
-/* Вся цветовая схема здесь. Чем ближе элемент к человеку, тем светлее: paper → surface → raised. */
+/* Вся цветовая схема здесь: нейтральный фон и один яркий цвет, апельсин. В @theme тёмная палитра, ниже остальные. Зелёный только «готово и продано», красный только «опасно».
+   Чем ближе элемент к человеку, тем светлее в тёмной палитре: paper → surface → raised.
+   brand: заливка главных кнопок и рам с полотном, on-brand: текст на ней. accent: текст, иконки и контуры того же цвета, на светлом фоне он темнее.
+   line: декоративные линии. input и field: фон и граница полей ввода.
+   shelf: полки. stripe: второй фон чередующихся карточек. tint: подложка выбранного и важных кнопок, tint-muted: подписи на ней.
+   edge: контур мотков и образцов цвета, виден и у белой, и у чёрной пряжи. */
 @theme {
   --font-sans: "Onest Variable", system-ui, sans-serif;
+  --color-paper: #141413;
+  --color-surface: #1f1f1d;
+  --color-raised: #2b2b28;
+  --color-input: #2b2b28;
+  --color-line: #3a3a36;
+  --color-field: #3a3a36;
+  --color-shelf: #5c5b55;
+  --color-stripe: #31312d;
+  --color-tint-strong: #57402b;
+  --color-tint-fill: #433325;
+  --color-tint-muted: #d0c7bb;
+  --color-ink: #f3f2ee;
+  --color-muted: #a8a69e;
+  --color-accent: #ff9a4d;
+  --color-brand: #ff9a4d;
+  --color-brand-soft: #ffb27a;
+  --color-on-brand: #1a1410;
+  --color-good: #8fcfa8;
+  --color-danger: #f2788a;
+  --color-on-danger: #1a1410;
+  --color-edge: #ffffff80;
+  /* Ширина содержимого без меню, для @half: и @wide:. half: помещаются две колонки. wide: рамы по две в ряд и узкая колонка. */
+  --container-half: 40rem;
+  --container-wide: 56rem;
+}
+/* Палитры для выбора в «Ещё». Список в lib/palette.ts: убрать палитру — удалить строку там и блок здесь. */
+:root[data-palette="light"] {
+  color-scheme: light;
+  --color-paper: #f4f3f0;
+  --color-surface: #ffffff;
+  --color-raised: #e9e7e2;
+  --color-input: #ffffff;
+  --color-line: #c9c5bc;
+  --color-field: #8c8880;
+  --color-shelf: #b3aea3;
+  --color-stripe: #e6e2d9;
+  --color-tint-strong: #fbcfa8;
+  --color-tint-fill: #fde5d0;
+  --color-tint-muted: #5f564c;
+  --color-ink: #1f1e1c;
+  --color-muted: #65625b;
+  --color-accent: #a8480a;
+  --color-brand: #ff9a4d;
+  --color-brand-soft: #ffb27a;
+  --color-on-brand: #1a1410;
+  --color-good: #1f7347;
+  --color-danger: #b8264a;
+  --color-on-danger: #ffffff;
+  --color-edge: #1f1e1c80;
+}
+:root[data-palette="pine"] {
   --color-paper: #0f1716;
   --color-surface: #17211f;
   --color-raised: #202d2a;
+  --color-input: #202d2a;
   --color-line: #2f403b;
+  --color-field: #2f403b;
+  --color-shelf: #41574f;
+  --color-stripe: #1a322c;
+  --color-tint-strong: #514629;
+  --color-tint-fill: #3a3725;
+  --color-tint-muted: #9db0aa;
   --color-ink: #eef4f1;
   --color-muted: #9db0aa;
   --color-accent: #ffb547;
-  --color-accent-soft: #ffc875;
-  --color-on-accent: #231600;
-  --color-danger: #ff9a90;
+  --color-brand: #ffb547;
+  --color-brand-soft: #ffc875;
+  --color-on-brand: #231600;
   --color-good: #7fd8b4;
-  --color-shelf: #8a6a45;
+  --color-danger: #ff9a90;
+  --color-on-danger: #1a1410;
+  --color-edge: #ffffff80;
+}
+/* Выбранное и важные кнопки: цветная подложка. Подписи на ней контрастнее обычных. */
+@utility bg-tint {
+  --color-muted: var(--color-tint-muted);
+  background-color: var(--color-tint-fill);
 }
 :root {
   color-scheme: dark;
+  scrollbar-color: var(--color-shelf) var(--color-paper);
 }
 body {
   @apply bg-paper text-ink antialiased;
@@ -52,7 +123,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   @apply m-auto mb-0 w-full max-w-lg rounded-t-3xl border border-line bg-surface p-0 text-ink sm:mb-auto sm:rounded-3xl;
 }
 .sheet::backdrop {
-  background: #060a09b3;
+  background: #0b0807b3;
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] {

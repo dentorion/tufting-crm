@@ -1,12 +1,22 @@
 // Вопросы к данным, которые задают разные экраны.
 import { isNewCan } from "../../shared/glue";
+import { compareNames } from "../../shared/names";
 import { yarnName } from "../../shared/yarn";
-import { isOnFrame, type Kind, KINDS, type MaterialKind, type RugStep, stepOf, UNIT } from "../../shared/domain";
-import type { Canvas, Frame, GlueCan, Material, Minimum, Rug, Skein, State, Yarn } from "../../shared/types";
+import {
+  isOnFrame,
+  type Kind,
+  KINDS,
+  type MaterialKind,
+  PLAN_SCRAP_G,
+  type RugStep,
+  stepOf,
+  UNIT,
+} from "../../shared/domain";
+import type { Canvas, Frame, GlueCan, Material, Minimum, Rug, Skein, State, WriteOff, Yarn } from "../../shared/types";
 
 /** Что расходуется, в порядке пунктов на складе. Инструменты лежат отдельно. */
 export const STOCK_KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing"] as const satisfies Kind[];
-/** Что покупают: то же самое и инструменты. */
+/** Что покупают и списывают: то же самое и инструменты. */
 export const BUY_KINDS = [...STOCK_KINDS, "tool"] as const satisfies Kind[];
 
 /** Пряжа или материал, на который ссылается строка закупки, плана или журнала. */
@@ -17,14 +27,22 @@ export function productOf(s: State, link: { yarn_id: string | null; material_id:
   return { kind: material.kind as Kind, name: material.name, material };
 }
 
+/** Вся пряжа или все материалы вида, для выбора из списка. */
+export const productsOf = (s: State, kind: Kind): { id: string; name: string }[] =>
+  kind === "yarn" ? s.yarns.map((y) => ({ id: y.id, name: yarnName(y) })) : s.materials.filter((m) => m.kind === kind);
+
 /** Закупки, где есть хотя бы один товар вида. Без вида: все. */
 export const purchasesWith = (s: State, kind?: Kind) =>
   kind ? s.purchases.filter((p) => p.items.some((i) => productOf(s, i).kind === kind)) : s.purchases;
 
 /** Материалы вида, которые сейчас есть на складе. */
 export const inStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && m.qty > 0);
+/** Материалы вида, которые закончились. Из закупок и плана они не пропадают. */
+export const outOfStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && !m.qty);
 export const shelfSkeins = (s: State, yarnId: string) =>
   s.skeins.filter((k) => k.yarn_id === yarnId && k.state === "shelf");
+/** Мотки, которые сейчас числятся за ковром. */
+export const skeinsAt = (s: State, rug: Rug) => s.skeins.filter((k) => k.rug_id === rug.id);
 export const isWhole = (k: Skein) => k.weight_g === k.full_g;
 /** Яркость цвета для глаза, от 0 до 255: зелёный кажется светлее красного, а синий темнее всех. */
 export function brightness(hex: string): number {
@@ -33,9 +51,22 @@ export function brightness(hex: string): number {
 }
 /** Порядок пряжи в шкафу и на главной: от светлых цветов к тёмным. */
 export const lightFirst = (yarns: Yarn[]) =>
-  [...yarns].sort((a, b) => brightness(b.hex) - brightness(a.hex) || a.color.localeCompare(b.color));
+  [...yarns].sort((a, b) => brightness(b.hex) - brightness(a.hex) || compareNames(a.color, b.color));
 export const totalGrams = (list: Skein[]) => list.reduce((sum, k) => sum + k.weight_g, 0);
 
+/** Пряжа, у которой нет ни одного мотка: ни на складе, ни у ковров. */
+export const yarnsGone = (s: State) => s.yarns.filter((y) => !s.skeins.some((k) => k.yarn_id === y.id));
+
+/** Последнее действие, которое ещё можно отменить. */
+export const lastUndoable = (s: State) => s.events.find((e) => e.can_undo && !e.undone);
+
+/** Списания по действиям: из одного действия может прийти несколько материалов. Порядок остаётся. */
+export const writeOffRecords = (list: WriteOff[]): WriteOff[][] => [
+  ...list.reduce((m, w) => m.set(w.seq, [...(m.get(w.seq) ?? []), w]), new Map<number, WriteOff[]>()).values(),
+];
+
+/** Банки этого клея, в которых что-то осталось. */
+export const cansOf = (s: State, materialId: string) => s.glue_cans.filter((c) => c.material_id === materialId);
 /** Новые банки: их ещё не открывали. Одинаковые по весу вместе. */
 export const newCanGroups = (cans: GlueCan[]): GlueCan[][] => [
   ...cans
@@ -45,22 +76,67 @@ export const newCanGroups = (cans: GlueCan[]): GlueCan[][] => [
 ];
 export const openCans = (cans: GlueCan[]) => cans.filter((c) => !isNewCan(c));
 /** Остаток материала в единицах плана закупки: клей-основу считаем банками. */
-export const materialUnits = (s: State, m: Material) =>
-  m.kind === "glue" ? s.glue_cans.filter((c) => c.material_id === m.id).length : m.qty;
+export const materialUnits = (s: State, m: Material) => (m.kind === "glue" ? cansOf(s, m.id).length : m.qty);
+
+/** Мотки пряжи на полке или банки клея. tare_g: вес пустой банки, если известен. */
+export const unitsOf = (s: State, kind: "yarn" | "glue", id: string) =>
+  kind === "yarn"
+    ? shelfSkeins(s, id).map((k) => ({
+        id: k.id,
+        full_g: k.full_g,
+        left_g: k.weight_g,
+        tare_g: null,
+        isWhole: isWhole(k),
+      }))
+    : cansOf(s, id).map((c) => ({ ...c, isWhole: isNewCan(c) }));
+/** Полный вес мотка или банки из последней закупки. */
+export const usualUnitG = (s: State, kind: "yarn" | "glue", id: string): number =>
+  kind === "yarn"
+    ? s.yarns.find((y) => y.id === id)!.skein_g
+    : (s.purchases.flatMap((p) => p.items).find((i) => i.material_id === id)?.can_g ?? cansOf(s, id)[0]?.full_g ?? 0);
 
 export const activeFrames = (s: State) => s.frames.filter((f) => !f.removed);
 export const canvasOf = (s: State, frame: Frame): Canvas | undefined =>
   s.canvases.find((c) => c.frame_id === frame.id && isOnFrame(c));
 /** Полотно проклеено, но ещё на раме. */
 export const isGlued = (rugs: Rug[]) => rugs.some((r) => r.stage === "tufted");
-/** Ковры, за которыми ещё числится пряжа. */
-export const withYarnOut = (s: State, rugs: Rug[]) => rugs.filter((r) => s.skeins.some((k) => k.rug_id === r.id));
+/** За ковром ещё числится пряжа. */
+export const isYarnOut = (s: State, rug: Rug) => skeinsAt(s, rug).length > 0;
+export const withYarnOut = (s: State, rugs: Rug[]) => rugs.filter((r) => isYarnOut(s, r));
+/** На ковёр уже ушли материалы: пряжа, а после проклейки и клей. Удалить такой ковёр нельзя. */
+export const isRugUsed = (rug: Rug) => rug.stage !== "tufting" || rug.yarn_g > 0;
+/** Что с пряжей у ковров полотна. inWork: сколько мотков ещё у ковров. untouched: на сколько ковров её не брали. */
+export const yarnProgress = (s: State, rugs: Rug[]) => ({
+  inWork: s.skeins.filter((k) => rugs.some((r) => r.id === k.rug_id)).length,
+  untouched: rugs.filter((r) => !r.yarn_g && !isYarnOut(s, r)).length,
+});
 export const rugsOf = (s: State, canvas?: Canvas) => s.rugs.filter((r) => r.canvas_id === canvas?.id);
 
 /** Ковры на этих этапах. По нему считает главная и показывает списки склад. */
 export const rugsAt = (s: State, ...steps: RugStep[]) => s.rugs.filter((r) => steps.some((step) => step === stepOf(r)));
+/** Проданные ковры: последние продажи сверху. */
+export const soldRugs = (s: State) => rugsAt(s, "sold").sort((a, b) => b.sold_on!.localeCompare(a.sold_on!));
+/** Действующая продажа. После возврата её нет. */
+export const activeSale = (s: State, rug: Rug) => s.sales.find((x) => x.rug_id === rug.id && !x.returned_on);
 
-/** Название основного этапа: его можно поменять в «Настройках». */
+/** Где и за сколько ковёр выставлен сейчас или был в последний раз. Без platform: площадку не указали. */
+export const listingsOf = (s: State, rug: Rug) =>
+  s.listings
+    .filter((x) => x.rug_id === rug.id)
+    .map(({ id, platform_id, price }) => ({ id, price, platform: s.platforms.find((p) => p.id === platform_id) }));
+export const isOnePrice = (list: { price: number }[]) => list.every((x) => x.price === list[0].price);
+/** Дороже всего ковёр могут и не купить, поэтому в суммах участвует наименьшая цена. */
+export const lowestPrice = (s: State, rug: Rug) => Math.min(...listingsOf(s, rug).map((x) => x.price));
+/** Сколько ковров выставлено на каждой площадке. Без названия: площадку не указали. */
+export function platformCounts(s: State): { name?: string; n: number }[] {
+  const places = rugsAt(s, "listed").flatMap((r) => listingsOf(s, r)),
+    count = (id?: string) => places.filter((x) => x.platform?.id === id).length;
+  return [...s.platforms.map((p) => ({ name: p.name, n: count(p.id) })), { n: count() }].filter((x) => x.n);
+}
+/** Выручка в грошах. */
+export const salesSum = (sold: Rug[]) => sold.reduce((sum, r) => sum + r.sold_price!, 0);
+
+/** Название основного этапа: его можно поменять в «Ещё → Статусы ковра». */
 export const stepName = (s: State, step: RugStep) => s.statuses.find((x) => x.id === step)!.name;
 /** Свои статусы этапа. */
 export const ownStatuses = (s: State, step: RugStep) => s.statuses.filter((x) => x.stage === step && !x.system);
@@ -68,10 +144,17 @@ export const ownStatuses = (s: State, step: RugStep) => s.statuses.filter((x) =>
 /** Виды материалов у магазина хранятся одной строкой через запятую. */
 export const parseKinds = (kinds: string): Kind[] => KINDS.filter((k) => kinds.split(",").includes(k));
 
-/** Строка плана закупки. Начатый моток и начатая банка клея считаются за один, взятые в работу мотки не считаются. */
+/** Мотки пряжи для плана закупки: целые и начатые, которых ещё хватит на работу. scraps: остатки, которые не считаем. */
+export function planSkeins(s: State, yarnId: string) {
+  const skeins = shelfSkeins(s, yarnId),
+    have = skeins.filter((k) => isWhole(k) || k.weight_g > PLAN_SCRAP_G).length;
+  return { have, scraps: skeins.length - have };
+}
+
+/** Строка плана закупки. Начатая банка клея считается за одну, взятые в работу мотки не считаются. */
 export function planLine(s: State, rule: Minimum) {
   const { kind, name, yarn, material } = productOf(s, rule);
-  const have = yarn ? shelfSkeins(s, yarn.id).length : materialUnits(s, material!);
+  const { have, scraps } = yarn ? planSkeins(s, yarn.id) : { have: materialUnits(s, material!), scraps: 0 };
   // Без своего количества советуем столько целых единиц, чтобы остаток стал выше минимума.
   const wholeUnits = Math.floor((rule.min_qty - have) / UNIT[kind]) + 1;
   return {
@@ -80,6 +163,7 @@ export function planLine(s: State, rule: Minimum) {
     name,
     yarn,
     have,
+    scraps,
     low: have <= rule.min_qty,
     order: rule.order_qty ?? wholeUnits * UNIT[kind],
   };

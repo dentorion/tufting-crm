@@ -1,14 +1,15 @@
 import { Frame as FrameIcon, Trash2, TriangleAlert, Unlink } from "lucide-react";
 import { useState } from "react";
-import type { Canvas, Frame } from "../../../shared/types";
+import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day } from "../../lib/format";
-import { rugsOf } from "../../lib/stock";
+import { rugsOf, withYarnOut } from "../../lib/stock";
 import { Card, Menu, Muted, Note, Sheet } from "../../ui";
 import { CanvasSteps } from "./CanvasSteps";
 import { RemoveFrame } from "./FramesSheet";
 import { Mockup } from "./Mockup";
+import { YarnOutSheet } from "./YarnCheck";
 
 type FrameInfoProps = { frame: Frame; canvas?: Canvas; onUnframed: (canvasId: string) => void };
 /** Рама, полотно на ней и общие шаги полотна. На телефоне это шапка, на компьютере колонка, которая не уезжает. */
@@ -58,14 +59,16 @@ export function FrameInfo({ frame, canvas, onUnframed }: FrameInfoProps) {
       {canvas && rugs.length > 0 && (
         <CanvasSteps frame={frame} canvas={canvas} rugs={rugs} onUnframed={() => onUnframed(canvas.id)} />
       )}
-      {open === "tear" && canvas && <TearSheet canvas={canvas} rugCount={rugs.length} onClose={close} />}
+      {open === "tear" && canvas && <TearSheet canvas={canvas} rugs={rugs} onClose={close} />}
       {open === "remove" && <RemoveFrame frame={frame} onClose={close} />}
     </Card>
   );
 }
 
-function TearSheet({ canvas, rugCount, onClose }: { canvas: Canvas; rugCount: number; onClose: () => void }) {
-  const { act } = useApp();
+function TearSheet({ canvas, rugs, onClose }: { canvas: Canvas; rugs: Rug[]; onClose: () => void }) {
+  const { s, act } = useApp();
+  const out = withYarnOut(s, rugs);
+  if (out.length) return <YarnOutSheet icon={Unlink} title={t("frame.tear")} rugs={out} onClose={onClose} />;
   return (
     <Sheet
       danger
@@ -77,7 +80,7 @@ function TearSheet({ canvas, rugCount, onClose }: { canvas: Canvas; rugCount: nu
       onSubmit={() => act("canvas.tear", { canvas_id: canvas.id })}
     >
       <Note danger icon={TriangleAlert}>
-        {t("frame.tearHint", { n: rugCount })}
+        {t("frame.tearHint", { n: rugs.length })}
       </Note>
     </Sheet>
   );

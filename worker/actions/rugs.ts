@@ -1,11 +1,11 @@
-import { isOnFrame, MAX_LENGTH, stepOf } from "../../shared/domain";
+import { isOnFrame, isShearing, MAX_LENGTH, stepOf } from "../../shared/domain";
 import { settle } from "../../shared/returns";
-import type { RugRow, SkeinRow } from "../../shared/types";
+import type { CanvasRow, RugRow, SkeinRow } from "../../shared/types";
 import { must } from "../errors";
-import { bad, type Input, int, optionalText, text, uniqueList, uniqueRecords } from "../input";
+import { bad, type Input, int, optionalText, title, uniqueList, uniqueRecords } from "../input";
 import { consume, useYarn } from "../stock";
 import type { Tx } from "../tx";
-import { isGlued, moveRug } from "../workshop";
+import { hasRugYarnOut, isGlued, isRugUsed, moveRug } from "../workshop";
 import type { Actions } from "./types";
 
 const MAX_SKEINS_AT_ONCE = 200;
@@ -35,12 +35,9 @@ async function nextRug(tx: Tx, from: RugRow, id: unknown): Promise<string> {
 /** Мотки одной пряжи и одного полного веса, которые числятся за ковром. */
 async function takenSkeins(tx: Tx, rug: RugRow, yarnId: unknown, full_g: number): Promise<SkeinRow[]> {
   if (typeof yarnId !== "string") return bad();
-  const { results } = await tx.db
-    .prepare("SELECT * FROM skeins WHERE rug_id = ? AND yarn_id = ? AND full_g = ? AND state = 'rug' ORDER BY rowid")
-    .bind(rug.id, yarnId, full_g)
-    .all<SkeinRow>();
-  must(results.length, "skein_busy");
-  return results;
+  const skeins = await tx.all("skeins", { rug_id: rug.id, yarn_id: yarnId, full_g, state: "rug" });
+  must(skeins.length, "skein_busy");
+  return skeins;
 }
 
 /** Ковёр отдаёт моток, в котором осталось left граммов: разница ушла в ковёр. to: какому ковру передан остаток. */
@@ -53,8 +50,15 @@ function giveBack(tx: Tx, rug: RugRow, s: SkeinRow, left: number, to: string | n
 const leftovers = (v: unknown): number[] =>
   Array.isArray(v) && v.length <= MAX_SKEINS_AT_ONCE ? v.map((grams) => int(grams, 1)) : bad();
 
-/** Ковёр острижен или его ещё только собираются стричь. */
-const isShearing = (rug: RugRow) => rug.stage === "wait_shear" || rug.stage === "shearing";
+/** Название и габариты с экрана. Пока ковёр на раме, он обязан помещаться в рабочую зону, хоть бы и повёрнутым. */
+function rugInput(p: Input, canvas: CanvasRow) {
+  const name = title(p.name, MAX_LENGTH.name),
+    width_cm = int(p.width_cm, 1),
+    length_cm = int(p.length_cm, 1);
+  const fits = (w: number, l: number) => w <= canvas.work_w_cm && l <= canvas.work_l_cm;
+  must(!isOnFrame(canvas) || fits(width_cm, length_cm) || fits(length_cm, width_cm), "rug_too_big");
+  return { name, width_cm, length_cm };
+}
 
 export const rugActions: Actions = {
   /** Свой статус внутри текущего этапа. Пустой status_id возвращает основной. */
@@ -71,13 +75,26 @@ export const rugActions: Actions = {
     const c = await tx.get("canvases", p.canvas_id);
     must(isOnFrame(c), "wrong_stage");
     must(!(await isGlued(tx, c)), "already_glued");
-    const name = text(p.name, MAX_LENGTH.name),
-      width_cm = int(p.width_cm, 1),
-      length_cm = int(p.length_cm, 1);
-    const fits = (w: number, l: number) => w <= c.work_w_cm && l <= c.work_l_cm;
-    must(fits(width_cm, length_cm) || fits(length_cm, width_cm), "rug_too_big");
-    tx.insert("rugs", { canvas_id: c.id, name, width_cm, length_cm, stage: "tufting" });
-    return { rug: name, number: c.number };
+    const row = rugInput(p, c);
+    tx.insert("rugs", { canvas_id: c.id, ...row, stage: "tufting" });
+    return { rug: row.name, number: c.number };
+  },
+
+  /** Уже списанные материалы правка не пересчитывает. */
+  async "rug.edit"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id),
+      row = rugInput(p, await tx.get("canvases", rug.canvas_id));
+    tx.update("rugs", rug, row);
+    return { rug: row.name, from: rug.name, w: row.width_cm, l: row.length_cm };
+  },
+
+  /** Удалить можно ковёр, который вписали и ещё не начали: иначе расход остался бы без ковра. */
+  async "rug.remove"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(rug.stage === "tufting" && !(await isRugUsed(tx, rug)), "rug_used");
+    must(!(await hasRugYarnOut(tx, rug)), "rug_has_yarn");
+    await tx.remove("rugs", rug.id);
+    return { rug: rug.name };
   },
 
   async "skein.take"(tx, p) {

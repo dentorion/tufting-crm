@@ -1,6 +1,7 @@
 import {
   BadgeCheck,
   BellPlus,
+  ClipboardCheck,
   Cylinder,
   Factory,
   Frame,
@@ -67,6 +68,7 @@ const events: Record<string, LucideIcon> = {
   "skein.back": Undo2,
   "skein.return": RotateCcw,
   "stock.writeoff": PackageMinus,
+  "stock.recount": ClipboardCheck,
   "spray.empty": SprayCan,
   "plan.add": BellPlus,
   "plan.edit": Pencil,
@@ -83,13 +85,17 @@ const events: Record<string, LucideIcon> = {
   "canvas.tear": Trash2,
 
   "rug.add": Plus,
+  "rug.edit": Pencil,
+  "rug.remove": Trash2,
   "rug.shear": Scissors,
   "rug.spoil": Trash2,
   "rug.finish": Package,
   "rug.back": Grid2x2,
   "rug.list": Store,
+  "rug.relist": Store,
   "rug.unlist": Tag,
   "rug.sell": BadgeCheck,
+  "sale.edit": Pencil,
   "rug.return": PackageX,
 
   "rug.status": Tag,

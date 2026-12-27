@@ -4,7 +4,7 @@ import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams } from "../../lib/format";
-import { isGlued, withYarnOut } from "../../lib/stock";
+import { isGlued, yarnProgress } from "../../lib/stock";
 import { Button, Muted } from "../../ui";
 import { glueLabel, GlueSheet } from "./GlueSheet";
 import { UnframeSheet } from "./UnframeSheet";
@@ -15,11 +15,13 @@ export function CanvasSteps({ frame, canvas, rugs, onUnframed }: CanvasStepsProp
   const { s } = useApp();
   const [open, setOpen] = useState<"glue" | "unframe" | null>(null);
   const glued = isGlued(rugs),
-    waiting = withYarnOut(s, rugs).length;
+    { inWork, untouched } = yarnProgress(s, rugs);
   const hint = () => {
     if (canvas.glue_g) return t("frame.glueDone", { g: grams(canvas.glue_g) });
     if (glued) return t("frame.glueUnweighed");
-    return waiting ? t("frame.waitYarn", { n: waiting, all: rugs.length }) : t("frame.readyGlue");
+    if (inWork) return t("frame.waitYarn", { n: inWork });
+    if (untouched === rugs.length) return t("frame.yarnNone");
+    return untouched ? t("frame.yarnPart", { n: untouched, all: rugs.length }) : t("frame.readyGlue");
   };
   const close = () => setOpen(null);
   return (

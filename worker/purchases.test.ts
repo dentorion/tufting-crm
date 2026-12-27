@@ -97,6 +97,26 @@ test("правка материала пересчитывает списанн�
   expect(s.purchases.some((x: any) => x.id === second)).toBe(false);
 });
 
+test("материал с тем же названием это он же", async () => {
+  const purchase_id = crypto.randomUUID(),
+    head = { purchase_id, date: d, kind: "glue", qty: 1, can_g: 3000, total: 100 };
+  await act("item.add", { ...head, name: "Латекс Про" });
+  await act("item.add", { ...head, name: " латекс  про " });
+  let s = await act("item.add", { ...head, name: "Другой клей" });
+  const glues = () => s.materials.filter((m: any) => ["Латекс Про", "Другой клей"].includes(m.name)),
+    items = () => s.purchases.find((x: any) => x.id === purchase_id).items;
+  const latex = glues().find((m: any) => m.name === "Латекс Про"),
+    other = items().find((i: any) => i.material_id !== latex.id);
+  expect(glues()).toHaveLength(2);
+  expect(latex.qty).toBe(6000);
+  // Переименовать в уже занятое название нельзя: получились бы два одинаковых материала.
+  const rename = { ...head, item_id: other.id, material_id: other.material_id, name: "ЛАТЕКС ПРО" };
+  expect((await act("item.edit", rename)).error).toBe("material_exists");
+  // При правке ввели заново то же название: товар остаётся тем же и не пропадает.
+  s = await act("item.edit", { ...head, item_id: other.id, name: "другой клей", total: 200 });
+  expect(items().find((i: any) => i.id === other.id)).toMatchObject({ material_id: other.material_id, total: 200 });
+});
+
 test("материал из плана закупки не пропадает вместе с удалённой закупкой", async () => {
   const purchase_id = crypto.randomUUID();
   let s = await act("item.add", { purchase_id, date: d, kind: "stick", name: "Палочки", qty: 10, total: 100 });

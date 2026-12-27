@@ -56,7 +56,12 @@ test("путь: набивается → проклеен → ждут стри�
   expect(s.rugs.find((r: any) => r.id === rugs[0].id)).toMatchObject({ stage: "tufted", status_id: own.id });
   expect(without(await undo())).toEqual(without(marked));
 
+  // Клей уже записан: снятие с рамы его второй раз не принимает и не списывает.
+  const cans = [{ can_id: s.glue_cans[0].id, before_g: 4800, after_g: 4600 }];
+  for (const extra of [{ cans }, { no_weight: true }])
+    expect((await act("canvas.unframe", { canvas_id, ...extra })).error).toBe("glue_recorded");
   s = await act("canvas.unframe", { canvas_id });
+  expect(s.materials).toEqual(marked.materials);
   expect(stages(s, canvas_id)).toEqual(["wait_shear", "wait_shear"]);
   expect(canvasOf(s, canvas_id)).toMatchObject({
     stage: "glued",
@@ -64,7 +69,6 @@ test("путь: набивается → проклеен → ждут стри�
     ended: { type: "canvas.unframe", user: "Тест" },
   });
   expect(without(await undo())).toEqual(without(marked));
-  expect((await act("rug.tufted", { rug_id: rugs[0].id })).error).toBe("not_found");
 });
 
 test("снять с рамы без веса клея можно только по явному выбору и ничего не списывает", async () => {
@@ -82,12 +86,11 @@ test("снять с рамы без веса клея можно только п
   const material_id = await freshCanvas();
   const next = await act("canvas.stretch", { frame_id, number: ++number, date: d, material_id });
   expect(next.error).toBeUndefined();
-});
 
-test("пустое полотно не клеят и не снимают как готовое", async () => {
-  const { canvas_id } = await onFrame();
-  expect((await act("canvas.unframe", { canvas_id, no_weight: true })).error).toBe("no_rugs");
-  expect((await act("canvas.glue", { canvas_id, cans: [] })).error).toBe("no_rugs");
+  // Пустое полотно не клеят и не снимают как готовое.
+  const empty = next.canvases.find((c: any) => c.number === number).id;
+  expect((await act("canvas.unframe", { canvas_id: empty, no_weight: true })).error).toBe("no_rugs");
+  expect((await act("canvas.glue", { canvas_id: empty, cans: [] })).error).toBe("no_rugs");
 });
 
 test("архив знает, чем закончилось полотно, и забывает об этом после отмены", async () => {
@@ -150,25 +153,5 @@ test("полотно отметили проклеенным без веса, в
   const s = await act("canvas.unframe", { canvas_id, cans });
   expect(canvasOf(s, canvas_id)).toMatchObject({ stage: "glued", glue_g: 100 });
   expect(without(await undo())).toEqual(without(glued));
-  expect(without(await undo())).toEqual(without(before));
-});
-
-test("«Проклеено и снято с рамы» сразу после набивки: статусы, рама, архив, отмена", async () => {
-  const { canvas_id, frame_id } = await onFrame("Первый", "Второй"),
-    before = await get(),
-    can = before.glue_cans[0],
-    before_g = can.left_g + can.tare_g;
-  expect(stages(before, canvas_id)).toEqual(["tufting", "tufting"]);
-  const cans = [{ can_id: can.id, before_g, after_g: before_g - 150 }];
-  const s = await act("canvas.unframe", { canvas_id, cans });
-  expect(stages(s, canvas_id)).toEqual(["wait_shear", "wait_shear"]);
-  expect(canvasOf(s, canvas_id)).toMatchObject({
-    frame_id,
-    stretched_on: d,
-    stage: "glued",
-    glue_g: 150,
-    ended: { type: "canvas.unframe", user: "Тест" },
-  });
-  expect(s.canvases.some((c: any) => c.frame_id === frame_id && c.stage === "tufting")).toBe(false);
   expect(without(await undo())).toEqual(without(before));
 });

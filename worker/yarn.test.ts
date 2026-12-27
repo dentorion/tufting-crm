@@ -1,6 +1,5 @@
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { planLine } from "../src/lib/stock";
-import { act, buy, d, env, get, stretched, YARN } from "./testing";
+import { act, buy, d, env, get, reweigh, stretched, YARN } from "./testing";
 
 const NORWAY = { ...YARN, brand: "YarnArt", model: "Norway", color: "30", hex: "#111111" };
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
@@ -47,17 +46,6 @@ test("покупка 5 мотков создаёт ровно 5, вторая п
   expect((await buy({ ...NORWAY, color: " ", qty: 1, total: 1 })).error).toBe("bad_input");
 });
 
-test("план закупки считает мотки из разных закупок вместе", async () => {
-  await buy({ ...NORWAY, qty: 3, total: 3000 });
-  let s = await buy({ ...NORWAY, color: "31", qty: 9, total: 1 });
-  s = await buy({ ...NORWAY, skein_g: 50, qty: 2, total: 1000 });
-  const yarn_id = yarn(s, "30").id;
-  s = await act("plan.add", { yarn_id, min_qty: 4 });
-  expect(planLine(s, s.minimums[0])).toMatchObject({ have: 5, low: false, name: "YarnArt Norway 30" });
-  s = await act("plan.edit", { rule_id: s.minimums[0].id, min_qty: 5 });
-  expect(planLine(s, s.minimums[0])).toMatchObject({ have: 5, low: true });
-});
-
 test("правка старой закупки: вес меняется только в ней и не подставляется в новую из-за цены", async () => {
   await buy({ ...NORWAY, qty: 2, total: 2000 });
   let s = await buy({ ...NORWAY, skein_g: 50, qty: 1, total: 500 });
@@ -102,7 +90,7 @@ test("правка закупки сделала две пряжи одинак�
 
 test("переименование фирмы и модели соединяет совпавшую пряжу, минимум остаётся больший", async () => {
   await buy({ ...NORWAY, qty: 3, total: 3000 });
-  await buy({ ...NORWAY, brand: "Yarn Art", color: "31", qty: 1, total: 1 });
+  await buy({ ...NORWAY, brand: "Yarn Art", color: "31", qty: 1, total: 1, new_name: true });
   let s = await buy({ ...NORWAY, brand: "Yarn Art", qty: 2, total: 2000 });
   const [kept, extra] = ["YarnArt", "Yarn Art"].map(
     (b) => s.yarns.find((y: any) => y.brand === b && y.color === "30").id,
@@ -140,7 +128,7 @@ test("исправление веса: остаток и расход вмест
   let s = await buy({ ...NORWAY, qty: 1, total: 1000 });
   const skein_id = s.skeins[0].id,
     yarn_id = s.yarns[0].id,
-    adjust = (weight_g: number) => act("skein.adjust", { skein_id, weight_g }),
+    adjust = (weight_g: number) => reweigh(skein_id, weight_g),
     usage = async () =>
       (await env.DB.prepare("SELECT rug_id, grams, cost FROM yarn_usage ORDER BY rowid").all()).results,
     journal = (x: any) => x.writeoffs.filter((w: any) => w.yarn_id === yarn_id).map((w: any) => w.qty);
@@ -180,9 +168,9 @@ test("начатый моток без закупки: вес можно исп�
   let s = await buy({ ...NORWAY, qty: 1, total: 1000 });
   s = await act("yarn.add_open", { yarn_id: s.yarns[0].id, weight_g: 20 });
   const skein_id = s.skeins.find((k: any) => k.weight_g === 20).id;
-  await act("skein.adjust", { skein_id, weight_g: 5 });
-  s = await act("skein.adjust", { skein_id, weight_g: 50 });
-  expect(s.writeoffs.filter((w: any) => w.type === "skein.adjust")).toEqual([]);
+  await reweigh(skein_id, 5);
+  s = await reweigh(skein_id, 50);
+  expect(s.writeoffs.filter((w: any) => w.type === "stock.recount")).toEqual([]);
   expect(s.skeins.find((k: any) => k.id === skein_id).weight_g).toBe(50);
-  expect((await act("skein.adjust", { skein_id, weight_g: 101 })).error).toBe("weight_over");
+  expect((await reweigh(skein_id, 101)).error).toBe("weight_over");
 });

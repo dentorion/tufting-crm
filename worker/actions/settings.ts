@@ -1,24 +1,23 @@
 import { MAX_LENGTH, RUG_STEPS } from "../../shared/domain";
-import type { Platform, RugRow, Status, Yarn } from "../../shared/types";
-import { sameName } from "../../shared/yarn";
-import { allBrands, allYarns, mergeYarn, modelsOf, twinOf } from "../catalog";
+import type { Yarn } from "../../shared/types";
+import { sameName } from "../../shared/names";
+import { mergeYarn, twinOf } from "../catalog";
 import { must } from "../errors";
-import { type Input, oneOf, text } from "../input";
+import { type Input, oneOf, title } from "../input";
 import type { Tx } from "../tx";
 import type { Actions } from "./types";
 
 type Named = { id: string; name: string };
 
 /** Название из формы, которого в этом списке ещё нет. self: запись, которую переименовывают. */
-function freeName(p: Input, list: Named[], self?: Named): string {
-  const name = text(p.name, MAX_LENGTH.listName);
+export function freeName(p: Input, list: Named[], self?: Named, max: number = MAX_LENGTH.listName): string {
+  const name = title(p.name, max);
   must(!list.some((x) => x.id !== self?.id && sameName(x.name, name)), "name_taken");
   return name;
 }
 
-const platforms = async (tx: Tx) =>
-  (await tx.db.prepare("SELECT * FROM platforms WHERE removed = 0").all<Platform>()).results;
-const statuses = async (tx: Tx) => (await tx.db.prepare("SELECT * FROM statuses").all<Status>()).results;
+const platforms = (tx: Tx) => tx.all("platforms", { removed: 0 });
+const statuses = (tx: Tx) => tx.all("statuses");
 
 /** Переименование в справочнике меняет название и у купленной пряжи. Совпавшую с другой соединяем с ней. */
 async function renameYarns(
@@ -27,8 +26,9 @@ async function renameYarns(
   patch: Partial<Yarn>,
   isConfirmed: boolean,
 ) {
-  let yarns = await allYarns(tx);
-  for (const y of yarns.filter((x) => x.brand === where.brand && (!where.model || x.model === where.model))) {
+  let yarns = await tx.all("yarns");
+  const isRenamed = (y: Yarn) => sameName(y.brand, where.brand) && (!where.model || sameName(y.model, where.model));
+  for (const y of yarns.filter(isRenamed)) {
     const changed = { ...y, ...patch },
       twin = twinOf(yarns, changed, isConfirmed);
     if (twin) await mergeYarn(tx, y, twin);
@@ -37,10 +37,21 @@ async function renameYarns(
   }
 }
 
+/** Новая площадка: из списка в «Ещё» или прямо из окна, где выставляют ковёр.
+ *  Если такую раньше убрали, возвращаем её: иначе ковры и продажи разошлись бы по двум одинаковым. */
+export async function addPlatform(tx: Tx, name: unknown): Promise<Named> {
+  const row = { name: freeName({ name }, await platforms(tx)) },
+    removed = (await tx.all("platforms", { removed: 1 })).find((x) => sameName(x.name, row.name));
+  if (removed) {
+    tx.update("platforms", removed, { removed: 0 });
+    return removed;
+  }
+  return { id: tx.insert("platforms", row), ...row };
+}
+
 export const settingsActions: Actions = {
   async "platform.add"(tx, p) {
-    const name = freeName(p, await platforms(tx));
-    tx.insert("platforms", { name });
+    const { name } = await addPlatform(tx, p.name);
     return { name };
   },
   async "platform.edit"(tx, p) {
@@ -88,20 +99,19 @@ export const settingsActions: Actions = {
   async "status.remove"(tx, p) {
     const old = await tx.get("statuses", p.id);
     must(!old.system, "status_system");
-    const { results } = await tx.db.prepare("SELECT * FROM rugs WHERE status_id = ?").bind(old.id).all<RugRow>();
-    for (const rug of results) tx.update("rugs", rug, { status_id: null });
+    for (const rug of await tx.all("rugs", { status_id: old.id })) tx.update("rugs", rug, { status_id: null });
     await tx.remove("statuses", old.id);
     return { name: old.name };
   },
 
   async "brand.add"(tx, p) {
-    const name = freeName(p, await allBrands(tx));
+    const name = freeName(p, await tx.all("brands"));
     tx.insert("brands", { name });
     return { name };
   },
   async "brand.edit"(tx, p) {
     const old = await tx.get("brands", p.id),
-      name = freeName(p, await allBrands(tx), old);
+      name = freeName(p, await tx.all("brands"), old);
     tx.update("brands", old, { name });
     await renameYarns(tx, { brand: old.name }, { brand: name }, p.merge === true);
     return { from: old.name, name };
@@ -109,21 +119,21 @@ export const settingsActions: Actions = {
   /** Убирает фирму с моделями из подсказок. Купленная пряжа не меняется. */
   async "brand.remove"(tx, p) {
     const old = await tx.get("brands", p.id);
-    for (const m of await modelsOf(tx, old.id)) await tx.remove("models", m.id);
+    for (const m of await tx.all("models", { brand_id: old.id })) await tx.remove("models", m.id);
     await tx.remove("brands", old.id);
     return { name: old.name };
   },
 
   async "model.add"(tx, p) {
     const brand = await tx.get("brands", p.brand_id),
-      name = freeName(p, await modelsOf(tx, brand.id));
+      name = freeName(p, await tx.all("models", { brand_id: brand.id }));
     tx.insert("models", { brand_id: brand.id, name });
     return { name, brand: brand.name };
   },
   async "model.edit"(tx, p) {
     const old = await tx.get("models", p.id),
       brand = await tx.get("brands", old.brand_id),
-      name = freeName(p, await modelsOf(tx, brand.id), old);
+      name = freeName(p, await tx.all("models", { brand_id: brand.id }), old);
     tx.update("models", old, { name });
     await renameYarns(tx, { brand: brand.name, model: old.name }, { model: name }, p.merge === true);
     return { from: old.name, name, brand: brand.name };

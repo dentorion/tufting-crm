@@ -1,49 +1,44 @@
-import { PackageMinus } from "lucide-react";
-import { useState } from "react";
 import type { GlueCan } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams, pieces, weight } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { newCanGroups, openCans } from "../../lib/stock";
-import { Button, Card, IconTile, Muted, Row } from "../../ui";
-import { WriteOffSheet } from "./WriteOffSheet";
+import { cansOf, inStock, newCanGroups, openCans, outOfStock } from "../../lib/stock";
+import { Card, IconTile, Muted, Row } from "../../ui";
+import { OutOfStock } from "./OutOfStock";
+import { useStockSheets } from "./useStockSheets";
 
 /** Клей-основа: сколько банок и граммов есть, какие банки начаты. */
 export function GlueShelf() {
   const { s } = useApp();
-  const [writeOff, setWriteOff] = useState(false);
-  const list = s.materials.filter((m) => m.kind === "glue");
+  const { buttons, sheet } = useStockSheets("glue");
+  const list = inStock(s, "glue"),
+    out = outOfStock(s, "glue");
   return (
     <>
       <Card>
-        {!list.length && <Muted>{t("empty")}</Muted>}
+        {!list.length && <Muted>{t(out.length ? "stock.none" : "empty")}</Muted>}
         {list.map((m) => {
-          const cans = s.glue_cans.filter((c) => c.material_id === m.id);
+          const cans = cansOf(s, m.id);
           return (
             <Row key={m.id}>
               <IconTile icon={kindIcon.glue} />
-              <div className="min-w-0 flex-1 break-words font-medium">
-                {m.name}
-                <div className={`text-lg font-bold ${cans.length ? "" : "text-accent"}`}>
-                  {t("glue.stock", { n: pieces(cans.length), g: grams(m.qty) })}
+              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
+                <div className="min-w-44 flex-1 break-words font-medium">
+                  {m.name}
+                  <div className="text-lg font-bold">
+                    {t("glue.stock", { n: pieces(cans.length), g: grams(m.qty) })}
+                  </div>
+                  <CanList cans={cans} />
                 </div>
-                <CanList cans={cans} />
+                <div className="flex items-center gap-2">{buttons(m)}</div>
               </div>
-              {cans.length > 0 && (
-                <Button
-                  icon={PackageMinus}
-                  aria-label={t("off.doItem", { name: m.name })}
-                  onClick={() => setWriteOff(true)}
-                >
-                  {t("off.do")}
-                </Button>
-              )}
             </Row>
           );
         })}
       </Card>
-      {writeOff && <WriteOffSheet target={{ kind: "glue" }} onClose={() => setWriteOff(false)} />}
+      <OutOfStock kind="glue" items={out} />
+      {sheet}
     </>
   );
 }

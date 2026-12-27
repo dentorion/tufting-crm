@@ -1,12 +1,13 @@
-import { type Kind, KINDS, MAX_LENGTH } from "../../shared/domain";
+import { type Kind, KINDS, type MaterialKind, MAX_LENGTH } from "../../shared/domain";
 import { isNewCan } from "../../shared/glue";
-import type { PurchaseItem, Yarn, YarnUsage } from "../../shared/types";
+import type { MaterialRow, PurchaseItem, Yarn } from "../../shared/types";
+import { sameName } from "../../shared/names";
 import { sameYarn, yarnName } from "../../shared/yarn";
 import { must } from "../errors";
-import { bad, date, type Input, int, oneOf, text } from "../input";
-import { allYarns, catalogued, mergeYarn, twinOf } from "../catalog";
-import { addCan, cansOf } from "../glue";
-import { addSkein, movesOf, recost, share, skeinsOf, stockOut, untouched, yarnCost } from "../stock";
+import { bad, date, type Input, int, oneOf, title } from "../input";
+import { catalogued, mergeYarn, mustBeNewColor, mustDiffer, twinOf } from "../catalog";
+import { addCan } from "../glue";
+import { addSkein, recost, share, stockOut, untouched, yarnCost } from "../stock";
 import type { Tx } from "../tx";
 import type { Actions } from "./types";
 
@@ -21,12 +22,12 @@ type Product = { kind: Kind; name: string } & (
   { yarn_id: string; material_id: null; skein_g: number } | { yarn_id: null; material_id: string }
 );
 
-/** Название без лишних пробелов внутри. */
-const title = (v: unknown) => text(v, MAX_LENGTH.name).replace(/\s+/g, " ");
+/** Похожее название уже есть, но человек подтвердил, что это другой товар. */
+const isNewName = (p: Input) => p.new_name === true;
 const yarnInput = (p: Input) => ({
-  brand: title(p.brand),
-  model: title(p.model),
-  color: title(p.color),
+  brand: title(p.brand, MAX_LENGTH.name),
+  model: title(p.model, MAX_LENGTH.name),
+  color: title(p.color, MAX_LENGTH.name),
   hex: typeof p.hex === "string" && /^#[0-9a-f]{6}$/i.test(p.hex) ? p.hex : bad(),
   skein_g: int(p.skein_g, 1, MAX_SKEIN_G),
   skein_m: int(p.skein_m, 1, MAX_SKEIN_M),
@@ -35,9 +36,13 @@ const yarnInput = (p: Input) => ({
 /** Введённая пряжа. Если такую уже покупали, это она же: обновляем только оттенок, вес и длину нового мотка. */
 async function enteredYarn(tx: Tx, p: Input): Promise<Yarn> {
   const input = yarnInput(p),
-    yarn = { ...input, ...(await catalogued(tx, input)) },
-    known = (await allYarns(tx)).find((y) => sameYarn(y, yarn));
-  if (!known) return { ...yarn, id: tx.insert("yarns", yarn) };
+    yarn = { ...input, ...(await catalogued(tx, input, isNewName(p))) },
+    yarns = await tx.all("yarns"),
+    known = yarns.find((y) => sameYarn(y, yarn));
+  if (!known) {
+    mustBeNewColor(yarns, yarn, isNewName(p));
+    return { ...yarn, id: tx.insert("yarns", yarn) };
+  }
   const { hex, skein_g, skein_m } = yarn;
   tx.update("yarns", known, { hex, skein_g, skein_m });
   return { ...known, hex, skein_g, skein_m };
@@ -75,8 +80,30 @@ async function product(tx: Tx, p: Input): Promise<Product> {
     return { kind, name: yarnName(yarn), yarn_id: yarn.id, material_id: null, skein_g: yarn.skein_g };
   }
   if (p.material_id) return existingMaterial(tx, kind, p.material_id);
-  const name = text(p.name, MAX_LENGTH.name);
-  return { kind, name, yarn_id: null, material_id: tx.insert("materials", { kind, name }) };
+  const name = title(p.name, MAX_LENGTH.name),
+    known = await sameMaterial(tx, kind, name, isNewName(p));
+  return known
+    ? { kind, name: known.name, yarn_id: null, material_id: known.id }
+    : { kind, name, yarn_id: null, material_id: tx.insert("materials", { kind, name }) };
+}
+
+/** Материал с таким же названием, если его уже покупали. self: материал, который переименовывают. */
+async function sameMaterial(
+  tx: Tx,
+  kind: MaterialKind,
+  name: string,
+  isConfirmed: boolean,
+  self?: MaterialRow,
+): Promise<MaterialRow | undefined> {
+  const others = (await tx.all("materials", { kind })).filter((m) => m.id !== self?.id),
+    same = others.find((m) => sameName(m.name, name));
+  if (!same)
+    mustDiffer(
+      name,
+      others.map((m) => m.name),
+      isConfirmed,
+    );
+  return same;
 }
 
 async function existingMaterial(tx: Tx, kind: Kind, id: unknown): Promise<Product> {
@@ -123,10 +150,12 @@ async function editYarn(tx: Tx, item: PurchaseItem, p: Input, { qty, total }: Am
   const yarn = await tx.get("yarns", item.yarn_id),
     input = yarnInput(p),
     renamed = input.brand !== yarn.brand || input.model !== yarn.model,
-    next = renamed ? { ...input, ...(await catalogued(tx, input)) } : input;
-  const twin = twinOf(await allYarns(tx), { ...yarn, ...next }, p.merge === true),
+    next = renamed ? { ...input, ...(await catalogued(tx, input, isNewName(p))) } : input;
+  const others = (await tx.all("yarns")).filter((y) => y.id !== yarn.id),
+    twin = twinOf(others, { ...yarn, ...next }, p.merge === true),
     target = twin ?? yarn;
-  let mine = await skeinsOf(tx, item.id);
+  if (!twin && !sameYarn(yarn, next)) mustBeNewColor(others, next, isNewName(p));
+  let mine = await tx.all("skeins", { item_id: item.id });
   const isReweighed = mine.some((s) => s.full_g !== next.skein_g);
   if (isReweighed) {
     must(mine.every(untouched), "skein_g_used");
@@ -160,13 +189,13 @@ async function editYarn(tx: Tx, item: PurchaseItem, p: Input, { qty, total }: Am
 
 /** Цена мотка изменилась: пересчитывает то, что с него уже израсходовали. */
 async function recostUsage(tx: Tx, skeinId: string, cost: number, full_g: number) {
-  const { results } = await tx.db.prepare("SELECT * FROM yarn_usage WHERE skein_id = ?").bind(skeinId).all<YarnUsage>();
-  for (const u of results) tx.update("yarn_usage", u, { cost: yarnCost(cost, u.grams, full_g) });
+  for (const u of await tx.all("yarn_usage", { skein_id: skeinId }))
+    tx.update("yarn_usage", u, { cost: yarnCost(cost, u.grams, full_g) });
 }
 
 /** Правка купленных банок: вес нетто и количество. Трогать можно только те, из которых ещё не брали. */
 async function editCans(tx: Tx, item: PurchaseItem, qty: number, can_g: number) {
-  const cans = await cansOf(tx, item.id),
+  const cans = await tx.all("glue_cans", { item_id: item.id }),
     fresh = cans.filter(isNewCan),
     extra = Math.max(0, cans.length - qty);
   if (can_g !== item.can_g) must(fresh.length === cans.length, "can_g_used");
@@ -180,13 +209,16 @@ async function editCans(tx: Tx, item: PurchaseItem, qty: number, can_g: number) 
 
 async function editMaterial(tx: Tx, item: PurchaseItem, p: Input, bought: Amounts): Promise<string> {
   const m = await tx.get("materials", item.material_id),
-    name = text(p.name, MAX_LENGTH.name);
+    name = title(p.name, MAX_LENGTH.name);
   if (m.kind !== p.kind) bad();
-  if (name !== m.name) tx.update("materials", m, { name });
+  if (name !== m.name) {
+    must(!(await sameMaterial(tx, m.kind, name, isNewName(p), m)), "material_exists");
+    tx.update("materials", m, { name });
+  }
   if (bought.can_g) await editCans(tx, item, bought.qty, bought.can_g);
   const qty = stockQty(bought),
     cost = bought.total;
-  const all = await movesOf(tx, m.id),
+  const all = await tx.all("moves", { material_id: m.id }),
     mine = all.find((x) => x.item_id === item.id)!;
   tx.update("moves", mine, { qty, cost });
   recost(
@@ -225,8 +257,8 @@ export const purchaseActions: Actions = {
     await stockOut(tx, item);
     tx.update("purchase_items", item, { yarn_id: what.yarn_id, material_id: what.material_id, ...bought });
     stockIn(tx, item.id, what, bought);
-    // Ввели заново ту же самую пряжу: она осталась в закупке.
-    if (what.yarn_id === null || what.yarn_id !== item.yarn_id) await dropOrphan(tx, item);
+    // Ввели заново тот же самый товар: он остался в закупке.
+    if (what.yarn_id !== item.yarn_id || what.material_id !== item.material_id) await dropOrphan(tx, item);
     return { name: what.name, kind: what.kind, qty };
   },
 

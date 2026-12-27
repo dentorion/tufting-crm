@@ -8,7 +8,7 @@ export const LinkArrow = ({ className = "size-5" }: { className?: string }) => (
 
 type Props = {
   href: string;
-  /** Янтарный контур. */
+  /** Цветной контур: блок требует внимания. */
   accent?: boolean;
   className: string;
   children: ReactNode;

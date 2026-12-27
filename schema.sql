@@ -77,9 +77,18 @@ CREATE TABLE IF NOT EXISTS rugs (
   -- Ткань могут приклеить после стрижки, перед продажей или уже после неё. listed = выставлен на площадках.
   has_backing INTEGER NOT NULL DEFAULT 0, scrap_backing INTEGER NOT NULL DEFAULT 0,
   backed_at TEXT, -- когда приклеили ткань
-  listed INTEGER NOT NULL DEFAULT 0, list_price INTEGER,
+  listed INTEGER NOT NULL DEFAULT 0,
+  list_price INTEGER, -- не используется, цены лежат в listings. Нужно, чтобы отменялись старые записи истории
   status_id TEXT REFERENCES statuses(id) -- свой статус внутри этапа
 );
+
+-- На каких площадках и за сколько выставлен ковёр. После снятия с продажи и возврата строки остаются: подставляем их в следующий раз.
+-- platform_id пустой у ковров, которые выставили до того, как площадку стали спрашивать.
+CREATE TABLE IF NOT EXISTS listings (
+  id TEXT PRIMARY KEY, rug_id TEXT NOT NULL REFERENCES rugs(id), platform_id TEXT REFERENCES platforms(id),
+  price INTEGER NOT NULL
+);
+CREATE INDEX IF NOT EXISTS listings_rug ON listings(rug_id);
 
 -- Каждая продажа отдельно: после возврата (returned_on) ковёр можно продать снова. Действующая продажа у ковра одна.
 CREATE TABLE IF NOT EXISTS sales (
@@ -117,9 +126,9 @@ CREATE INDEX IF NOT EXISTS moves_material ON moves(material_id);
 CREATE INDEX IF NOT EXISTS moves_canvas ON moves(canvas_id);
 CREATE INDEX IF NOT EXISTS moves_rug ON moves(rug_id);
 
--- Банки клея-основы, каждая отдельно. Сумма left_g равна остатку клея в moves. tare_g: вес пустой банки, узнаём при первом взвешивании.
+-- Банки клея-основы, каждая отдельно. item_id пустой у банки, которую нашли при пересчёте. Сумма left_g равна остатку клея в moves. tare_g: вес пустой банки, узнаём при первом взвешивании.
 CREATE TABLE IF NOT EXISTS glue_cans (
-  id TEXT PRIMARY KEY, material_id TEXT NOT NULL REFERENCES materials(id), item_id TEXT NOT NULL REFERENCES purchase_items(id),
+  id TEXT PRIMARY KEY, material_id TEXT NOT NULL REFERENCES materials(id), item_id TEXT REFERENCES purchase_items(id),
   full_g INTEGER NOT NULL, left_g INTEGER NOT NULL CHECK (left_g >= 0), tare_g INTEGER
 );
 CREATE INDEX IF NOT EXISTS glue_cans_item ON glue_cans(item_id);

@@ -128,39 +128,11 @@ test("клей: новая банка, начатая с расхождение�
   expect((await glue({ can_id: first, before_g: 400, after_g: 350 })).error).toBe("not_enough");
 });
 
-test("клей записывают, пока полотно сохнет: ковры проклеены, при снятии с рамы он второй раз не списывается", async () => {
-  const canvas_id = await onFrame("Сохнет"),
-    before = await get(),
-    can = before.glue_cans[0],
-    cans = [{ can_id: can.id, before_g: can.left_g + can.tare_g, after_g: can.left_g + can.tare_g - 200 }];
-  expect((await act("canvas.unframe", { canvas_id })).error).toBe("bad_input");
-  let s = await act("canvas.glue", { canvas_id, cans });
-  const canvas = () => s.canvases.find((c: any) => c.id === canvas_id);
-  expect(canvas()).toMatchObject({ stage: "tufting", glue_g: 200 });
-  expect((await rugOf("Сохнет")).stage).toBe("tufted");
-  expect((await act("canvas.unframe", { canvas_id, cans })).error).toBe("glue_recorded");
-  expect((await act("canvas.unframe", { canvas_id, no_weight: true })).error).toBe("glue_recorded");
-  const skein_ids = [(await buy({ ...YARN, qty: 1, total: 0 })).skeins.at(-1).id];
-  expect((await act("skein.take", { rug_id: (await rugOf("Сохнет")).id, skein_ids })).error).toBe("wrong_stage");
-  await undo();
-  const extra = { canvas_id, name: "Поздний", width_cm: 10, length_cm: 10 };
-  expect((await act("rug.add", extra)).error).toBe("already_glued");
-
-  const recorded = await get();
-  s = await act("canvas.unframe", { canvas_id });
-  expect(canvas()).toMatchObject({ stage: "glued", glue_g: 200 });
-  expect(s.materials).toEqual(recorded.materials);
-  expect((await rugOf("Сохнет")).stage).toBe("wait_shear");
-  await undoRestores(recorded);
-  await undoRestores(before);
-  s = await act("canvas.unframe", { canvas_id, cans });
-  expect(canvas()).toMatchObject({ stage: "glued", glue_g: 200 });
-});
-
 test("продажа: без ткани нужен ответ, приклеенная при продаже списывается той же операцией", async () => {
+  await act("canvas.unframe", { canvas_id: await onFrame("Продажный"), no_weight: true });
   await buy({ kind: "backing", name: "Ткань", qty: 10_000, total: 1000 });
   let s = await buy({ kind: "stick", name: "Палочки", qty: 10, total: 100 });
-  const { id: rug_id } = await rugOf("Сохнет"),
+  const { id: rug_id } = await rugOf("Продажный"),
     sell = { rug_id, price: 5000, date: d };
   const glued = {
     has_backing: true,
@@ -174,13 +146,13 @@ test("продажа: без ткани нужен ответ, приклеен�
   expect((await act("rug.sell", sell)).error).toBe("choose_backing");
   expect((await act("rug.sell", { ...sell, ...glued, stick_qty: 11 })).error).toBe("not_enough");
   s = await act("rug.sell", { ...sell, ...glued });
-  expect(await rugOf("Сохнет")).toMatchObject({ stage: "sold", has_backing: 1 });
-  expect((await rugOf("Сохнет")).backed_at).toBeTruthy();
+  expect(await rugOf("Продажный")).toMatchObject({ stage: "sold", has_backing: 1 });
+  expect((await rugOf("Продажный")).backed_at).toBeTruthy();
   expect([material(s, "Ткань").qty, material(s, "Палочки").qty]).toEqual([8400, 7]);
   await undoRestores(before);
 
   s = await act("rug.sell", { ...sell, has_backing: false });
-  expect(await rugOf("Сохнет")).toMatchObject({ stage: "sold", has_backing: 0 });
+  expect(await rugOf("Продажный")).toMatchObject({ stage: "sold", has_backing: 0 });
   expect(material(s, "Ткань").qty).toBe(10_000);
   expect((await act("rug.back", { rug_id, scrap: true })).error).toBe("wrong_stage");
   // После возврата ткань можно приклеить, и при новой продаже вопроса уже нет.

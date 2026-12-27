@@ -1,9 +1,8 @@
 // Правила склада: приход, расход и себестоимость. Действия меняют остатки только через эти функции.
 import type { MaterialKind } from "../shared/domain";
 import { isNewCan } from "../shared/glue";
-import type { Move, PurchaseItem, SkeinRow, YarnUsage } from "../shared/types";
+import type { Move, PurchaseItem, SkeinRow } from "../shared/types";
 import { must } from "./errors";
-import { cansOf } from "./glue";
 import { bad } from "./input";
 import type { Tx } from "./tx";
 
@@ -45,14 +44,11 @@ export const useYarn = (tx: Tx, s: SkeinRow, grams: number, rug_id: string | nul
 /** Моток весит на grams больше, чем записано: уменьшает прежние ручные списания, начиная с последнего.
  *  Расход на ковры не трогает, поэтому вес вместе с ним не может стать больше целого мотка. */
 export async function giveBackUsage(tx: Tx, s: SkeinRow, grams: number) {
-  const { results } = await tx.db
-    .prepare("SELECT * FROM yarn_usage WHERE skein_id = ? ORDER BY rowid DESC")
-    .bind(s.id)
-    .all<YarnUsage>();
-  const onRugs = results.filter((u) => u.rug_id).reduce((sum, u) => sum + u.grams, 0);
+  const usage = await tx.all("yarn_usage", { skein_id: s.id });
+  const onRugs = usage.filter((u) => u.rug_id).reduce((sum, u) => sum + u.grams, 0);
   must(s.weight_g + grams + onRugs <= s.full_g, "weight_over");
   let rest = grams;
-  for (const u of results.filter((x) => !x.rug_id)) {
+  for (const u of usage.filter((x) => !x.rug_id).reverse()) {
     const back = Math.min(rest, u.grams),
       left = u.grams - back;
     if (!left) await tx.remove("yarn_usage", u.id);
@@ -62,14 +58,6 @@ export async function giveBackUsage(tx: Tx, s: SkeinRow, grams: number) {
 }
 
 export const untouched = (s: SkeinRow) => s.state === "shelf" && s.weight_g === s.full_g;
-
-export async function skeinsOf(tx: Tx, itemId: string): Promise<SkeinRow[]> {
-  const { results } = await tx.db
-    .prepare("SELECT * FROM skeins WHERE item_id = ? ORDER BY rowid")
-    .bind(itemId)
-    .all<SkeinRow>();
-  return results;
-}
 
 export const addSkein = (
   tx: Tx,
@@ -82,14 +70,6 @@ export const addSkein = (
 
 /** Делит сумму на n мотков без потери грошей. */
 export const share = (total: number, n: number, i: number) => Math.floor(total / n) + (i < total % n ? 1 : 0);
-
-export async function movesOf(tx: Tx, materialId: string): Promise<Move[]> {
-  const { results } = await tx.db
-    .prepare("SELECT * FROM moves WHERE material_id = ? ORDER BY rowid")
-    .bind(materialId)
-    .all<Move>();
-  return results;
-}
 
 /** Проходит движения по порядку и пересчитывает стоимость расходов после правки прихода. */
 export function recost(tx: Tx, moves: Move[]) {
@@ -110,14 +90,14 @@ export function recost(tx: Tx, moves: Move[]) {
 /** Полностью убирает приход товара со склада. Нельзя, если что-то из него уже ушло в работу. */
 export async function stockOut(tx: Tx, item: PurchaseItem) {
   if (item.yarn_id) {
-    const skeins = await skeinsOf(tx, item.id);
+    const skeins = await tx.all("skeins", { item_id: item.id });
     must(skeins.every(untouched), "item_used");
     for (const s of skeins) await tx.remove("skeins", s.id);
   } else {
-    const cans = await cansOf(tx, item.id);
+    const cans = await tx.all("glue_cans", { item_id: item.id });
     must(cans.every(isNewCan), "item_used");
     for (const c of cans) await tx.remove("glue_cans", c.id);
-    const all = await movesOf(tx, item.material_id!),
+    const all = await tx.all("moves", { material_id: item.material_id! }),
       mine = all.find((m) => m.item_id === item.id)!;
     await tx.remove("moves", mine.id);
     recost(

@@ -56,3 +56,41 @@ export async function stretched(): Promise<string> {
   s = await act("canvas.stretch", { frame_id, number: 1, date: d, material_id });
   return s.canvases[0].id;
 }
+
+/** Пересчёт мотков или банок: что сейчас на складе, кроме исправленного в now. weights: новый вес начатых. */
+export async function recount(
+  link: { yarn_id: string } | { material_id: string },
+  now: object = {},
+  weights: Record<string, number> = {},
+) {
+  const s = await get();
+  const isYarn = "yarn_id" in link;
+  const units = isYarn
+    ? s.skeins
+        .filter((k: any) => k.yarn_id === link.yarn_id && k.state === "shelf")
+        .map((k: any) => ({ ...k, left_g: k.weight_g, tare_g: null }))
+    : s.glue_cans.filter((c: any) => c.material_id === link.material_id);
+  const isWhole = (u: any) => u.left_g === u.full_g && u.tare_g === null,
+    whole = units.filter(isWhole);
+  const body = {
+    ...link,
+    whole: [...new Set(whole.map((u: any) => u.full_g))].map((full_g) => {
+      const n = whole.filter((u: any) => u.full_g === full_g).length;
+      return { full_g, was: n, now: n };
+    }),
+    open: units
+      .filter((u: any) => !isWhole(u))
+      .map((u: any) => ({ id: u.id, was: u.left_g, now: weights[u.id] ?? u.left_g + (u.tare_g ?? 0) })),
+    added: [],
+    ...now,
+  };
+  return act("stock.recount", body);
+}
+
+/** Новый вес одного мотка. Целый моток при этом становится начатым. */
+export async function reweigh(skein_id: string, weight_g: number) {
+  const k = (await get()).skeins.find((x: any) => x.id === skein_id);
+  const { yarn_id, full_g } = k;
+  if (k.weight_g < full_g) return recount({ yarn_id }, {}, { [skein_id]: weight_g });
+  return recount({ yarn_id }, { whole: [{ full_g, was: 1, now: 0 }], added: weight_g ? [weight_g] : [] });
+}

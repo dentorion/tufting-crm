@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { useApp, useRun } from "../../lib/api";
 import { grams } from "../../lib/format";
 import { links } from "../../lib/links";
-import { stepName, withYarnOut } from "../../lib/stock";
+import { lastUndoable, stepName, withYarnOut } from "../../lib/stock";
 import { Button, Card, ErrorText, Note, Sheet } from "../../ui";
 import { GlueCans, useGlue } from "./GlueCans";
 import { NeverYarn, rugNames, YarnOutSheet } from "./YarnCheck";
@@ -50,7 +50,7 @@ export function UnframeSheet({ frame, canvas, rugs, onDone, onClose }: UnframeSh
 export function Unframed({ canvas }: { canvas: Canvas }) {
   const { s } = useApp(),
     { error, run } = useRun();
-  const last = s.events.find((e) => e.can_undo && !e.undone);
+  const last = lastUndoable(s);
   if (last?.type !== "canvas.unframe" || last.data.number !== canvas.number) return null;
   return (
     <div role="status">

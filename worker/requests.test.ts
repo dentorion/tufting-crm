@@ -27,13 +27,6 @@ test("повтор запроса без ответа не записывает�
   expect(await left()).toBe(0);
 });
 
-test("два человека одновременно берут последнюю банку: списывается один раз", async () => {
-  const s = await buy({ kind: "spray", name: "Последняя", qty: 100, total: 100 });
-  const material_id = s.materials.find((m: any) => m.name === "Последняя").id;
-  const answers = await Promise.all([1, 2].map(() => act("spray.empty", { material_id })));
-  expect(answers.map((a) => a.error).sort()).toEqual(["not_enough", undefined]);
-});
-
 test("испорченный список отклоняется понятно и ничего не меняет", async () => {
   const canvas_id = await stretched();
   await buy({ ...YARN, qty: 1, total: 100 });

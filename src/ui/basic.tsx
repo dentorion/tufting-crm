@@ -6,16 +6,20 @@ import { zl } from "../lib/format";
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   /** Главное действие экрана. */
   primary?: boolean;
-  /** Важное, но не главное: янтарный текст на приглушённом фоне. */
+  /** Важное, но не главное: цветной текст на приглушённой подложке. */
   soft?: boolean;
+  /** Удаление и списание. */
+  danger?: boolean;
   icon?: LucideIcon;
 };
-export function Button({ primary, soft, icon: Icon, className = "", children, ...p }: ButtonProps) {
-  const look = primary
-    ? "bg-accent text-on-accent hover:bg-accent-soft"
-    : soft
-      ? "bg-accent/15 text-accent hover:bg-accent/25"
-      : "border border-line bg-raised hover:border-muted";
+export function Button({ primary, soft, danger, icon: Icon, className = "", children, ...p }: ButtonProps) {
+  const look = danger
+    ? "bg-danger text-on-danger hover:brightness-110"
+    : primary
+      ? "bg-brand text-on-brand hover:bg-brand-soft"
+      : soft
+        ? "bg-tint text-accent hover:bg-tint-strong"
+        : "border border-line bg-raised hover:border-muted";
   return (
     <button
       type="button"
@@ -63,7 +67,7 @@ export const Muted = ({ children }: { children: ReactNode }) => (
 type Tone = "good" | "accent";
 export function IconTile({ icon: Icon, tone }: { icon: LucideIcon; tone?: Tone }) {
   const color =
-    tone === "good" ? "bg-good/15 text-good" : tone === "accent" ? "bg-accent/15 text-accent" : "bg-raised text-muted";
+    tone === "good" ? "bg-good/15 text-good" : tone === "accent" ? "bg-tint text-accent" : "bg-raised text-muted";
   return (
     <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}>
       <Icon className="size-[18px]" />
@@ -108,7 +112,7 @@ export function Money({ gr, className = "" }: { gr: number; className?: string }
 export const ProductName = ({ name, yarn }: { name: string; yarn?: Yarn }) => (
   <div className="flex items-center gap-2 font-medium">
     {yarn && (
-      <span aria-hidden className="size-3.5 shrink-0 rounded border border-white/30" style={{ background: yarn.hex }} />
+      <span aria-hidden className="size-3.5 shrink-0 rounded border border-edge" style={{ background: yarn.hex }} />
     )}
     <span className="min-w-0 break-words">{name}</span>
   </div>

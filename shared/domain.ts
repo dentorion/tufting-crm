@@ -11,6 +11,9 @@ export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
 /** У обычного магазина ссылки может не быть. */
 export const isShopLinkOptional = (platform: ShopPlatform) => platform === "offline" || platform === "other";
 
+/** Начатый моток, в котором столько граммов или меньше, для плана закупки не запас: на ковёр его не хватит. */
+export const PLAN_SCRAP_G = 50;
+
 export const WRITEOFF_REASONS = ["scraps", "defect", "lost", "fix", "other"] as const;
 export type WriteOffReason = (typeof WRITEOFF_REASONS)[number];
 
@@ -38,6 +41,9 @@ export type RugStep = (typeof RUG_STEPS)[number];
 export type RugStage = Exclude<RugStep, "listed"> | "scrapped";
 export const stepOf = (rug: { stage: RugStage; listed: number }): RugStep | "scrapped" =>
   rug.stage === "ready" && rug.listed ? "listed" : rug.stage;
+
+/** Ковёр стригут или его ещё только собираются стричь. */
+export const isShearing = (rug: { stage: RugStage }) => rug.stage === "wait_shear" || rug.stage === "shearing";
 
 /** Этап, который можно пропустить: из «Ждут стрижку» ковёр сразу отмечают готовым. */
 export const isOptionalStep = (step: RugStep) => step === "shearing";

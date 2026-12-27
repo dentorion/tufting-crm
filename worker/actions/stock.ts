@@ -3,7 +3,8 @@ import { yarnName } from "../../shared/yarn";
 import { must } from "../errors";
 import { writeOffGlue } from "../glue";
 import { bad, date, type Input, int, oneOf, optionalText, uniqueList } from "../input";
-import { addSkein, consume, giveBackUsage, remainder, useYarn, yarnCost } from "../stock";
+import { recountMaterial, recountYarn } from "../recount";
+import { addSkein, consume, remainder, useYarn, yarnCost } from "../stock";
 import type { Tx } from "../tx";
 import type { Actions } from "./types";
 
@@ -49,17 +50,11 @@ export const stockActions: Actions = {
     return { name: yarnName(yarn), grams };
   },
 
-  /** Исправление веса. Стало меньше: разница тоже расход и попадает в журнал списаний.
-   *  Стало больше: прежние ручные списания этого мотка уменьшаются. */
-  async "skein.adjust"(tx, p) {
-    const s = await tx.get("skeins", p.skein_id),
-      yarn = await tx.get("yarns", s.yarn_id);
-    must(s.state === "shelf", "skein_busy");
-    const weight = int(p.weight_g, 0);
-    if (weight < s.weight_g) useYarn(tx, s, s.weight_g - weight, null);
-    else await giveBackUsage(tx, s, weight - s.weight_g);
-    tx.update("skeins", s, { weight_g: weight, state: weight ? "shelf" : "used" });
-    return { name: yarnName(yarn), from: s.weight_g, to: weight };
+  /** Пересчёт остатка: пряжа и клей-основа по моткам и банкам, остальное одним числом. */
+  async "stock.recount"(tx, p) {
+    const comment = optionalText(p.comment, MAX_LENGTH.comment),
+      result = await (p.yarn_id ? recountYarn : recountMaterial)(tx, p);
+    return { ...result, comment };
   },
 
   /** Банка клея-спрея закончилась. К ковру расход не привязан: одной банки хватает на несколько. */

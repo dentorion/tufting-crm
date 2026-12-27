@@ -16,7 +16,7 @@ import { t } from "../../i18n";
 import { Button, Card, IconTile, Muted, Title } from "../../ui";
 
 const Soon = () => (
-  <span className="rounded-md bg-accent/15 px-2 py-0.5 text-xs font-medium text-accent">{t("more.soon")}</span>
+  <span className="rounded-md bg-tint px-2 py-0.5 text-xs font-medium text-accent">{t("more.soon")}</span>
 );
 
 /** Строка с иконкой, названием и пояснением. */

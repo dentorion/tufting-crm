@@ -6,14 +6,19 @@ import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams, num } from "../../lib/format";
-import { isWhole } from "../../lib/stock";
-import { Field, Muted, Note, Select, Sheet, SkeinIcon, Stepper } from "../../ui";
+import { isWhole, skeinsAt } from "../../lib/stock";
+import { Field, Muted, Note, Select, Sheet, SkeinIcon, Stepper, Checkbox } from "../../ui";
 
 /** Что вернулось с ковра у одного вида пряжи. skip: эту пряжу пока не сдают, она остаётся у ковра. */
 type Back = { whole: number; left: string[]; toRug: string; skip: boolean };
 const nothing: Back = { whole: 0, left: [""], toRug: "", skip: false };
 
-const leftGrams = (b: Back) => b.left.filter((x) => x.trim()).map((x) => num(x));
+/** Пустое поле и ноль значат одно: остатка нет. */
+const leftGrams = (b: Back) =>
+  b.left
+    .filter((x) => x.trim())
+    .map((x) => num(x))
+    .filter((g) => g !== 0);
 
 /** Сдать пряжу, когда ковёр набит. По каждому виду вводят только то, что вернулось, остальное ушло в ковёр. */
 export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => void }) {
@@ -21,7 +26,7 @@ export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => voi
   const [backs, setBacks] = useState<Record<string, Back>>({});
   // Мотки одной пряжи могут весить по-разному. Их сдают отдельно, иначе неясно, какой из целых вернулся.
   const groups = s.yarns.flatMap((yarn) => {
-    const taken = s.skeins.filter((k) => k.rug_id === rug.id && k.yarn_id === yarn.id),
+    const taken = skeinsAt(s, rug).filter((k) => k.yarn_id === yarn.id),
       weights = [...new Set(taken.map((k) => k.full_g))];
     return weights.map((full_g) => ({
       id: `${yarn.id} ${full_g}`,
@@ -106,16 +111,14 @@ function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: Ya
           </Muted>
         </div>
         {canSkip && (
-          <label className="flex min-h-11 items-center gap-2 text-sm text-muted">
-            <input
-              type="checkbox"
-              data-skip
-              className="size-5 accent-accent"
-              checked={value.skip}
-              onChange={(e) => set({ skip: e.target.checked })}
-            />
+          <Checkbox
+            className="gap-2 text-sm text-muted"
+            data-skip
+            checked={value.skip}
+            onChange={(e) => set({ skip: e.target.checked })}
+          >
             {t("ret.skip")}
-          </label>
+          </Checkbox>
         )}
       </div>
       {!value.skip && (

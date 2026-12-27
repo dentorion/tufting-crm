@@ -94,7 +94,7 @@ export function SkeinGrid({ list, moreHref }: SkeinGridProps) {
           <a
             href={moreHref}
             aria-label={t("home.moreSkeins", { n: hidden })}
-            className="grid place-items-center rounded-lg bg-raised text-sm font-semibold text-accent transition hover:bg-accent/15"
+            className="grid place-items-center rounded-lg bg-raised text-sm font-semibold text-accent transition hover:bg-tint"
             style={{ width: width * MORE_CELLS + GAP, height: width * HEIGHT_TO_WIDTH }}
           >
             +{hidden}

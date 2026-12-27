@@ -1,32 +1,22 @@
-import {
-  CircleHelp,
-  Grid2x2,
-  Hash,
-  MoveHorizontal,
-  MoveVertical,
-  Package,
-  PackageMinus,
-  Palette,
-  Ruler,
-} from "lucide-react";
+import { CircleHelp, Package, PackageMinus, Palette } from "lucide-react";
 import { useState } from "react";
-import { isCloth, isWeighed, type Kind, MAX_LENGTH, UNIT, WRITEOFF_REASONS } from "../../../shared/domain";
+import { isCloth, isWeighed, type Kind, UNIT, WRITEOFF_REASONS } from "../../../shared/domain";
 import type { GlueCan, Skein, State, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { decimal, num, today, usedQty, weight } from "../../lib/format";
+import { decimal, today, usedQty, weight } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { inStock, isWhole, newCanGroups, openCans, shelfSkeins, STOCK_KINDS, totalGrams } from "../../lib/stock";
-import { Button, Choice, Field, KindOptions, Note, Select, Sheet } from "../../ui";
+import { BUY_KINDS, cansOf, inStock, isWhole, newCanGroups, openCans, shelfSkeins, totalGrams } from "../../lib/stock";
+import { Button, CommentField, Field, KindOptions, Note, Select, Sheet } from "../../ui";
+import { AmountFields, useAmount } from "./Amount";
 
-const kinds: Kind[] = [...STOCK_KINDS, "tool"];
-
-/** Что можно списать. body — чем это называется в запросе. */
-type Option = { id: string; label: string; have: number; body: object };
+/** Что можно списать. of: пряжа или материал, к которому это относится. body — чем это называется в запросе. */
+type Option = { id: string; of: string; label: string; have: number; body: object };
 
 const skeinOption = (id: string, yarn: Yarn, note: string, skeins: Skein[]): Option => ({
   id,
+  of: yarn.id,
   label: `${yarnName(yarn)}: ${note}`,
   have: totalGrams(skeins),
   body: { skein_ids: skeins.map((k) => k.id) },
@@ -47,6 +37,7 @@ function yarnOptions(s: State): Option[] {
 
 const canOption = (name: string, note: string, cans: GlueCan[]): Option => ({
   id: cans[0].id,
+  of: cans[0].material_id,
   label: `${name}: ${note}`,
   have: cans.reduce((sum, c) => sum + c.left_g, 0),
   body: { can_ids: cans.map((c) => c.id) },
@@ -55,7 +46,7 @@ const canOption = (name: string, note: string, cans: GlueCan[]): Option => ({
 /** Начатую банку выбирают отдельно, новые одного веса списываются вместе. */
 function glueOptions(s: State): Option[] {
   return inStock(s, "glue").flatMap((m) => {
-    const cans = s.glue_cans.filter((c) => c.material_id === m.id);
+    const cans = cansOf(s, m.id);
     return [
       ...openCans(cans).map((c) => canOption(m.name, t("off.openCan"), [c])),
       ...newCanGroups(cans).map((g) => canOption(m.name, t("glue.canNew", { n: g.length, w: weight(g[0].full_g) }), g)),
@@ -68,28 +59,28 @@ const optionsOf = (s: State, kind: Kind): Option[] =>
     ? yarnOptions(s)
     : kind === "glue"
       ? glueOptions(s)
-      : inStock(s, kind).map((m) => ({ id: m.id, label: m.name, have: m.qty, body: { material_id: m.id } }));
+      : inStock(s, kind).map((m) => ({ id: m.id, of: m.id, label: m.name, have: m.qty, body: { material_id: m.id } }));
 
+/** Что выбрано сначала. of: у чего нажали «Списать». */
+const firstOption = (s: State, kind: Kind, of?: string) => optionsOf(s, kind).find((o) => !of || o.of === of)?.id ?? "";
+
+/** id: пряжа или материал, у которого нажали кнопку. */
 type Props = { target?: { kind: Kind; id?: string }; onClose: () => void };
 /** Окно ручного списания. Вместо отдельного подтверждения само показывает, сколько спишется и что останется. */
 export function WriteOffSheet({ target, onClose }: Props) {
   const { s, act } = useApp();
-  const [kind, setKind] = useState<Kind>(() => target?.kind ?? kinds.find((k) => optionsOf(s, k).length) ?? "canvas"),
-    [picked, setPicked] = useState(target?.id ?? "");
-  const [bySize, setBySize] = useState(false),
-    [amount, setAmount] = useState(""),
-    [length, setLength] = useState(""),
-    [width, setWidth] = useState("");
+  const [kind, setKind] = useState<Kind>(
+      () => target?.kind ?? BUY_KINDS.find((k) => optionsOf(s, k).length) ?? "canvas",
+    ),
+    // Выбор закреплён: если это уже списал другой человек, другой материал на его место не встанет.
+    [picked, setPicked] = useState(() => firstOption(s, kind, target?.id));
+  const amount = useAmount(kind),
+    { q, clear } = amount;
   const options = optionsOf(s, kind),
-    item = options.find((o) => o.id === picked) ?? options[0];
-  const cloth = isCloth(kind),
-    q = cloth && bySize ? num(length) * num(width) : num(amount, UNIT[kind]);
-  const clear = () => {
-    setAmount("");
-    setLength("");
-    setWidth("");
-  };
+    item = options.find((o) => o.id === picked);
+  const cloth = isCloth(kind);
   const save = async (f: Record<string, string>) => {
+    if (!item) return;
     if (!(q > 0)) throw new Error(t("err.bad_input"));
     if (q > item.have) throw new Error(t("err.not_enough"));
     await act("stock.writeoff", {
@@ -115,12 +106,13 @@ export function WriteOffSheet({ target, onClose }: Props) {
         icon={kindIcon[kind]}
         value={kind}
         onChange={(e) => {
-          setKind(e.target.value as Kind);
-          setPicked("");
+          const next = e.target.value as Kind;
+          setKind(next);
+          setPicked(firstOption(s, next));
           clear();
         }}
       >
-        <KindOptions kinds={kinds} />
+        <KindOptions kinds={BUY_KINDS} />
       </Select>
       {item ? (
         <>
@@ -139,56 +131,26 @@ export function WriteOffSheet({ target, onClose }: Props) {
               </option>
             ))}
           </Select>
-          {cloth && (
-            <Choice
-              label={t("off.how")}
-              value={bySize}
-              onChange={(v) => {
-                setBySize(v);
-                clear();
-              }}
-              items={[
-                [false, t("off.byArea"), Grid2x2],
-                [true, t("off.bySize"), Ruler],
-              ]}
-            />
-          )}
-          {cloth && bySize ? (
-            <div className="grid grid-cols-2 gap-3">
-              <Field
-                label={t("f.length")}
-                icon={MoveVertical}
-                inputMode="numeric"
-                value={length}
-                onChange={(e) => setLength(e.target.value)}
-              />
-              <Field
-                label={t("f.width")}
-                icon={MoveHorizontal}
-                inputMode="numeric"
-                value={width}
-                onChange={(e) => setWidth(e.target.value)}
-              />
-            </div>
-          ) : (
-            <div className="flex items-end gap-3">
-              <div className="min-w-0 flex-1">
-                <Field
-                  label={t("off.qty", { u: isWeighed(kind) ? t("off.g") : t(`u.${kind}`) })}
-                  icon={Hash}
-                  inputMode="decimal"
-                  value={amount}
-                  onChange={(e) => setAmount(e.target.value)}
-                />
-              </div>
-              <Button className="min-h-12 whitespace-nowrap" onClick={() => setAmount(decimal(item.have / UNIT[kind]))}>
-                {t("off.everything", { q: usedQty(kind, item.have) })}
-              </Button>
-            </div>
-          )}
+          <AmountFields value={amount} label={t("off.qty", { u: isWeighed(kind) ? t("off.g") : t(`u.${kind}`) })}>
+            <Button
+              className="min-h-12 whitespace-nowrap"
+              onClick={() => amount.setAmount(decimal(item.have / UNIT[kind]))}
+            >
+              {t("off.everything", { q: usedQty(kind, item.have) })}
+            </Button>
+          </AmountFields>
           <Result kind={kind} q={q} have={item.have} />
           <div className="grid gap-4 sm:grid-cols-2 sm:gap-3">
-            <Select label={t("off.reason")} name="reason" icon={CircleHelp}>
+            {/* Обрезки бывают у полотна и ткани. У клея или инструмента причину надо выбрать самому. */}
+            <Select
+              key={String(cloth)}
+              required
+              label={t("off.reason")}
+              name="reason"
+              icon={CircleHelp}
+              defaultValue={cloth ? "scraps" : ""}
+            >
+              {!cloth && <option value="">{t("off.pickReason")}</option>}
               {WRITEOFF_REASONS.map((r) => (
                 <option key={r} value={r}>
                   {t(`off.reason.${r}`)}
@@ -197,13 +159,7 @@ export function WriteOffSheet({ target, onClose }: Props) {
             </Select>
             <Field label={t("f.date")} name="date" type="date" max={today()} defaultValue={today()} />
           </div>
-          <Field
-            label={t("sale.comment")}
-            name="comment"
-            required={false}
-            maxLength={MAX_LENGTH.comment}
-            placeholder={t("sale.optional")}
-          />
+          <CommentField />
         </>
       ) : (
         <Note>{t("off.nothing")}</Note>

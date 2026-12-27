@@ -40,7 +40,7 @@ export function SkeinIcon({ hex, part, label, className = "h-14 w-10" }: SkeinIc
         />
       </svg>
       <svg aria-hidden viewBox="0 0 40 56" className="absolute inset-0 size-full">
-        <path d={BODY} fill="none" strokeWidth="1.5" className="stroke-white/50" />
+        <path d={BODY} fill="none" strokeWidth="1.5" className="stroke-edge" />
       </svg>
       {label && (
         <span

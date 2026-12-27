@@ -120,7 +120,7 @@ function ViewSheet({ canvas, src, onReplace, onClose }: ViewProps) {
         <Button
           icon={MirrorIcon}
           aria-pressed={front}
-          className="w-full aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:text-accent"
+          className="w-full aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-accent"
           onClick={() => setFront(!front)}
         >
           {t("mockup.flip")}

@@ -1,3 +1,5 @@
+import { plainName } from "../../shared/names";
+
 const MINUTES_PER_HOUR = 60;
 
 export const deviceZone = () => new Intl.DateTimeFormat().resolvedOptions().timeZone;
@@ -24,6 +26,6 @@ export function zoneLabel(zone: string, now = new Date()): string {
 }
 
 export function findZones(query: string): string[] {
-  const q = query.trim().toLowerCase().replaceAll(" ", "_");
-  return Intl.supportedValuesOf("timeZone").filter((z) => z.toLowerCase().includes(q));
+  const readable = (zone: string) => plainName(zone.replaceAll("_", " "));
+  return Intl.supportedValuesOf("timeZone").filter((z) => readable(z).includes(readable(query)));
 }

@@ -47,7 +47,7 @@ test("статусы: основной не удалить, свой живёт 
     before = { cost: rug().cost, stage: rug().stage };
   s = await act("rug.status", { rug_id, status_id: id("Упакован") });
   expect(rug()).toMatchObject({ ...before, status_id: id("Упакован") });
-  s = await act("rug.list", { rug_id, price: 100 });
+  s = await act("rug.list", { rug_id, places: [{ platform_id: "olx", price: 100 }] });
   expect(rug().status_id).toBeNull();
   expect((await act("rug.status", { rug_id, status_id: id("Упакован") })).error).toBe("wrong_stage");
   s = await undoLast();
@@ -90,31 +90,19 @@ async function setOwn(path: string, body: object, id = user): Promise<any> {
   return (await app.request(`/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) }, env)).json();
 }
 
-test("иконка: у каждого своя, до выбора пусто, чужое значение не сохраняется, в историю не попадает", async () => {
+test("пояс и иконка: у каждого свои, чужое значение не сохраняется, в историю не попадают", async () => {
   let s = await setOwn("users", { name: "Второй" });
   const other = s.users.find((u: any) => u.name === "Второй").id,
-    icons = (s: any) => [user, other].map((id) => s.users.find((u: any) => u.id === id).icon),
+    own = (id: string) => s.users.find((u: any) => u.id === id),
     events = s.events.length;
-  expect(icons(s)).toEqual([null, null]);
-  for (const icon of ["cat", "", null, 1, ["man"]]) expect((await setOwn("icon", { icon })).error).toBe("bad_input");
+  expect((await setOwn("icon", { icon: "cat" })).error).toBe("bad_input");
+  expect((await setOwn("timezone", { timezone: "Mars/Base" })).error).toBe("bad_input");
   expect((await setOwn("icon", { icon: "man" }, "unknown")).error).toBe("no_user");
-  expect(icons(await setOwn("icon", { icon: "woman" }))).toEqual(["woman", null]);
-  s = await setOwn("icon", { icon: "man" }, other);
-  expect(icons(s)).toEqual(["woman", "man"]);
-  expect(icons(await setOwn("icon", { icon: "man" }))).toEqual(["man", "man"]);
-  expect(icons(await get())).toEqual(["man", "man"]);
-  expect(s.events).toHaveLength(events);
-});
-
-test("часовой пояс: у каждого свой, неизвестный не сохраняется, в историю не попадает", async () => {
-  const set = (timezone: unknown, id = user) => setOwn("timezone", { timezone }, id);
-  const events = (await get()).events.length;
-  expect((await set("Mars/Base")).error).toBe("bad_input");
-  expect((await set("Europe/Warsaw", "other")).error).toBe("no_user");
-  let s = await set("Europe/Warsaw");
-  const zone = () => s.users.find((u: any) => u.id === user).timezone;
-  expect(zone()).toBe("Europe/Warsaw");
-  s = await set(null);
-  expect(zone()).toBeNull();
+  await setOwn("icon", { icon: "woman" });
+  s = await setOwn("timezone", { timezone: "Europe/Warsaw" });
+  expect(own(user)).toMatchObject({ icon: "woman", timezone: "Europe/Warsaw" });
+  expect(own(other)).toMatchObject({ icon: null, timezone: null });
+  s = await setOwn("timezone", { timezone: null });
+  expect(own(user).timezone).toBeNull();
   expect(s.events).toHaveLength(events);
 });

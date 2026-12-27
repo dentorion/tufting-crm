@@ -1,9 +1,7 @@
 // Что считается одной и той же пряжей. Общее для сервера и экранов.
-type Names = { brand: string; model: string; color: string };
+import { sameName } from "./names";
 
-const plain = (s: string) => s.trim().replace(/\s+/g, " ").toLocaleLowerCase();
-/** Одинаковы ли названия для человека: регистр и лишние пробелы не важны. SQLite с кириллицей так не умеет. */
-export const sameName = (a: string, b: string) => plain(a) === plain(b);
+type Names = { brand: string; model: string; color: string };
 
 /** Одна пряжа это фирма, модель и цвет. Вес мотка сюда не входит: он свой у каждого мотка. */
 export const sameYarn = (a: Names, b: Names) =>

@@ -1,5 +1,6 @@
 // Адреса разделов. Кто ссылается и кто открывает, берут их отсюда, поэтому ссылка всегда попадает в свой раздел.
-import type { Kind, RugStep } from "../../shared/domain";
+import { isOnFrame, type Kind, type RugStep, stepOf } from "../../shared/domain";
+import type { Canvas, Rug } from "../../shared/types";
 import { BUY_KINDS, STOCK_KINDS } from "./stock";
 
 /** Этапы, у которых есть свой список на складе. Пока ковёр на полотне, он живёт в «Раме». */
@@ -12,12 +13,24 @@ export const links = {
   home: "#home",
   purchases: (kind: (typeof BUY_KINDS)[number]) => `#buy/${kind}`,
   materials: (kind: (typeof STOCK_KINDS)[number]) => `#stock/${kind}`,
-  rugs: (view: RugView) => `#stock/${view}`,
+  /** rugId: к какому ковру прокрутить список. */
+  rugs: (view: RugView, rugId?: string) => ["#stock", view, rugId].filter(Boolean).join("/"),
   plan: "#stock/plan",
   history: "#more/history",
-  archive: (canvasId: string) => `#more/archive/${canvasId}`,
-  userIcon: "#more/settings/icon",
+  frames: "#frame",
+  frame: (id: string) => `#frame/${id}`,
+  /** rugId: какой ковёр выделить в записи полотна. */
+  archive: (canvasId: string, rugId?: string) => ["#more/archive", canvasId, rugId].filter(Boolean).join("/"),
+  /** Иконку меняют в блоке «Работает», он в «Ещё» сверху. */
+  userIcon: "#more",
+  yarnBrand: (id: string) => `#more/yarn/${id}`,
 };
+
+/** Где сделан ковёр: рама, пока полотно на ней, потом запись в архиве. */
+export const rugOrigin = (rug: Rug, canvas: Canvas) =>
+  isOnFrame(canvas) ? links.frame(canvas.frame_id) : links.archive(canvas.id, rug.id);
+/** Список на складе, в котором ковёр сейчас. */
+export const rugView = (rug: Rug) => RUG_VIEWS.find((view) => view === stepOf(rug));
 
 const find = <T extends string>(list: readonly T[], name?: string) => list.find((x) => x === name);
 

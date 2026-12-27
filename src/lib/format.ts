@@ -1,4 +1,4 @@
-import { GRAMS_PER_KG, GROSZ_PER_ZLOTY, isWeighed, type Kind, UNIT } from "../../shared/domain";
+import { GRAMS_PER_KG, GROSZ_PER_ZLOTY, isCloth, isWeighed, type Kind, UNIT } from "../../shared/domain";
 import { lang, t } from "../i18n";
 
 /** Пояс того, кто работает. undefined: как на устройстве. Задаёт App до отрисовки экранов. */
@@ -28,11 +28,14 @@ export const size = (x: { width_cm: number; length_cm: number }) => t("unit.size
 /** Количество на складе в единицах, понятных человеку. */
 export function qty(kind: Kind, n: number): string {
   const amount = fraction.format(n / UNIT[kind]);
-  if (kind === "canvas" || kind === "backing") return `${amount} ${t(`u.${kind}`)}`;
+  if (isCloth(kind)) return `${amount} ${t(`u.${kind}`)}`;
   return t("unit.pcs", { n: kind === "spray" ? amount : n });
 }
 /** Сколько израсходовано: пряжу и клей-основу считаем в граммах, а не в мотках и банках. */
 export const usedQty = (kind: Kind, n: number) => (isWeighed(kind) ? grams(n) : qty(kind, n));
+
+/** Знак разницы перед числом без знака. */
+export const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
 
 /** Момент показываем в поясе пользователя. У даты без времени пояса нет, поэтому её не сдвигаем. */
 export const day = (d: string) =>
@@ -48,16 +51,24 @@ export const daysUntil = (from: string, at: string) =>
 
 // ---------- Ввод ----------
 
-/** «12,5» → 1250 при scale = 100. Пустое или неверное число даёт NaN, сервер его не примет. */
+/** «12,5» → 1250 при scale = 100. Пустое или неверное число даёт NaN, сервер его не примет.
+ *  Лишние знаки округляются: весы показывают и десятые грамма. Где округлять нельзя, есть exact. */
 export function num(v: string, scale = 1): number {
   const s = v.trim().replace(/\s/g, "").replace(",", ".");
   return /^\d+(\.\d+)?$/.test(s) ? Math.round(Number(s) * scale) : NaN;
 }
+/** Деньги и счёт штуками. «1,5 мотка» и «1,234 zł» это опечатка, а не 2 мотка и 1,23 zł: такое число не принимаем. */
+export function exact(v: string, scale = 1): number {
+  const decimals = /[.,](\d*?)0*$/.exec(v.trim())?.[1].length ?? 0;
+  return 10 ** decimals <= scale ? num(v, scale) : NaN;
+}
 /** Необязательное число: пустое поле не отправляем, неверное сервер отклонит. */
-export const optNum = (v: string, scale = 1) => (v.trim() ? num(v, scale) : undefined);
-export const grosz = (v: string) => num(v, GROSZ_PER_ZLOTY);
-export const optGrosz = (v: string) => optNum(v, GROSZ_PER_ZLOTY);
+export const optExact = (v: string, scale = 1) => (v.trim() ? exact(v, scale) : undefined);
+export const grosz = (v: string) => exact(v, GROSZ_PER_ZLOTY);
+export const optGrosz = (v: string) => optExact(v, GROSZ_PER_ZLOTY);
 
 /** Число для поля ввода: с запятой и без пробелов. */
 export const decimal = (n: number) => String(n).replace(".", ",");
-export const decimalZl = (n: number) => decimal(n / GROSZ_PER_ZLOTY);
+/** Гроши двумя цифрами, как везде: «350,50», а целая сумма без них. */
+export const decimalZl = (n: number) =>
+  n % GROSZ_PER_ZLOTY ? (n / GROSZ_PER_ZLOTY).toFixed(2).replace(".", ",") : decimal(n / GROSZ_PER_ZLOTY);

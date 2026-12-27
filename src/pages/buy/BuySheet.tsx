@@ -2,13 +2,12 @@ import { Check, Package, PackagePlus, Palette, Pencil, Plus, ShoppingCart, Trash
 import { useEffect, useRef, useState } from "react";
 import { type Kind, KINDS } from "../../../shared/domain";
 import type { BoughtItem, Purchase } from "../../../shared/types";
-import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
-import { newId, useActWithMerge, useApp } from "../../lib/api";
+import { newId, useActWithConsent, useApp } from "../../lib/api";
 import { day, qty, today, zl } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { productOf } from "../../lib/stock";
-import { Button, Confirm, Field, IconButton, KindOptions, Note, Select, Sheet } from "../../ui";
+import { productOf, productsOf } from "../../lib/stock";
+import { Button, Confirm, Field, IconButton, KindOptions, Note, Options, Select, Sheet } from "../../ui";
 import { ItemLine, itemsTotal } from "./ItemLine";
 import { ItemFields, readItemFields } from "./ItemFields";
 
@@ -17,18 +16,22 @@ type Props = {
   purchase: Purchase | null;
   /** Вид первого товара. */
   firstKind?: Kind;
+  /** Товар этого вида, который уже выбран. */
+  firstId?: string;
   onClose: () => void;
 };
-export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
+export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Props) {
   const { s, act } = useApp(),
-    actWithMerge = useActWithMerge();
+    actWithConsent = useActWithConsent();
   const [purchaseId] = useState(() => purchase?.id ?? newId());
   const saved = s.purchases.find((p) => p.id === purchaseId),
     items = saved?.items ?? [];
 
   const [kind, setKind] = useState<Kind>(firstKind),
     // Для каждого вида помним выбранный товар. Пустая строка: новый.
-    [picked, setPicked] = useState<Partial<Record<Kind, string>>>({}),
+    [picked, setPicked] = useState<Partial<Record<Kind, string>>>({ [firstKind]: firstId }),
+    // Список мог пополнить другой человек. Предложенный товар от этого меняться не должен.
+    [atOpen] = useState(s),
     [editingId, setEditingId] = useState<string | null>(null);
   // Ищем среди записанных: пока окно открыто, товар мог удалить другой человек.
   const editing = items.find((i) => i.id === editingId) ?? null;
@@ -43,12 +46,11 @@ export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
   }, [editingId]);
 
   const isYarn = kind === "yarn";
-  const options = isYarn
-    ? s.yarns.map((y) => ({ id: y.id, name: yarnName(y) }))
-    : s.materials.filter((m) => m.kind === kind);
+  const options = productsOf(s, kind),
+    known = (id?: string) => (options.some((o) => o.id === id) ? id : undefined);
   // Выбранного товара уже нет, если его строку удалили: тогда предлагаем первый из списка.
-  const isKnown = picked[kind] === "" || options.some((o) => o.id === picked[kind]);
-  const id = (isKnown ? picked[kind] : options[0]?.id) ?? "";
+  const id =
+    picked[kind] === "" ? "" : (known(picked[kind]) ?? known(productsOf(atOpen, kind)[0]?.id) ?? options[0]?.id ?? "");
   /** Правим товар, не меняя вид. */
   const old = editing && productOf(s, editing).kind === kind ? editing : null;
   /** И сам товар тот же, поэтому можно поправить и его описание. */
@@ -85,7 +87,7 @@ export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
       return;
     }
     const item = { ...readItemFields(f, kind), [isYarn ? "yarn_id" : "material_id"]: id || null };
-    await actWithMerge(editing ? "item.edit" : "item.add", { ...head, ...item, kind, item_id: editing?.id });
+    await actWithConsent(editing ? "item.edit" : "item.add", { ...head, ...item, kind, item_id: editing?.id });
     // После новой пряжи снова предлагаем новую: обычно в закупке несколько цветов.
     setPicked({ ...picked, [kind]: id });
     reset();
@@ -104,14 +106,16 @@ export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
         onSubmit={save}
       >
         <div className="grid grid-cols-2 gap-3">
-          <Field label={t("f.date")} name="date" type="date" defaultValue={purchase?.bought_on ?? today()} />
+          <Field
+            label={t("f.date")}
+            name="date"
+            type="date"
+            max={today()}
+            defaultValue={purchase?.bought_on ?? today()}
+          />
           <Select label={t("f.shop")} name="shop" defaultValue={purchase?.shop_id ?? ""}>
             <option value="">{t("f.none")}</option>
-            {s.shops.map((x) => (
-              <option key={x.id} value={x.id}>
-                {x.name}
-              </option>
-            ))}
+            <Options items={s.shops} />
           </Select>
         </div>
         {items.length > 0 && <SavedItems items={items} editingId={editing?.id} onEdit={edit} onRemove={askRemove} />}
@@ -120,7 +124,8 @@ export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
           aria-label={t(editing ? "buy.editItem" : "buy.newItem")}
           className={`space-y-4 rounded-2xl border p-4 ${editing ? "border-accent" : "border-line"}`}
           onInput={(e) => {
-            if (e.target instanceof HTMLInputElement) setDirty(true);
+            // У нового товара выбор в списке ещё ничего не значит, а при правке это уже другой товар.
+            if (editing || e.target instanceof HTMLInputElement) setDirty(true);
           }}
         >
           <h3 className="flex items-center gap-2 font-semibold">
@@ -146,11 +151,7 @@ export function BuySheet({ purchase, firstKind = "yarn", onClose }: Props) {
               value={id}
               onChange={(e) => setPicked({ ...picked, [kind]: e.target.value })}
             >
-              {options.map((o) => (
-                <option key={o.id} value={o.id}>
-                  {o.name}
-                </option>
-              ))}
+              <Options items={options} />
               <option value="">+ {t(isYarn ? "yarn.new" : "f.newMaterial")}</option>
             </Select>
           )}
@@ -218,7 +219,7 @@ function SavedItems({
         return (
           <div
             key={i.id}
-            className={`-mx-2 rounded-xl border-t border-line px-2 ${editingId === i.id ? "bg-accent/10" : ""}`}
+            className={`-mx-2 rounded-xl border-t border-line px-2 ${editingId === i.id ? "bg-tint" : ""}`}
           >
             <ItemLine item={i}>
               <span className="flex shrink-0">

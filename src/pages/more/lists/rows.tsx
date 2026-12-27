@@ -2,7 +2,7 @@ import { type LucideIcon, Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { MAX_LENGTH } from "../../../../shared/domain";
 import { t } from "../../../i18n";
-import { useActWithMerge, useApp } from "../../../lib/api";
+import { useActWithConsent, useApp } from "../../../lib/api";
 import { Button, Confirm, ErrorText, Field, IconButton, Note, Sheet } from "../../../ui";
 
 /** Чем управляет строка. Из имени складываются действия сервера (brand.edit) и надписи (set.brand.editTitle). */
@@ -22,7 +22,7 @@ type EditableRowProps = {
 /** Строка списка настроек: переименовать и удалить. */
 export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }: EditableRowProps) {
   const { act } = useApp(),
-    actWithMerge = useActWithMerge();
+    actWithConsent = useActWithConsent();
   const [open, setOpen] = useState<"edit" | "remove" | null>(null);
   const close = () => setOpen(null),
     { id, name } = item;
@@ -42,7 +42,7 @@ export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }
           icon={Pencil}
           title={t(`set.${kind}.editTitle`)}
           onClose={close}
-          onSubmit={(f) => actWithMerge(`${kind}.edit`, { id, name: f.name })}
+          onSubmit={(f) => actWithConsent(`${kind}.edit`, { id, name: f.name })}
         >
           <Field label={t("f.name")} name="name" maxLength={MAX_LENGTH.listName} defaultValue={name} />
           <Note>{t(`set.${kind}.editHint`)}</Note>
@@ -86,7 +86,7 @@ export function AddRow({ kind, compact, extra, autoFocus, onDone }: AddRowProps)
           placeholder={t(`set.${kind}.add`)}
           value={name}
           onChange={(e) => setName(e.target.value)}
-          className="min-h-11 min-w-0 flex-1 rounded-xl border border-line bg-raised px-3.5 transition hover:border-muted focus:border-accent"
+          className="min-h-11 min-w-0 flex-1 rounded-xl border border-field bg-input px-3.5 transition hover:border-muted focus:border-accent"
         />
         <Button type="submit" soft={!!name.trim()} icon={Plus} aria-label={`${t("add")}: ${t(`set.${kind}.add`)}`}>
           {!compact && <span className="hidden sm:inline">{t("add")}</span>}

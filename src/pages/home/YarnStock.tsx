@@ -13,7 +13,7 @@ import { SkeinGrid } from "./SkeinGrid";
 /** Два списка пряжи. more: где посмотреть его целиком. */
 const lists = {
   shelf: { label: "home.inStock", empty: "home.noStock", more: links.materials("yarn") },
-  rug: { label: "home.inWork", empty: "home.noWork", more: "#frame" },
+  rug: { label: "home.inWork", empty: "home.noWork", more: links.frames },
 } as const;
 type ListName = keyof typeof lists;
 
@@ -33,7 +33,7 @@ export function YarnStock() {
       .map((skein) => ({ skein, yarn })),
   );
   return (
-    <Card className="flex flex-col lg:col-span-3">
+    <Card className="flex flex-col @half:col-span-full @min-[46rem]:col-span-3">
       {/* Ссылка только стрелка: в блоке свои кнопки. */}
       <Title
         icon={Spool}
@@ -71,7 +71,7 @@ const ListButton = ({ label, skeins, on, onClick }: ListButtonProps) => (
     type="button"
     aria-pressed={on}
     onClick={onClick}
-    className="min-h-13 min-w-0 rounded-xl border border-transparent bg-raised px-3 py-1.5 text-left leading-tight transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-accent/10"
+    className="min-h-13 min-w-0 rounded-xl border border-transparent bg-raised px-3 py-1.5 text-left leading-tight transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-tint"
   >
     <span className={`block text-xs ${on ? "text-accent" : "text-muted"}`}>{label}</span>
     <span className="font-bold">{pieces(skeins.length)}</span>{" "}

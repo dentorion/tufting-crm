@@ -3,8 +3,9 @@ import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { size } from "../../lib/format";
-import { stepName, totalGrams } from "../../lib/stock";
+import { skeinsAt, stepName, totalGrams } from "../../lib/stock";
 import { Button, Card, Muted, RugStatus, SkeinButton } from "../../ui";
+import { RugMenu } from "./RugMenu";
 
 /** Больше мотков на карточке не рисуем: остальные видно числом. */
 const SKEINS_SHOWN = 10;
@@ -21,22 +22,25 @@ type Props = {
  *  Дальше полотно клеят целиком, поэтому после сдачи у ковра шагов нет. */
 export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
   const { s } = useApp();
-  const taken = s.skeins.filter((k) => k.rug_id === r.id),
+  const taken = skeinsAt(s, r),
     tufting = r.stage === "tufting",
     settled = !taken.length && r.yarn_g > 0,
     hidden = taken.length - SKEINS_SHOWN;
   return (
     <Card className="flex flex-col gap-3">
-      <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <h3 className="line-clamp-3 break-words text-lg font-semibold leading-snug">{r.name}</h3>
+      <div>
+        <div className="flex items-start justify-between gap-3">
+          <h3 className="line-clamp-3 min-w-0 break-words text-lg font-semibold leading-snug">{r.name}</h3>
+          <RugMenu rug={r} />
+        </div>
+        <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span
+            className={`rounded-lg px-2 py-1 text-sm font-medium ${tufting ? "bg-raised" : "bg-good/15 text-good"}`}
+          >
+            {stepName(s, tufting ? "tufting" : "tufted")}
+          </span>
           <Muted>{size(r)}</Muted>
         </div>
-        <span
-          className={`shrink-0 rounded-lg px-2 py-1 text-sm font-medium ${tufting ? "bg-raised" : "bg-good/15 text-good"}`}
-        >
-          {stepName(s, tufting ? "tufting" : "tufted")}
-        </span>
       </div>
       <div className="empty:hidden">
         <RugStatus rug={r} />
@@ -56,7 +60,7 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
               type="button"
               aria-label={t("home.moreSkeins", { n: hidden })}
               onClick={() => onBack()}
-              className="h-14 min-w-11 rounded-lg bg-raised px-2 font-semibold text-accent hover:bg-accent/15"
+              className="h-14 min-w-11 rounded-lg bg-raised px-2 font-semibold text-accent hover:bg-tint"
             >
               +{hidden}
             </button>

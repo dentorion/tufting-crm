@@ -4,7 +4,7 @@ import { useApp } from "../../lib/api";
 import { zl } from "../../lib/format";
 import { stageIcon } from "../../lib/icons";
 import { links, RUG_VIEWS, type RugView } from "../../lib/links";
-import { rugsAt, stepName } from "../../lib/stock";
+import { isOnePrice, listingsOf, lowestPrice, platformCounts, rugsAt, salesSum, stepName } from "../../lib/stock";
 import { LinkArrow } from "./LinkCard";
 import { sample } from "./sample";
 
@@ -15,6 +15,8 @@ type Step = {
   /** Подпись и сумма под числом. */
   sum?: { label: Key; grosz: number };
   earned?: boolean;
+  /** Мелкая строка под суммой. */
+  note?: string;
   /** Список этих ковров на складе. */
   href?: string;
 };
@@ -22,11 +24,18 @@ type Step = {
 /** Путь ковра слева направо: сколько ковров на каждом этапе. */
 export function RugStages() {
   const { s } = useApp();
+  const listed = rugsAt(s, "listed");
   const sums: Partial<Record<RugView, Step["sum"]>> = {
     ready: { label: "home.sumOf", grosz: sample.inStockSum },
-    listed: { label: "home.sumOf", grosz: rugsAt(s, "listed").reduce((sum, r) => sum + r.list_price!, 0) },
-    sold: { label: "home.sumOf", grosz: rugsAt(s, "sold").reduce((sum, r) => sum + r.sold_price!, 0) },
+    listed: {
+      label: listed.every((r) => isOnePrice(listingsOf(s, r))) ? "home.sumOf" : "home.sumFrom",
+      grosz: listed.reduce((sum, r) => sum + lowestPrice(s, r), 0),
+    },
+    sold: { label: "home.sumOf", grosz: salesSum(rugsAt(s, "sold")) },
   };
+  const listedNote = platformCounts(s)
+    .map(({ name, n }) => `${name ?? t("rug.noPlatform")} · ${n}`)
+    .join(", ");
   const steps: Step[] = [
     {
       label: t("home.tufting"),
@@ -40,13 +49,14 @@ export function RugStages() {
       count: rugsAt(s, view).length,
       sum: sums[view],
       earned: view === "sold",
+      note: view === "listed" ? listedNote : undefined,
       href: links.rugs(view),
     })),
   ];
   return (
     <section
       aria-label={t("stock.rugs")}
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3 lg:col-span-full xl:grid-cols-6"
+      className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3 @half:col-span-full xl:grid-cols-6"
     >
       {steps.map((step) => (
         <StepCell key={step.label} {...step} />
@@ -55,7 +65,7 @@ export function RugStages() {
   );
 }
 
-function StepCell({ label, icon: Icon, count, sum, earned, href }: Step) {
+function StepCell({ label, icon: Icon, count, sum, earned, note, href }: Step) {
   const iconColor = !count ? "" : earned ? "text-good" : "text-accent";
   const content = (
     <>
@@ -75,6 +85,7 @@ function StepCell({ label, icon: Icon, count, sum, earned, href }: Step) {
           </div>
         </div>
       )}
+      {note && <div className="mt-1 break-words text-xs text-muted">{note}</div>}
     </>
   );
   const look = "bg-surface p-4 sm:p-5";

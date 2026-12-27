@@ -1,12 +1,12 @@
 import { ShoppingCart, Store } from "lucide-react";
 import { useState } from "react";
-import { isShopLinkOptional, KINDS, MAX_LENGTH, SHOP_PLATFORMS, type ShopPlatform } from "../../../shared/domain";
-import type { Shop } from "../../../shared/types";
-import { t } from "../../i18n";
-import { useApp } from "../../lib/api";
-import { kindIcon } from "../../lib/icons";
-import { parseKinds } from "../../lib/stock";
-import { Field, MultiSelect, Select, Sheet } from "../../ui";
+import { isShopLinkOptional, KINDS, MAX_LENGTH, SHOP_PLATFORMS, type ShopPlatform } from "../../../../shared/domain";
+import type { Shop } from "../../../../shared/types";
+import { t } from "../../../i18n";
+import { useApp } from "../../../lib/api";
+import { kindIcon } from "../../../lib/icons";
+import { parseKinds } from "../../../lib/stock";
+import { CommentField, Field, MultiSelect, Select, Sheet } from "../../../ui";
 
 export function ShopSheet({ shop, onClose }: { shop: Shop | null; onClose: () => void }) {
   const { act } = useApp();
@@ -18,7 +18,7 @@ export function ShopSheet({ shop, onClose }: { shop: Shop | null; onClose: () =>
     return shop ? act("shop.edit", { ...body, shop_id: shop.id }) : act("shop.add", body);
   };
   return (
-    <Sheet icon={Store} title={t(shop ? "buy.editShop" : "buy.addShop")} onClose={onClose} onSubmit={save}>
+    <Sheet icon={Store} title={t(shop ? "shop.edit" : "shop.add")} onClose={onClose} onSubmit={save}>
       <Field label={t("f.name")} name="name" maxLength={MAX_LENGTH.name} defaultValue={shop?.name} />
       <Select
         label={t("shop.platform")}
@@ -48,14 +48,7 @@ export function ShopSheet({ shop, onClose }: { shop: Shop | null; onClose: () =>
         onChange={setKinds}
         items={KINDS.map((k) => [k, t(`kind.${k}`), kindIcon[k]])}
       />
-      <Field
-        label={t("shop.comment")}
-        name="comment"
-        required={false}
-        maxLength={MAX_LENGTH.comment}
-        placeholder={t("shop.commentHint")}
-        defaultValue={shop?.comment}
-      />
+      <CommentField label={t("shop.comment")} placeholder={t("shop.commentHint")} defaultValue={shop?.comment} />
     </Sheet>
   );
 }

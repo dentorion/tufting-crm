@@ -5,12 +5,12 @@ import type { Canvas, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
 import { day, daysUntil, grams, qty, size } from "../../lib/format";
-import { links, RUG_VIEWS } from "../../lib/links";
+import { links, rugView } from "../../lib/links";
 import { rugsOf, stepName } from "../../lib/stock";
 import { Card, Muted } from "../../ui";
 
-/** Полотна, работа на которых закончилась, новые сверху. Адрес #more/archive/<id> сразу раскрывает нужное. */
-export function Archive({ path: [chosen] }: { path: string[] }) {
+/** Полотна, работа на которых закончилась, новые сверху. Адрес #more/archive/<полотно>/<ковёр> сразу раскрывает нужное и выделяет ковёр. */
+export function Archive({ path: [chosen, rugId] }: { path: string[] }) {
   const { s } = useApp();
   const list = s.canvases
     .filter((c) => !isOnFrame(c))
@@ -24,18 +24,21 @@ export function Archive({ path: [chosen] }: { path: string[] }) {
   return (
     <div className="max-w-4xl space-y-3">
       {list.map((c) => (
-        <CanvasRecord key={c.id} canvas={c} chosen={c.id === chosen} />
+        <CanvasRecord key={c.id} canvas={c} chosen={c.id === chosen} rugId={rugId} />
       ))}
     </div>
   );
 }
 
-function CanvasRecord({ canvas: c, chosen }: { canvas: Canvas; chosen: boolean }) {
+function CanvasRecord({ canvas: c, chosen, rugId }: { canvas: Canvas; chosen: boolean; rugId?: string }) {
   const { s } = useApp();
   const ref = useRef<HTMLDetailsElement>(null);
   useEffect(() => {
-    if (chosen) ref.current?.scrollIntoView({ block: "nearest" });
-  }, [chosen]);
+    if (!chosen) return;
+    const rug = ref.current?.querySelector("[aria-current]");
+    if (rug) rug.scrollIntoView({ block: "center" });
+    else ref.current?.scrollIntoView({ block: "nearest" });
+  }, [chosen, rugId]);
   const rugs = rugsOf(s, c),
     frame = s.frames.find((f) => f.id === c.frame_id)!,
     { ended } = c,
@@ -92,7 +95,7 @@ function CanvasRecord({ canvas: c, chosen }: { canvas: Canvas; chosen: boolean }
           <ul className="divide-y divide-line border-t border-line">
             {rugs.map((r) => (
               <li key={r.id}>
-                <RugLine rug={r} />
+                <RugLine rug={r} chosen={r.id === rugId} />
               </li>
             ))}
           </ul>
@@ -106,7 +109,7 @@ function CanvasRecord({ canvas: c, chosen }: { canvas: Canvas; chosen: boolean }
 
 const Mark = ({ danger, children }: { danger?: boolean; children: ReactNode }) => (
   <span
-    className={`rounded-md px-2 py-0.5 text-xs font-medium ${danger ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}
+    className={`rounded-md px-2 py-0.5 text-xs font-medium ${danger ? "bg-danger/15 text-danger" : "bg-tint text-accent"}`}
   >
     {children}
   </span>
@@ -120,10 +123,10 @@ const Fact = ({ name, children }: { name: string; children: ReactNode }) => (
 );
 
 /** Ковёр с полотна и где он сейчас. Ведёт в свой список на складе, списанный никуда не ведёт. */
-function RugLine({ rug }: { rug: Rug }) {
+function RugLine({ rug, chosen }: { rug: Rug; chosen: boolean }) {
   const { s } = useApp();
   const step = stepOf(rug),
-    view = RUG_VIEWS.find((v) => v === step),
+    view = rugView(rug),
     own = s.statuses.find((x) => x.id === rug.status_id)?.name;
   const content = (
     <>
@@ -138,13 +141,16 @@ function RugLine({ rug }: { rug: Rug }) {
       </span>
     </>
   );
-  const look = "flex min-h-14 items-center gap-3 py-2";
+  const look = `flex min-h-14 items-center gap-3 py-2 ${chosen ? "-mx-3 rounded-xl bg-tint px-3" : ""}`,
+    current = chosen || undefined;
   return view ? (
-    <a href={links.rugs(view)} className={`${look} transition hover:text-accent`}>
+    <a href={links.rugs(view, rug.id)} aria-current={current} className={`${look} transition hover:text-accent`}>
       {content}
       <ChevronRight aria-hidden className="size-4 shrink-0 text-muted" />
     </a>
   ) : (
-    <div className={`${look} text-muted`}>{content}</div>
+    <div aria-current={current} className={`${look} text-muted`}>
+      {content}
+    </div>
   );
 }

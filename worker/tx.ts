@@ -4,6 +4,7 @@ import type {
   CanvasRow,
   Frame,
   GlueCan,
+  Listing,
   MaterialRow,
   Minimum,
   Move,
@@ -35,6 +36,7 @@ export type Tables = {
   yarn_usage: YarnUsage;
   moves: Move;
   glue_cans: GlueCan;
+  listings: Listing;
   sales: Sale;
   minimums: Minimum;
   platforms: Platform;
@@ -75,6 +77,17 @@ export class Tx {
         : null;
     if (!row) throw new AppError("not_found");
     return row;
+  }
+
+  /** Все строки, у которых поля равны заданным. Порядок тот, в котором их записали. */
+  async all<T extends Table>(t: T, where: Partial<Tables[T]> = {}): Promise<Tables[T][]> {
+    const cols = Object.keys(where),
+      filter = cols.length ? `WHERE ${cols.map((c) => `${c} = ?`).join(" AND ")}` : "";
+    const { results } = await this.db
+      .prepare(`SELECT * FROM ${t} ${filter} ORDER BY rowid`)
+      .bind(...Object.values(where))
+      .all<Tables[T]>();
+    return results;
   }
 
   /** Есть ли хоть одна строка по запросу. */

@@ -1,0 +1,39 @@
+import { expect, test } from "vitest";
+import { byName, cleanName, isSimilarName, sameName } from "./names";
+
+test("одно и то же название: регистр, пробелы, «ё», тире и запись букв не важны", () => {
+  for (const [a, b] of [
+    ["Латексный клей", "латексный КЛЕЙ"],
+    [" Тёмно  синий", "темно\u00a0синий"],
+    ["Клей-спрей", "Клей–спрей"],
+    ["Белый", "белый".normalize("NFD")],
+    ["Norway", "Nor\u200bway"],
+  ])
+    expect(sameName(a, b), `${a} = ${b}`).toBe(true);
+  expect(cleanName(" Две\u00a0 рамы\u200b ")).toBe("Две рамы");
+});
+
+test("похожие названия не одинаковые, но о них спрашивают", () => {
+  for (const [a, b] of [
+    ["YarnArt", "Yarn Art"],
+    ["30", "030"],
+    ["30", "№ 30"],
+    ["синий", "cиний"], // вторая «c» латинская
+  ]) {
+    expect(sameName(a, b), `${a} ≠ ${b}`).toBe(false);
+    expect(isSimilarName(a, b), `${a} ~ ${b}`).toBe(true);
+  }
+  for (const [a, b] of [
+    ["30", "300"],
+    ["1/2", "12"],
+    ["1,05", "1,5"],
+    ["Полотно", "Полотно для тафтинга"],
+    ["30", "30"],
+  ])
+    expect(isSimilarName(a, b), `${a} и ${b}`).toBe(false);
+});
+
+test("списки идут по алфавиту: строчные рядом с заглавными, номера по величине", () => {
+  const list = ["яркая", "Рама 10", "ёлка", "Рама 2", "Большая", "Жёлтая"].map((name) => ({ name }));
+  expect(list.sort(byName).map((x) => x.name)).toEqual(["Большая", "ёлка", "Жёлтая", "Рама 2", "Рама 10", "яркая"]);
+});

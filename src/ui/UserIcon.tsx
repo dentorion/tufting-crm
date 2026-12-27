@@ -8,9 +8,9 @@ const SHAPES: Record<Icon | "neutral", string> = {
     "M12 1.8c-3.9 0-5.9 2.6-6 6-.1 3-.4 5.3-2 7.3 1.9.9 4 .9 5.6.2v-2.500c-1.3-.9-2-2.5-2-4.3 2.4-.2 4.3-1.1 5.4-2.6.7 1.3 1.9 2.1 3.4 2.4-.1 1.9-.8 3.6-2 4.500v2.500c1.6.7 3.7.7 5.6-.2-1.6-2-1.9-4.3-2-7.3-.1-3.4-2.1-6-6-6zM4.8 21.500c0-2.6 1.3-4.2 3.9-4.9.8 1 2 1.6 3.3 1.600s2.5-.6 3.3-1.600c2.6.7 3.9 2.3 3.9 4.900z",
 };
 
-/** Силуэт человека на янтарном круге. Не выбран: нейтральный. className: размер круга. */
+/** Силуэт человека на цветном круге. Не выбран: нейтральный. className: размер круга. */
 export const UserIcon = ({ icon, className }: { icon: Icon | null; className: string }) => (
-  <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-accent text-on-accent ${className}`}>
+  <span aria-hidden className={`grid shrink-0 place-items-center rounded-full bg-brand text-on-brand ${className}`}>
     <svg viewBox="0 0 24 24" fill="currentColor" className="size-[66%]">
       <path d={SHAPES[icon ?? "neutral"]} />
     </svg>

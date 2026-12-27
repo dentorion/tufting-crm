@@ -1,9 +1,9 @@
 import { expect, test } from "vitest";
-import type { Kind, MaterialKind } from "../../shared/domain";
+import type { MaterialKind, RugStage } from "../../shared/domain";
 import type { State } from "../../shared/types";
-import { newId } from "./api";
-import { optNum } from "./format";
-import { planLine, purchasesWith } from "./stock";
+import { optExact } from "./format";
+import { RUG_VIEWS } from "./links";
+import { planLine, rugsAt, yarnProgress } from "./stock";
 
 const line = (kind: MaterialKind, qty: number, min_qty: number, order_qty: number | null = null) =>
   planLine({ yarns: [], skeins: [], materials: [{ id: "m", kind, name: "М", qty }] } as unknown as State, {
@@ -23,19 +23,18 @@ test("минимум или меньше — пора заказать; сове
   expect(line("stick", 5, 20, 100).order).toBe(100);
 });
 
-test("пряжа: начатый моток считается за один, взятый в работу не считается", () => {
-  const skein = (state: string, weight_g: number) => ({ yarn_id: "y", state, weight_g, full_g: 100 });
-  const s = {
-    yarns: [{ id: "y", brand: "YarnArt", model: "Bulky", color: "Белый" }],
-    materials: [],
-    skeins: [skein("shelf", 100), skein("shelf", 7), skein("rug", 100)],
-  } as unknown as State;
-  expect(planLine(s, { id: "r", yarn_id: "y", material_id: null, min_qty: 2, order_qty: null })).toMatchObject({
-    have: 2,
-    low: true,
-    order: 1,
-    name: "YarnArt Bulky Белый",
-  });
+test("пряжа в плане: нетронутый моток считается всегда, начатый только больше 50 г, взятый в работу не считается", () => {
+  const skein = (weight_g: number, full_g = 100, state = "shelf") => ({ yarn_id: "y", state, weight_g, full_g });
+  const have = (...skeins: object[]) => {
+    const yarns = [{ id: "y", brand: "YarnArt", model: "Bulky", color: "Белый" }],
+      s = { yarns, materials: [], skeins } as unknown as State,
+      { have, scraps } = planLine(s, { id: "r", yarn_id: "y", material_id: null, min_qty: 2, order_qty: null });
+    return [have, scraps];
+  };
+  expect(have(skein(50))).toEqual([0, 1]);
+  expect(have(skein(51))).toEqual([1, 0]);
+  expect(have(skein(50, 50))).toEqual([1, 0]);
+  expect(have(skein(100), skein(100), skein(100), skein(20), skein(58), skein(100, 100, "rug"))).toEqual([4, 1]);
 });
 
 test("клей-основа: план считает банки, начатая идёт за одну", () => {
@@ -49,33 +48,39 @@ test("клей-основа: план считает банки, начатая 
   expect(planLine(s, rule)).toMatchObject({ have: 2, low: true, order: 1 });
 });
 
-test("фильтр закупок: показывает каждую закупку, где есть товар вида", () => {
-  const item = (yarn_id: string | null, material_id: string | null) => ({ yarn_id, material_id });
+test("пустое необязательное поле не отправляется, неверное становится null", () => {
+  expect(JSON.stringify({ a: optExact(" ", 100), b: optExact("12,5", 100), c: optExact("abc") })).toBe(
+    '{"b":1250,"c":null}',
+  );
+});
+
+test("каждый ковёр после рамы ровно в одном списке, выставленный на продажу уже не среди готовых", () => {
+  const rug = (id: string, stage: RugStage, listed = 0) => ({ id, stage, listed });
   const s = {
-    yarns: [{ id: "y", brand: "YarnArt", model: "Norway", color: "30" }],
-    materials: [
-      { id: "c", kind: "canvas", name: "Полотно" },
-      { id: "t", kind: "tool", name: "Ножницы" },
-    ],
-    purchases: [
-      { id: "смешанная", items: [item(null, "c"), item("y", null)] },
-      { id: "полотно", items: [item(null, "c")] },
-      { id: "пряжа", items: [item("y", null), item("y", null)] },
-      { id: "инструмент", items: [item(null, "t")] },
+    rugs: [
+      rug("набивается", "tufting"),
+      rug("набит", "tufted"),
+      rug("ждёт", "wait_shear"),
+      rug("готов", "ready"),
+      rug("продаётся", "ready", 1),
+      rug("продан", "sold", 1),
+      rug("испорчен", "scrapped"),
     ],
   } as unknown as State;
-  const ids = (kind?: Kind) => purchasesWith(s, kind).map((p) => p.id);
-  expect(ids()).toEqual(["смешанная", "полотно", "пряжа", "инструмент"]);
-  expect(ids("yarn")).toEqual(["смешанная", "пряжа"]);
-  expect(ids("canvas")).toEqual(["смешанная", "полотно"]);
-  expect(ids("tool")).toEqual(["инструмент"]);
-  expect(ids("glue")).toEqual([]);
+  expect(RUG_VIEWS.map((view) => rugsAt(s, view).map((r) => r.id))).toEqual([
+    ["ждёт"],
+    [],
+    ["готов"],
+    ["продаётся"],
+    ["продан"],
+  ]);
+  expect(rugsAt(s, "tufting", "tufted")).toHaveLength(2);
 });
 
-test("пустое необязательное поле не отправляется, неверное становится null", () => {
-  expect(JSON.stringify({ a: optNum(" ", 100), b: optNum("12,5", 100), c: optNum("abc") })).toBe('{"b":1250,"c":null}');
-});
-
-test("номер закупки подходит серверу", () => {
-  expect(newId()).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+test("пряжа у ковров полотна: не брали, ещё в работе, сдана", () => {
+  const rug = (id: string, yarn_g = 0) => ({ id, yarn_g }) as State["rugs"][number],
+    s = { skeins: [{ rug_id: "взяли" }, { rug_id: "взяли" }, { rug_id: null }] } as State;
+  expect(yarnProgress(s, [rug("пусто")])).toEqual({ inWork: 0, untouched: 1 });
+  expect(yarnProgress(s, [rug("взяли"), rug("пусто")])).toEqual({ inWork: 2, untouched: 1 });
+  expect(yarnProgress(s, [rug("сдали", 120)])).toEqual({ inWork: 0, untouched: 0 });
 });

@@ -10,6 +10,8 @@ type SheetProps = {
   submitIcon?: LucideIcon;
   cancel?: string;
   danger?: boolean;
+  /** Сохранять пока нечего. */
+  disabled?: boolean;
   onClose: () => void;
   children?: ReactNode;
   /** Верни "stay", чтобы окно осталось открытым. button — value нажатой кнопки отправки. */
@@ -28,6 +30,7 @@ export function Sheet({
   cancel = t("cancel"),
   danger,
   lax,
+  disabled,
   onSubmit,
   onClose,
   children,
@@ -61,7 +64,7 @@ export function Sheet({
         <div className="flex items-center gap-3 border-b border-line px-5 py-4">
           <span
             aria-hidden
-            className={`grid size-11 shrink-0 place-items-center rounded-2xl ${danger ? "bg-danger/15 text-danger" : "bg-accent/15 text-accent"}`}
+            className={`grid size-11 shrink-0 place-items-center rounded-2xl ${danger ? "bg-danger/15 text-danger" : "bg-tint text-accent"}`}
           >
             {createElement(icon, { className: "size-[22px]" })}
           </span>
@@ -75,7 +78,16 @@ export function Sheet({
             <X aria-hidden className="size-5" />
           </button>
         </div>
-        <div className="space-y-4 overflow-y-auto px-5 py-5">{children}</div>
+        <div
+          className="space-y-4 overflow-y-auto px-5 py-5"
+          // Ошибка относится к прошлой попытке: как только что-то меняют, она уже неверна.
+          onInput={() => setError("")}
+          onClick={(e) => {
+            if ((e.target as Element).closest("button")) setError("");
+          }}
+        >
+          {children}
+        </div>
         <div className="border-t border-line p-4">
           <p role="alert" className="mb-3 text-sm font-medium text-danger empty:hidden">
             {error}
@@ -87,9 +99,9 @@ export function Sheet({
                 primary
                 type="submit"
                 icon={submitIcon}
-                disabled={busy}
+                disabled={busy || disabled}
                 formNoValidate={lax}
-                className={danger ? "bg-danger! hover:brightness-110" : ""}
+                danger={danger}
               >
                 {submit}
               </Button>

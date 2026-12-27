@@ -1,6 +1,16 @@
-import type { HistoryEvent } from "../../shared/types";
+import type { HistoryEvent, SaleChange } from "../../shared/types";
 import { type Key, t } from "../i18n";
 import { day, grams, qty, usedQty, zl } from "./format";
+
+/** «цена 350,00 zł → 300,00 zł». */
+function changeText({ field, from, to }: SaleChange): string {
+  const show = (v: SaleChange["from"]) => {
+    if (v === null || v === "") return t("ev.sale.empty");
+    if (typeof v === "number") return zl(v);
+    return field === "sold_on" ? day(v) : v;
+  };
+  return `${t(`ev.sale.${field}`)} ${show(from)} → ${show(to)}`;
+}
 
 /** Подпись события для истории: шаблон «ev.<тип>» и подробности действия. */
 export function eventText(e: HistoryEvent): string {
@@ -11,6 +21,13 @@ export function eventText(e: HistoryEvent): string {
   for (const [k, v] of Object.entries(data)) if (typeof v === "string" || typeof v === "number") words[k] = v;
   if (data.kind && data.qty !== undefined)
     words.qty = (e.type === "stock.writeoff" ? usedQty : qty)(data.kind, data.qty);
+  if (e.type === "stock.recount") {
+    words.from = usedQty(data.kind!, Number(data.from));
+    words.to = usedQty(data.kind!, Number(data.to));
+    words.note = data.comment ? `: ${data.comment}` : "";
+  }
+  // У старых записей площадки нет.
+  if (e.type === "rug.list" || e.type === "rug.relist") words.note = data.platforms ? `: ${data.platforms}` : "";
   if (e.type === "rug.spoil") words.note = data.comment ? `: ${data.comment}` : "";
   if (e.type === "canvas.unframe" || e.type === "canvas.glue") {
     const glue = data.grams ? t("ev.glueNote", { g: grams(Number(data.grams)) }) : "";
@@ -18,9 +35,16 @@ export function eventText(e: HistoryEvent): string {
     words.note = data.no_weight || (e.type === "canvas.glue" && !glue) ? t("ev.noGlueNote") : glue;
   }
   if (data.price !== undefined) words.price = zl(data.price);
+  if (data.prices) words.price = data.prices.map((x) => `${zl(x.price)} (${x.name})`).join(", ");
+  if (data.changes)
+    words.note = data.changes
+      .map(changeText)
+      .map((x, i) => (i ? ", " : ": ") + x)
+      .join("");
   if (data.date) words.date = day(data.date);
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 
+  if (e.type === "rug.edit" && data.from !== data.rug) return t("ev.rug.rename", words);
   if (e.type === "frame.remove" && data.number) return t("ev.frame.remove_busy", words);
   if (e.type === "canvas.glue" && data.more) return t("ev.canvas.glue_more", words);
   return t(`ev.${e.type}` as Key, words);

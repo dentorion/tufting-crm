@@ -4,7 +4,7 @@ import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams } from "../../lib/format";
-import { totalGrams } from "../../lib/stock";
+import { skeinsAt, totalGrams } from "../../lib/stock";
 import { Button, Muted, Note, Row, Sheet } from "../../ui";
 import { ReturnYarnSheet } from "./ReturnYarnSheet";
 
@@ -25,7 +25,7 @@ export function YarnOutSheet({ icon, title, rugs, onClose }: YarnOutSheetProps) 
           <Row key={r.id}>
             <div className="min-w-0 flex-1 break-words font-medium">
               {r.name}
-              <Muted>{grams(totalGrams(s.skeins.filter((k) => k.rug_id === r.id)))}</Muted>
+              <Muted>{grams(totalGrams(skeinsAt(s, r)))}</Muted>
             </div>
             <Button icon={Scale} aria-label={`${t("frame.settle")}: ${r.name}`} onClick={() => setSettling(r)}>
               {t("frame.settle")}

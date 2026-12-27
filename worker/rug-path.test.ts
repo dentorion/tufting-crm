@@ -2,6 +2,9 @@ import { expect, test } from "vitest";
 import { act, buy, d, get, YARN } from "./testing";
 
 // Тесты идут по порядку и продолжают одну историю: каждый работает с тем, что оставил предыдущий.
+/** Одна цена на этих площадках. */
+const at = (price: number, ...ids: string[]) => ids.map((platform_id) => ({ platform_id, price }));
+
 test("путь ковра от закупки до продажи", async () => {
   let s = await buy({
     ...YARN,
@@ -104,11 +107,12 @@ test("путь ковра от закупки до продажи", async () => 
   s = await act("rug.finish", { rug_id: b.id, has_backing: false });
   expect(mat("backing").qty).toBe(13600);
   expect(s.rugs[1]).toMatchObject({ stage: "ready", has_backing: 0, backed_at: null, listed: 0 });
-  await act("rug.list", { rug_id: b.id, price: 30000 });
+  await act("rug.list", { rug_id: b.id, places: at(30000, "olx") });
   s = await act("rug.unlist", { rug_id: b.id });
   expect(s.rugs[1].listed).toBe(0);
-  s = await act("rug.list", { rug_id: b.id, price: 35000 });
-  expect(s.rugs[1]).toMatchObject({ listed: 1, list_price: 35000 });
+  s = await act("rug.list", { rug_id: b.id, places: at(35000, "olx") });
+  expect(s.rugs[1]).toMatchObject({ listed: 1 });
+  expect(s.listings).toMatchObject([{ rug_id: b.id, platform_id: "olx", price: 35000 }]);
   s = await act("rug.back", { rug_id: b.id, backing_id: mat("backing").id, backing_w: 40, backing_l: 80 });
   expect(s.rugs[1].has_backing).toBe(1);
   expect(mat("backing").qty).toBe(10400);
@@ -149,6 +153,63 @@ test("возврат: продажа остаётся в истории, ков�
   expect(sales()).toMatchObject([{ returned_on: null, return_comment: "" }]);
 });
 
+test("площадки: у каждой своя цена, нужна хотя бы одна, правка в продаже, отмена, новая прямо из окна", async () => {
+  let s = await get();
+  const rug_id = s.rugs[0].id,
+    where = () => s.listings.filter((x: any) => x.rug_id === rug_id).map((x: any) => [x.platform_id, x.price]);
+  s = await act("rug.return", { rug_id, date: "2026-12-27" });
+  expect((await act("rug.list", { rug_id })).error).toBe("choose_platform");
+  expect((await act("rug.list", { rug_id, places: [] })).error).toBe("choose_platform");
+  expect((await act("rug.list", { rug_id, places: [{ platform_id: "olx" }] })).error).toBe("bad_input");
+  s = await act("rug.list", { rug_id, places: [...at(100, "olx"), ...at(150, "allegro")] });
+  expect(where()).toEqual([
+    ["olx", 100],
+    ["allegro", 150],
+  ]);
+  s = await act("rug.relist", { rug_id, places: at(200, "allegro", "site") });
+  expect(where()).toEqual([
+    ["allegro", 200],
+    ["site", 200],
+  ]);
+  s = await act("undo", { seq: s.events[0].seq });
+  expect(where()).toEqual([
+    ["olx", 100],
+    ["allegro", 150],
+  ]);
+
+  // Убранная из списка площадка остаётся у ковра, но выставить на неё другой уже нельзя.
+  await act("platform.remove", { id: "olx" });
+  s = await act("rug.relist", { rug_id, places: at(300, "olx") });
+  expect(where()).toEqual([["olx", 300]]);
+  await act("rug.unlist", { rug_id });
+  expect((await act("rug.relist", { rug_id, places: at(1, "site") })).error).toBe("wrong_stage");
+  expect((await act("rug.list", { rug_id, places: at(1, "olx") })).error).toBe("not_found");
+  s = await act("rug.list", { rug_id, price: 1, new_platform: "Etsy" });
+  expect(s.platforms.find((x: any) => x.id === where()[0][0]).name).toBe("Etsy");
+});
+
+test("правка продажи: история помнит, что было, отмена возвращает, возвращённую не изменить", async () => {
+  let s = await get();
+  const rug = () => s.rugs[0],
+    rug_id = rug().id,
+    sale = () => s.sales.find((x: any) => x.rug_id === rug_id && !x.returned_on);
+  s = await act("rug.sell", { rug_id, price: 500, date: d, platform: "allegro", fee: 50 });
+  const sale_id = sale().id,
+    edit = { sale_id, price: 450, date: "2026-12-26", platform: "site", shipping: 20, comment: "Торг" };
+  expect((await act("sale.edit", { ...edit, price: -1 })).error).toBe("bad_input");
+  expect((await act("sale.edit", { ...edit, platform: "olx" })).error).toBe("not_found");
+  s = await act("sale.edit", edit);
+  expect(sale()).toMatchObject({ price: 450, platform: "site", fee: null, shipping: 20, comment: "Торг" });
+  expect(rug()).toMatchObject({ stage: "sold", sold_price: 450, sold_on: "2026-12-26" });
+  expect(s.events[0].data.changes).toContainEqual({ field: "price", from: 500, to: 450 });
+  expect(s.events[0].data.changes).toContainEqual({ field: "platform", from: "Allegro", to: "Сайт" });
+  s = await act("undo", { seq: s.events[0].seq });
+  expect(sale()).toMatchObject({ price: 500, platform: "allegro", fee: 50, shipping: null, comment: "" });
+  expect(rug().sold_price).toBe(500);
+  await act("rug.return", { rug_id, date: "2026-12-27" });
+  expect((await act("sale.edit", edit)).error).toBe("wrong_stage");
+});
+
 test("план закупки: одно правило на материал, правка, удаление и отмена", async () => {
   let s = await get();
   const yarn_id = s.yarns[0].id,
@@ -185,6 +246,7 @@ test("отмена всех действий по одному возвраща�
     "purchases",
     "canvases",
     "rugs",
+    "listings",
     "sales",
     "minimums",
   ])

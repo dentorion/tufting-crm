@@ -1,7 +1,7 @@
 import { MAX_LENGTH } from "../../shared/domain";
-import { sameName } from "../../shared/yarn";
+import { sameName } from "../../shared/names";
 import { must } from "../errors";
-import { type Input, int, text } from "../input";
+import { type Input, int, title } from "../input";
 import type { Tx } from "../tx";
 import { activeFrame, canvasOnFrame, rugsOf } from "../workshop";
 import type { Actions } from "./types";
@@ -10,11 +10,9 @@ const MAX_WIDTH_CM = 2_000;
 const MAX_LENGTH_CM = 5_000;
 
 async function frameInput(tx: Tx, p: Input, ownId = "") {
-  const name = text(p.name, MAX_LENGTH.frameName);
-  const { results } = await tx.db
-    .prepare("SELECT id, name FROM frames WHERE removed = 0")
-    .all<{ id: string; name: string }>();
-  must(!results.some((f) => f.id !== ownId && sameName(f.name, name)), "frame_name_taken");
+  const name = title(p.name, MAX_LENGTH.frameName);
+  const frames = await tx.all("frames", { removed: 0 });
+  must(!frames.some((f) => f.id !== ownId && sameName(f.name, name)), "frame_name_taken");
   const row = {
     name,
     width_cm: int(p.width_cm, 1, MAX_WIDTH_CM),

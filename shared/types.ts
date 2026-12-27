@@ -73,9 +73,10 @@ export type RugRow = {
   /** Когда приклеили ткань. По этому времени позже можно разделить банку спрея между коврами. */
   backed_at: string | null;
   listed: number;
-  list_price: number | null;
   status_id: string | null;
 };
+/** Ковёр выставлен на площадке за эту цену. Действует, пока у ковра стоит listed. platform_id = null: площадку не указали. */
+export type Listing = { id: string; rug_id: string; platform_id: string | null; price: number };
 export type Sale = {
   id: string;
   rug_id: string;
@@ -101,7 +102,7 @@ export type SkeinRow = Skein & { item_id: string | null; cost: number };
 export type GlueCan = {
   id: string;
   material_id: string;
-  item_id: string;
+  item_id: string | null;
   full_g: number;
   left_g: number;
   tare_g: number | null;
@@ -147,6 +148,12 @@ export type HistoryEvent = {
   undone: number;
   can_undo: number;
 };
+/** Что исправили в продаже. Площадка названием, null: не указано. */
+export type SaleChange = {
+  field: "price" | "sold_on" | "platform" | "fee" | "shipping" | "comment";
+  from: string | number | null;
+  to: string | number | null;
+};
 export type EventData = Partial<{
   type: string;
   kind: Kind;
@@ -155,8 +162,11 @@ export type EventData = Partial<{
   date: string;
   number: number;
   has_backing: boolean;
+  /** Разные цены на площадках. */
+  prices: { name: string; price: number }[];
+  changes: SaleChange[];
 }> &
-  Record<string, string | number | boolean | null | undefined>;
+  Record<string, unknown>;
 /** Строка журнала списаний. type — действие, которым списали. Пряжа и клей-основа в граммах. date и reason есть только у ручных. */
 export type WriteOff = {
   id: string;
@@ -191,6 +201,7 @@ export type State = {
   purchases: Purchase[];
   canvases: Canvas[];
   rugs: Rug[];
+  listings: Listing[];
   sales: Sale[];
   minimums: Minimum[];
   writeoffs: WriteOff[];

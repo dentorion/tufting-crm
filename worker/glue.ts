@@ -1,5 +1,4 @@
 // Клей-основа: каждая банка отдельно, как моток. Сумма остатков в банках всегда равна остатку материала в moves.
-import type { GlueCan } from "../shared/types";
 import { weigh } from "../shared/glue";
 import { must } from "./errors";
 import { bad, int, uniqueRecords } from "./input";
@@ -9,16 +8,9 @@ import type { Tx } from "./tx";
 const MAX_CANS_AT_ONCE = 100;
 const MAX_WEIGHT_G = 200_000;
 
-export async function cansOf(tx: Tx, itemId: string): Promise<GlueCan[]> {
-  const { results } = await tx.db
-    .prepare("SELECT * FROM glue_cans WHERE item_id = ? ORDER BY rowid")
-    .bind(itemId)
-    .all<GlueCan>();
-  return results;
-}
-
-export const addCan = (tx: Tx, item_id: string, material_id: string, full_g: number) =>
-  tx.insert("glue_cans", { item_id, material_id, full_g, left_g: full_g, tare_g: null });
+/** item_id пустой у банки, которую нашли при пересчёте. */
+export const addCan = (tx: Tx, item_id: string | null, material_id: string, full_g: number, left_g = full_g) =>
+  tx.insert("glue_cans", { item_id, material_id, full_g, left_g, tare_g: null });
 
 /** Проклейка: расход каждой банки это вес до минус вес после.
  *  Если до проклейки банка весила не столько, сколько в прошлый раз, разница поправляет остаток, а не расход полотна. */

@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { totalGrams } from "../../lib/stock";
+import { skeinsAt, totalGrams } from "../../lib/stock";
 import { Button, Card, Muted, Row, SkeinButton } from "../../ui";
 import { BackYarnSheet } from "../frame/BackYarnSheet";
 
@@ -11,9 +11,7 @@ import { BackYarnSheet } from "../frame/BackYarnSheet";
 export function YarnInWork() {
   const { s } = useApp();
   const [back, setBack] = useState<{ rug: Rug; picked?: string[] } | null>(null);
-  const rugs = s.rugs
-    .map((rug) => ({ rug, skeins: s.skeins.filter((k) => k.rug_id === rug.id) }))
-    .filter((x) => x.skeins.length);
+  const rugs = s.rugs.map((rug) => ({ rug, skeins: skeinsAt(s, rug) })).filter((x) => x.skeins.length);
   if (!rugs.length && !back) return null;
   return (
     <>

@@ -13,14 +13,19 @@ export async function activeFrame(tx: Tx, id: unknown): Promise<Frame> {
 export const canvasOnFrame = (tx: Tx, frameId: string) =>
   tx.db.prepare("SELECT * FROM canvases WHERE frame_id = ? AND stage = 'tufting'").bind(frameId).first<CanvasRow>();
 
-export async function rugsOf(tx: Tx, canvas: CanvasRow): Promise<RugRow[]> {
-  const { results } = await tx.db.prepare("SELECT * FROM rugs WHERE canvas_id = ?").bind(canvas.id).all<RugRow>();
-  return results;
-}
+export const rugsOf = (tx: Tx, canvas: CanvasRow) => tx.all("rugs", { canvas_id: canvas.id });
 
 /** Хотя бы за одним ковром полотна ещё числятся мотки. */
 export const hasYarnOut = (tx: Tx, canvas: CanvasRow): Promise<boolean> =>
   tx.exists("SELECT 1 FROM skeins WHERE rug_id IN (SELECT id FROM rugs WHERE canvas_id = ?)", canvas.id);
+
+/** За ковром ещё числятся мотки. */
+export const hasRugYarnOut = (tx: Tx, rug: RugRow): Promise<boolean> =>
+  tx.exists("SELECT 1 FROM skeins WHERE rug_id = ?", rug.id);
+
+/** На ковёр уже списали пряжу или материалы. */
+export const isRugUsed = (tx: Tx, rug: RugRow): Promise<boolean> =>
+  tx.exists("SELECT 1 FROM yarn_usage WHERE rug_id = ?1 UNION ALL SELECT 1 FROM moves WHERE rug_id = ?1", rug.id);
 
 /** Переводит ковёр на другой этап. Свой статус относился к прежнему этапу, поэтому сбрасывается. */
 export const moveRug = (tx: Tx, rug: RugRow, patch: Partial<RugRow>) =>

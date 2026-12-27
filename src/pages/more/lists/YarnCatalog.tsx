@@ -1,12 +1,12 @@
 import { ChevronRight } from "lucide-react";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
+import { links } from "../../../lib/links";
 import { Muted } from "../../../ui";
 import { AddRow, EditableRow, Rows } from "./rows";
-import type { SectionProps } from "./Settings";
 
 /** Фирмы и модели пряжи. На компьютере рядом, на телефоне модели открываются по нажатию на фирму. */
-export function YarnCatalog({ item }: SectionProps) {
+export function YarnCatalog({ path: [item] }: { path: string[] }) {
   const { s } = useApp();
   const chosen = s.brands.find((b) => b.id === item),
     brand = chosen ?? s.brands[0];
@@ -20,7 +20,7 @@ export function YarnCatalog({ item }: SectionProps) {
             <li key={b.id}>
               <EditableRow kind="brand" item={b}>
                 <a
-                  href={`#more/settings/yarn/${b.id}`}
+                  href={links.yarnBrand(b.id)}
                   aria-current={b === brand ? "true" : undefined}
                   className="flex min-h-11 items-center gap-2 lg:aria-[current]:font-semibold lg:aria-[current]:text-accent"
                 >

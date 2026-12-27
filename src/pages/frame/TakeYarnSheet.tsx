@@ -9,8 +9,10 @@ import { Cabinet, Muted, Sheet } from "../../ui";
 /** Взять мотки со склада на ковёр. */
 export function TakeYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => void }) {
   const { s, act } = useApp();
-  const [picked, setPicked] = useState(new Set<string>());
-  const weight = totalGrams(s.skeins.filter((k) => picked.has(k.id)));
+  const [chosen, setChosen] = useState(new Set<string>());
+  // Пока окно открыто, моток мог взять другой человек.
+  const skeins = s.skeins.filter((k) => k.state === "shelf" && chosen.has(k.id)),
+    picked = new Set(skeins.map((k) => k.id));
   return (
     <Sheet
       icon={Spool}
@@ -20,13 +22,13 @@ export function TakeYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => void 
       onSubmit={() => act("skein.take", { rug_id: rug.id, skein_ids: [...picked] })}
     >
       {s.skeins.some((k) => k.state === "shelf") ? (
-        <Cabinet yarns={s.yarns} skeins={s.skeins} picked={picked} onPick={setPicked} />
+        <Cabinet yarns={s.yarns} skeins={s.skeins} picked={picked} onPick={setChosen} />
       ) : (
         <Muted>{t("frame.noYarn")}</Muted>
       )}
       <p aria-live="polite" className="flex items-center gap-2 rounded-xl bg-raised p-3.5 font-semibold">
         <PackageOpen aria-hidden className="size-[18px] text-accent" />
-        {t("frame.taken", { n: picked.size, g: weight })}
+        {t("frame.taken", { n: picked.size, g: totalGrams(skeins) })}
       </p>
     </Sheet>
   );

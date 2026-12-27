@@ -1,5 +1,6 @@
 import {
   Calendar,
+  Check,
   ChevronDown,
   Coins,
   Cylinder,
@@ -25,6 +26,7 @@ import {
 } from "lucide-react";
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
 import type { Kind } from "../../shared/domain";
+import { MAX_LENGTH } from "../../shared/domain";
 import type { Material } from "../../shared/types";
 import { type Key, t } from "../i18n";
 import { qty } from "../lib/format";
@@ -85,7 +87,7 @@ function Control({
           />
         )}
         {children(
-          `block min-h-12 w-full rounded-xl border border-line bg-raised text-base font-medium text-ink transition placeholder:font-normal hover:border-muted focus:border-accent ${Icon ? "pl-11" : "pl-3.5"} ${chevron ? "appearance-none truncate pr-10" : "pr-3.5"}`,
+          `block min-h-12 w-full rounded-xl border border-field bg-input text-base font-medium text-ink transition placeholder:font-normal hover:border-muted focus:border-accent ${Icon ? "pl-11" : "pl-3.5"} ${chevron ? "appearance-none truncate pr-10" : "pr-3.5"}`,
         )}
         {chevron && (
           <ChevronDown
@@ -105,6 +107,27 @@ export const Field = ({ label, icon, ...p }: FieldProps) => (
   </Control>
 );
 
+/** Необязательный комментарий, одинаковый во всех окнах. */
+export const CommentField = (p: Partial<FieldProps>) => (
+  <Field
+    label={t("sale.comment")}
+    name="comment"
+    required={false}
+    maxLength={MAX_LENGTH.comment}
+    placeholder={t("sale.optional")}
+    {...p}
+  />
+);
+
+type CheckboxProps = InputHTMLAttributes<HTMLInputElement> & { className?: string; children: ReactNode };
+/** Галочка с подписью. className: вид всей строки. */
+export const Checkbox = ({ className = "gap-3", children, ...p }: CheckboxProps) => (
+  <label className={`flex min-h-11 items-center ${className}`}>
+    <input type="checkbox" {...p} className="size-5 shrink-0 accent-accent" />
+    {children}
+  </label>
+);
+
 type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; icon?: LucideIcon };
 export const Select = ({ label, icon, children, ...p }: SelectProps) => (
   <Control label={label} name={p.name} icon={icon} chevron>
@@ -115,6 +138,14 @@ export const Select = ({ label, icon, children, ...p }: SelectProps) => (
     )}
   </Control>
 );
+
+/** Пункты списка из записей с названием. */
+export const Options = ({ items }: { items: { id: string; name: string }[] }) =>
+  items.map(({ id, name }) => (
+    <option key={id} value={id}>
+      {name}
+    </option>
+  ));
 
 export const KindOptions = ({ kinds }: { kinds: readonly Kind[] }) =>
   kinds.map((k) => (
@@ -156,7 +187,7 @@ export function Choice<T>({
           key={text}
           aria-pressed={v === value}
           onClick={() => onChange(v)}
-          className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-2 py-2 text-sm transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-accent/10 aria-pressed:font-semibold aria-pressed:text-accent"
+          className="flex min-h-16 flex-col items-center justify-center gap-1.5 rounded-xl border border-line bg-raised px-2 py-2 text-sm transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:font-semibold aria-pressed:text-accent"
         >
           <Icon aria-hidden className="size-5" />
           {text}
@@ -238,12 +269,51 @@ export function Chips<T extends string>({
           key={k}
           aria-pressed={k === value}
           onClick={() => onChange(k)}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value ? "border-accent bg-accent/10 font-semibold text-accent" : "border-line bg-surface"}`}
+          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value ? "border-accent bg-tint font-semibold text-accent" : "border-line bg-surface"}`}
         >
           {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
           {label}
         </button>
       ))}
+    </div>
+  );
+}
+
+/** Несколько вариантов сразу: все на виду, выбор одним нажатием. */
+export function Toggles({
+  label,
+  hint,
+  items,
+  value,
+  onChange,
+}: {
+  label: string;
+  hint: string;
+  items: [id: string, text: string][];
+  value: string[];
+  onChange: (v: string[]) => void;
+}) {
+  return (
+    <div role="group" aria-label={label} className="text-sm text-muted">
+      {label}
+      <div className="mt-1.5 mb-2 flex flex-wrap gap-2">
+        {items.map(([id, text]) => {
+          const on = value.includes(id);
+          return (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(on ? value.filter((x) => x !== id) : [...value, id])}
+              className="flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-line bg-raised px-3 font-medium text-ink transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-tint aria-pressed:text-accent"
+            >
+              {on && <Check aria-hidden className="size-4 shrink-0" />}
+              <span className="truncate">{text}</span>
+            </button>
+          );
+        })}
+      </div>
+      {hint}
     </div>
   );
 }
@@ -266,7 +336,7 @@ export function MultiSelect<T extends string>({
   return (
     <div className="text-sm text-muted">
       {label}
-      <details className="group mt-1.5 rounded-xl border border-line bg-raised text-base text-ink">
+      <details className="group mt-1.5 rounded-xl border border-field bg-input text-base text-ink">
         <summary
           aria-label={label}
           className="flex min-h-12 cursor-pointer list-none items-center gap-3 px-3.5 py-2 font-medium"
@@ -279,16 +349,15 @@ export function MultiSelect<T extends string>({
         </summary>
         <div className="border-t border-line p-1">
           {items.map(([k, text, Icon]) => (
-            <label key={k} className="flex min-h-11 items-center gap-3 rounded-lg px-2 hover:bg-surface">
-              <input
-                type="checkbox"
-                className="size-5 accent-accent"
-                checked={value.includes(k)}
-                onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))}
-              />
+            <Checkbox
+              key={k}
+              className="gap-3 rounded-lg px-2 hover:bg-surface"
+              checked={value.includes(k)}
+              onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))}
+            >
               <Icon aria-hidden className="size-4 text-muted" />
               {text}
-            </label>
+            </Checkbox>
           ))}
         </div>
       </details>

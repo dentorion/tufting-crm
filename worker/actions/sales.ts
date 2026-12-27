@@ -1,11 +1,14 @@
 import { MAX_LENGTH } from "../../shared/domain";
-import type { Sale } from "../../shared/types";
+import type { Listing, RugRow, Sale, SaleChange } from "../../shared/types";
 import { must } from "../errors";
-import { date, int, optionalInt, optionalText } from "../input";
+import { bad, date, type Input, int, optionalInt, optionalText } from "../input";
 import type { Tx } from "../tx";
 import { moveRug } from "../workshop";
 import { glueBacking } from "./rugs";
+import { addPlatform } from "./settings";
 import type { Actions } from "./types";
+
+const MAX_PLATFORMS = 50;
 
 async function activePlatform(tx: Tx, id: unknown): Promise<string> {
   const platform = await tx.get("platforms", id);
@@ -13,13 +16,65 @@ async function activePlatform(tx: Tx, id: unknown): Promise<string> {
   return platform.id;
 }
 
+/** Площадки с ценами из окна. Если площадок ещё нет, заводим первую. */
+async function placesInput(tx: Tx, rug: RugRow, p: Input, old: Listing[]): Promise<Place[]> {
+  if (p.new_platform) return [{ ...(await addPlatform(tx, p.new_platform)), price: int(p.price, 0) }];
+  must(Array.isArray(p.places) && p.places.length, "choose_platform");
+  const places: Place[] = [];
+  for (const x of p.places.slice(0, MAX_PLATFORMS)) {
+    const platform = await tx.get("platforms", x?.platform_id);
+    if (places.some((y) => y.id === platform.id)) bad();
+    // Площадку убрали из списка, а ковёр на ней уже стоит: такую оставить можно.
+    must(!platform.removed || (rug.listed && old.some((y) => y.platform_id === platform.id)), "not_found");
+    places.push({ id: platform.id, name: platform.name, price: int(x.price, 0) });
+  }
+  return places;
+}
+type Place = { id: string; name: string; price: number };
+
+/** Записывает, где и за сколько выставлен ковёр. Возвращает подробности для истории. */
+async function saveListings(tx: Tx, rug: RugRow, p: Input) {
+  const old = await tx.all("listings", { rug_id: rug.id });
+  const places = await placesInput(tx, rug, p, old);
+  for (const x of old) if (!places.some((y) => y.id === x.platform_id)) await tx.remove("listings", x.id);
+  for (const { id, price } of places) {
+    const known = old.find((x) => x.platform_id === id);
+    if (!known) tx.insert("listings", { rug_id: rug.id, platform_id: id, price });
+    else if (known.price !== price) tx.update("listings", known, { price });
+  }
+  const { price } = places[0];
+  return places.every((x) => x.price === price)
+    ? { rug: rug.name, price, platforms: places.map((x) => x.name).join(", ") }
+    : { rug: rug.name, prices: places.map(({ name, price }) => ({ name, price })) };
+}
+
+/** Поля продажи: одинаковы, когда ковёр продают и когда продажу правят. */
+async function saleInput(tx: Tx, p: Input, old?: Sale) {
+  const isSame = old && p.platform === old.platform;
+  return {
+    price: int(p.price, 0),
+    sold_on: date(p.date),
+    platform: isSame ? old.platform : p.platform ? await activePlatform(tx, p.platform) : null,
+    fee: optionalInt(p.fee, 0),
+    shipping: optionalInt(p.shipping, 0),
+    comment: optionalText(p.comment, MAX_LENGTH.comment),
+  };
+}
+
 export const saleActions: Actions = {
   async "rug.list"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
     must(rug.stage === "ready" && !rug.listed, "wrong_stage");
-    const price = int(p.price, 0);
-    moveRug(tx, rug, { listed: 1, list_price: price });
-    return { rug: rug.name, price };
+    const listed = await saveListings(tx, rug, p);
+    moveRug(tx, rug, { listed: 1 });
+    return listed;
+  },
+
+  /** Другие цены или площадки у ковра, который уже в продаже. */
+  async "rug.relist"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(rug.stage === "ready" && rug.listed, "wrong_stage");
+    return saveListings(tx, rug, p);
   },
 
   async "rug.unlist"(tx, p) {
@@ -35,18 +90,32 @@ export const saleActions: Actions = {
     must(rug.stage === "ready", "wrong_stage");
     must(rug.has_backing || typeof p.has_backing === "boolean", "choose_backing");
     const backed = !rug.has_backing && p.has_backing === true ? await glueBacking(tx, p, rug) : {};
-    const price = int(p.price, 0);
-    tx.insert("sales", {
-      rug_id: rug.id,
-      price,
-      sold_on: date(p.date),
-      platform: p.platform ? await activePlatform(tx, p.platform) : null,
-      fee: optionalInt(p.fee, 0),
-      shipping: optionalInt(p.shipping, 0),
-      comment: optionalText(p.comment, MAX_LENGTH.comment),
-    });
+    const sale = await saleInput(tx, p);
+    tx.insert("sales", { rug_id: rug.id, ...sale });
     moveRug(tx, rug, { stage: "sold", listed: 0, ...backed });
-    return { rug: rug.name, price };
+    return { rug: rug.name, price: sale.price };
+  },
+
+  /** Исправление продажи. Возвращённую не трогаем: она уже закрыта. */
+  async "sale.edit"(tx, p) {
+    const sale = await tx.get("sales", p.sale_id);
+    must(!sale.returned_on, "wrong_stage");
+    const rug = await tx.get("rugs", sale.rug_id),
+      next = await saleInput(tx, p, sale);
+    const nameOf = async (id: string | null) => id && (await tx.get("platforms", id)).name;
+    const changes: SaleChange[] = [];
+    for (const field of ["price", "sold_on", "platform", "fee", "shipping", "comment"] as const) {
+      const [from, to] = [sale[field], next[field]];
+      if (from === to) continue;
+      const isPlatform = field === "platform";
+      changes.push({
+        field,
+        from: isPlatform ? await nameOf(sale.platform) : from,
+        to: isPlatform ? await nameOf(next.platform) : to,
+      });
+    }
+    tx.update("sales", sale, next);
+    return { rug: rug.name, changes };
   },
 
   /** Возврат: продажа остаётся в истории, ковёр снова на складе. */

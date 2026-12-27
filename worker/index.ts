@@ -1,14 +1,17 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
-import { isOnFrame, MAX_LENGTH, USER_ICONS } from "../shared/domain";
+import { MAX_LENGTH, USER_ICONS } from "../shared/domain";
+import { sameName } from "../shared/names";
 import { actions } from "./actions";
 import { AppError, must } from "./errors";
 import { homeOnly } from "./guard";
-import { bad, type Input, oneOf, text, timeZone } from "./input";
+import { bad, type Input, oneOf, timeZone, title } from "./input";
+import { saveMockup } from "./mockup";
 import { readState } from "./state";
 import { Tx } from "./tx";
 
-type Env = { Bindings: { DB: D1Database; FILES: R2Bucket } };
+export type Bindings = { DB: D1Database; FILES: R2Bucket };
+type Env = { Bindings: Bindings };
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
 /** Сколько раз пробуем записать, если нас опередил другой человек. */
 const WRITE_ATTEMPTS = 5;
@@ -26,10 +29,13 @@ async function fields(c: Context<Env>): Promise<Input> {
 app.get("/api/state", async (c) => c.json(await readState(c.env.DB)));
 
 app.post("/api/users", async (c) => {
-  const { name } = await fields(c);
-  await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)")
-    .bind(crypto.randomUUID(), text(name, MAX_LENGTH.userName))
-    .run();
+  const name = title((await fields(c)).name, MAX_LENGTH.userName);
+  // «анна» и «Анна» один человек: второго не заводим, экран войдёт под первым.
+  const { results } = await c.env.DB.prepare("SELECT name FROM users").all<{ name: string }>();
+  if (!results.some((u) => sameName(u.name, name)))
+    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)")
+      .bind(crypto.randomUUID(), name)
+      .run();
   return c.json(await readState(c.env.DB));
 });
 
@@ -79,28 +85,13 @@ app.post("/api/act/:type", async (c) => {
   return write(c, async (tx) => tx.commit(type, await actions[type](tx, p)));
 });
 
-/** Тип картинки по первым байтам: имени файла и заголовкам не верим. */
-function imageType(body: ArrayBuffer): "jpg" | "png" | null {
-  const head = new Uint8Array(body.slice(0, 4)),
-    startsWith = (...bytes: number[]) => bytes.every((b, i) => head[i] === b);
-  if (startsWith(0xff, 0xd8, 0xff)) return "jpg";
-  return startsWith(0x89, 0x50, 0x4e, 0x47) ? "png" : null;
-}
-
-/** Макет полотна. Старый файл не удаляем, чтобы работала отмена. */
 app.post("/api/canvases/:id/mockup", async (c) => {
   must(Number(c.req.header("content-length") ?? 0) <= MAX_FILE_BYTES, "file_too_big");
   const body = await c.req.arrayBuffer();
   must(body.byteLength <= MAX_FILE_BYTES, "file_too_big");
-  const ext = imageType(body);
-  must(ext, "bad_image");
-  const key = `${crypto.randomUUID()}.${ext}`;
   return write(c, async (tx) => {
-    const canvas = await tx.get("canvases", c.req.param("id"));
-    must(isOnFrame(canvas), "wrong_stage");
-    await c.env.FILES.put(key, body);
-    tx.update("canvases", canvas, { mockup: key });
-    await tx.commit("canvas.mockup", { number: canvas.number });
+    const { data } = await saveMockup(tx, c.env.FILES, c.req.param("id"), body);
+    await tx.commit("canvas.mockup", data);
   });
 });
 
@@ -118,7 +109,7 @@ app.get("/api/files/:key{[0-9a-f-]+\\.(jpg|png)}", async (c) => {
 });
 
 app.onError((e, c) => {
-  if (e instanceof AppError) return c.json({ error: e.code }, 400);
+  if (e instanceof AppError) return c.json({ error: e.code, subject: e.subject }, 400);
   if (e instanceof SyntaxError) return c.json({ error: "bad_input" }, 400);
   console.error(e);
   return c.json({ error: "server" }, 500);

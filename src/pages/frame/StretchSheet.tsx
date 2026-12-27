@@ -3,9 +3,9 @@ import { useState } from "react";
 import type { Frame } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { num, qty, size, today } from "../../lib/format";
+import { exact, qty, size, today } from "../../lib/format";
 import { activeFrames, canvasOf, inStock } from "../../lib/stock";
-import { Field, MaterialOptions, Note, Select, Sheet } from "../../ui";
+import { Field, MaterialOptions, Note, Options, Select, Sheet } from "../../ui";
 
 /** Натяжка полотна на свободную раму. onClose получает выбранную раму, чтобы экран показал её. */
 export function StretchSheet({ frame, onClose }: { frame: Frame; onClose: (frameId: string) => void }) {
@@ -23,22 +23,18 @@ export function StretchSheet({ frame, onClose }: { frame: Frame; onClose: (frame
       onSubmit={(f) =>
         act("canvas.stretch", {
           frame_id: id,
-          number: num(f.number),
+          number: exact(f.number),
           date: f.date,
           material_id: f.material,
         })
       }
     >
       <Select label={t("frames.which")} icon={FrameIcon} value={id} onChange={(e) => setId(e.target.value)}>
-        {free.map((f) => (
-          <option key={f.id} value={f.id}>
-            {f.name}
-          </option>
-        ))}
+        <Options items={free} />
       </Select>
       <div className="grid grid-cols-2 gap-3">
         <Field label={t("frame.number")} name="number" inputMode="numeric" defaultValue={nextNumber} />
-        <Field label={t("f.date")} name="date" type="date" defaultValue={today()} />
+        <Field label={t("f.date")} name="date" type="date" max={today()} defaultValue={today()} />
       </div>
       <Select label={t("f.material")} name="material">
         <MaterialOptions materials={inStock(s, "canvas")} />

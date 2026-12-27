@@ -1,13 +1,13 @@
 import { BellPlus, Hash, Package, Palette, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Kind, UNIT } from "../../../shared/domain";
+import { type Kind, PLAN_SCRAP_G, UNIT } from "../../../shared/domain";
 import type { Minimum, State } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { decimal, num, optNum, qty } from "../../lib/format";
+import { decimal, exact, optExact, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { materialUnits, type PlanLine, planLine, shelfSkeins, STOCK_KINDS } from "../../lib/stock";
+import { materialUnits, type PlanLine, planLine, planSkeins, STOCK_KINDS } from "../../lib/stock";
 import {
   Button,
   Card,
@@ -18,25 +18,34 @@ import {
   KindOptions,
   Muted,
   Note,
+  Options,
   ProductName,
   Row,
   Select,
   Sheet,
   Title,
 } from "../../ui";
+import { BuySheet } from "../buy/BuySheet";
 
 /** Вкладка «План закупки»: что пора заказать и все заданные минимумы. */
 export function Plan() {
   const { s, act } = useApp();
   // "new" или номер правила, которое правят.
   const [open, setOpen] = useState<string | null>(null),
-    [removing, setRemoving] = useState<PlanLine | null>(null);
+    [removing, setRemoving] = useState<PlanLine | null>(null),
+    [buying, setBuying] = useState<PlanLine | null>(null);
   const lines = s.minimums.map((m) => planLine(s, m)),
     low = lines.filter((l) => l.low),
     enough = lines.filter((l) => !l.low);
   const editing = s.minimums.find((m) => m.id === open);
   const row = (l: PlanLine) => (
-    <PlanRow key={l.rule.id} line={l} onEdit={() => setOpen(l.rule.id)} onRemove={() => setRemoving(l)} />
+    <PlanRow
+      key={l.rule.id}
+      line={l}
+      onBuy={() => setBuying(l)}
+      onEdit={() => setOpen(l.rule.id)}
+      onRemove={() => setRemoving(l)}
+    />
   );
   return (
     <div className="space-y-4">
@@ -62,6 +71,14 @@ export function Plan() {
       )}
       {open === "new" && <AddSheet onClose={() => setOpen(null)} />}
       {editing && <EditSheet rule={editing} onClose={() => setOpen(null)} />}
+      {buying && (
+        <BuySheet
+          purchase={null}
+          firstKind={buying.kind}
+          firstId={buying.rule.yarn_id ?? buying.rule.material_id ?? undefined}
+          onClose={() => setBuying(null)}
+        />
+      )}
       {removing && (
         <Confirm
           title={t("plan.removeTitle", { name: removing.name })}
@@ -75,21 +92,31 @@ export function Plan() {
   );
 }
 
-function PlanRow({ line: l, onEdit, onRemove }: { line: PlanLine; onEdit: () => void; onRemove: () => void }) {
+/** «4 шт., ещё начатых до 50 г: 1»: иначе непонятно, почему на складе мотков больше. */
+const stockText = (kind: Kind, have: number, scraps: number) =>
+  [qty(kind, have), scraps > 0 && t("plan.scraps", { n: scraps, g: PLAN_SCRAP_G })].filter(Boolean).join(", ");
+
+type PlanRowProps = { line: PlanLine; onBuy: () => void; onEdit: () => void; onRemove: () => void };
+function PlanRow({ line: l, onBuy, onEdit, onRemove }: PlanRowProps) {
   return (
     <Row>
       <IconTile icon={kindIcon[l.kind]} tone={l.low ? "accent" : undefined} />
-      <div className="min-w-0 flex-1">
-        <ProductName name={l.name} yarn={l.yarn} />
-        <Muted>{t("plan.stock", { have: qty(l.kind, l.have), min: qty(l.kind, l.rule.min_qty) })}</Muted>
-      </div>
-      {l.low && (
-        <div className="whitespace-nowrap text-right">
-          <div className="text-xs text-muted">{t("plan.toOrder")}</div>
-          <div className="text-lg font-bold text-accent">{qty(l.kind, l.order)}</div>
+      <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
+        <div className="min-w-0 flex-1">
+          <ProductName name={l.name} yarn={l.yarn} />
+          <Muted>
+            {t("plan.stock", { have: stockText(l.kind, l.have, l.scraps), min: qty(l.kind, l.rule.min_qty) })}
+          </Muted>
         </div>
-      )}
+        {l.low && (
+          <div className="flex items-baseline gap-2 whitespace-nowrap sm:block sm:text-right">
+            <div className="text-xs text-muted">{t("plan.toOrder")}</div>
+            <div className="text-lg font-bold text-accent">{qty(l.kind, l.order)}</div>
+          </div>
+        )}
+      </div>
       <span className="flex shrink-0">
+        {l.low && <IconButton icon={ShoppingCart} label={t("stock.buyItem", { name: l.name })} onClick={onBuy} />}
         <IconButton icon={Pencil} label={t("plan.edit", { name: l.name })} onClick={onEdit} />
         <IconButton danger icon={Trash2} label={t("plan.remove", { name: l.name })} onClick={onRemove} />
       </span>
@@ -98,16 +125,17 @@ function PlanRow({ line: l, onEdit, onRemove }: { line: PlanLine; onEdit: () => 
 }
 
 const amounts = (f: Record<string, string>, kind: Kind) => ({
-  min_qty: num(f.min, UNIT[kind]),
-  order_qty: optNum(f.order, UNIT[kind]),
+  min_qty: exact(f.min, UNIT[kind]),
+  order_qty: optExact(f.order, UNIT[kind]),
 });
 
 /** Минимум и сколько заказывать. rule: уже сохранённые значения. */
-function AmountFields({ kind, have, rule }: { kind: Kind; have: number; rule?: Minimum }) {
+type AmountFieldsProps = { kind: Kind; have: number; scraps: number; rule?: Minimum };
+function AmountFields({ kind, have, scraps, rule }: AmountFieldsProps) {
   const u = t(`u.${kind}`);
   return (
     <>
-      <Muted>{t("plan.now", { q: qty(kind, have) })}</Muted>
+      <Muted>{t("plan.now", { q: stockText(kind, have, scraps) })}</Muted>
       <Field
         key={`min ${kind}`}
         label={t("plan.min", { u })}
@@ -133,7 +161,7 @@ function AmountFields({ kind, have, rule }: { kind: Kind; have: number; rule?: M
 
 function EditSheet({ rule, onClose }: { rule: Minimum; onClose: () => void }) {
   const { s, act } = useApp();
-  const { kind, name, have } = planLine(s, rule);
+  const { kind, name, have, scraps } = planLine(s, rule);
   return (
     <Sheet
       icon={Pencil}
@@ -141,7 +169,7 @@ function EditSheet({ rule, onClose }: { rule: Minimum; onClose: () => void }) {
       onClose={onClose}
       onSubmit={(f) => act("plan.edit", { rule_id: rule.id, ...amounts(f, kind) })}
     >
-      <AmountFields kind={kind} have={have} rule={rule} />
+      <AmountFields kind={kind} have={have} scraps={scraps} rule={rule} />
     </Sheet>
   );
 }
@@ -151,16 +179,17 @@ function withoutRule(s: State, kind: Kind) {
   if (kind === "yarn")
     return s.yarns
       .filter((y) => !s.minimums.some((m) => m.yarn_id === y.id))
-      .map((y) => ({ id: y.id, name: yarnName(y), have: shelfSkeins(s, y.id).length }));
+      .map((y) => ({ id: y.id, name: yarnName(y), ...planSkeins(s, y.id) }));
   return s.materials
     .filter((m) => m.kind === kind && !s.minimums.some((x) => x.material_id === m.id))
-    .map((m) => ({ id: m.id, name: m.name, have: materialUnits(s, m) }));
+    .map((m) => ({ id: m.id, name: m.name, have: materialUnits(s, m), scraps: 0 }));
 }
 
 function AddSheet({ onClose }: { onClose: () => void }) {
   const { s, act } = useApp();
   const [kind, setKind] = useState<Kind>(() => STOCK_KINDS.find((k) => withoutRule(s, k).length) ?? "yarn"),
-    [picked, setPicked] = useState("");
+    // Список мог пополнить другой человек. Предложенный материал от этого меняться не должен.
+    [picked, setPicked] = useState(() => withoutRule(s, kind)[0]?.id);
   const options = withoutRule(s, kind),
     item = options.find((o) => o.id === picked) ?? options[0],
     isYarn = kind === "yarn";
@@ -173,8 +202,9 @@ function AddSheet({ onClose }: { onClose: () => void }) {
         icon={kindIcon[kind]}
         value={kind}
         onChange={(e) => {
-          setKind(e.target.value as Kind);
-          setPicked("");
+          const next = e.target.value as Kind;
+          setKind(next);
+          setPicked(withoutRule(s, next)[0]?.id);
         }}
       >
         <KindOptions kinds={STOCK_KINDS} />
@@ -187,13 +217,9 @@ function AddSheet({ onClose }: { onClose: () => void }) {
             value={item.id}
             onChange={(e) => setPicked(e.target.value)}
           >
-            {options.map((o) => (
-              <option key={o.id} value={o.id}>
-                {o.name}
-              </option>
-            ))}
+            <Options items={options} />
           </Select>
-          <AmountFields kind={kind} have={item.have} />
+          <AmountFields kind={kind} have={item.have} scraps={item.scraps} />
         </>
       ) : (
         <Note>{t("plan.nothing")}</Note>

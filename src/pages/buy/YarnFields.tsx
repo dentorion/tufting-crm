@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { MAX_LENGTH } from "../../../shared/domain";
 import type { Yarn } from "../../../shared/types";
-import { sameName } from "../../../shared/yarn";
+import { sameName } from "../../../shared/names";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { Field, Note, Select } from "../../ui";
@@ -21,10 +21,10 @@ export function YarnFields({ yarn, skein_g }: Props) {
   // Новую пряжу чаще докупают той же фирмы, что и в прошлый раз.
   const like = yarn ?? s.yarns.at(-1);
   const modelsOf = (brand: string) => {
-    const known = s.brands.find((b) => b.name === brand);
+    const known = s.brands.find((b) => sameName(b.name, brand));
     return s.models.filter((m) => m.brand_id === known?.id).map((m) => m.name);
   };
-  const firstModel = (brand: string) => (like?.brand === brand ? like.model : (modelsOf(brand)[0] ?? ""));
+  const firstModel = (brand: string) => (like && sameName(like.brand, brand) ? like.model : (modelsOf(brand)[0] ?? ""));
 
   const [brand, setBrand] = useState(like?.brand ?? s.brands[0]?.name ?? ""),
     [model, setModel] = useState(() => firstModel(brand)),
@@ -78,7 +78,7 @@ export function YarnFields({ yarn, skein_g }: Props) {
               >
                 <span
                   aria-hidden
-                  className="size-4 shrink-0 rounded border border-white/30"
+                  className="size-4 shrink-0 rounded border border-edge"
                   style={{ background: y.hex }}
                 />
                 <span className="truncate">{y.color}</span>
@@ -126,7 +126,8 @@ type NameFieldProps = {
 /** Список названий с пунктом «новое». Пустой список сразу показывает поле ввода. */
 function NameField({ name, labels: [label, addLabel], example, names, value, onPick }: NameFieldProps) {
   // Название могли убрать из справочника, а у купленной пряжи оно осталось.
-  const options = value && !names.includes(value) ? [value, ...names] : names;
+  const isListed = names.some((x) => sameName(x, value)),
+    options = value && !isListed ? [value, ...names] : names.map((x) => (sameName(x, value) ? value : x));
   const field = { name, maxLength: MAX_LENGTH.name, placeholder: t("yarn.example", { x: example }) };
   if (!options.length) return <Field label={t(label)} {...field} />;
   return (

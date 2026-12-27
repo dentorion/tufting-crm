@@ -4,13 +4,7 @@ import { t } from "../i18n";
 import { useApp, useRun } from "../lib/api";
 import { ownStatuses, stepName } from "../lib/stock";
 import { ErrorText } from "./basic";
-
-/** Метка со своим статусом ковра. На основном статусе её нет: этап и так виден. */
-export function StatusBadge({ rug }: { rug: Rug }) {
-  const status = useApp().s.statuses.find((x) => x.id === rug.status_id);
-  if (!status) return null;
-  return <span className="rounded-md bg-good/15 px-2 py-0.5 text-xs font-medium text-good">{status.name}</span>;
-}
+import { Options } from "./form";
 
 /** Выбор своего статуса внутри этапа. Пока своих статусов на этом этапе нет, выбирать не из чего. */
 export function RugStatus({ rug }: { rug: Rug }) {
@@ -26,14 +20,10 @@ export function RugStatus({ rug }: { rug: Rug }) {
         aria-label={`${t("status.own")}: ${rug.name}`}
         value={rug.status_id ?? ""}
         onChange={(e) => run("rug.status", { rug_id: rug.id, status_id: e.target.value || null })}
-        className="min-h-11 max-w-full rounded-xl border border-line bg-raised px-3 font-medium hover:border-muted"
+        className="min-h-11 max-w-full rounded-xl border border-field bg-input px-3 font-medium hover:border-muted"
       >
         <option value="">{stepName(s, step)}</option>
-        {own.map((x) => (
-          <option key={x.id} value={x.id}>
-            {x.name}
-          </option>
-        ))}
+        <Options items={own} />
       </select>
       <ErrorText>{error}</ErrorText>
     </>

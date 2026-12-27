@@ -1,7 +1,7 @@
 import { GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
 import type { BoughtItem, Material, Yarn } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
-import { decimal, decimalZl, grosz, num } from "../../lib/format";
+import { decimal, decimalZl, exact, grosz, num } from "../../lib/format";
 import { Field, Select } from "../../ui";
 import { YarnFields } from "./YarnFields";
 
@@ -17,7 +17,7 @@ const quantityLabel: Record<Exclude<Kind, "canvas" | "backing">, Key> = {
 export function readItemFields(f: Record<string, string>, kind: Kind) {
   const cloth = isCloth(kind);
   const qty =
-    f.area !== undefined ? num(f.area, UNIT[kind]) : cloth ? num(f.width) * num(f.length) : num(f.qty, UNIT[kind]);
+    f.area !== undefined ? exact(f.area, UNIT[kind]) : cloth ? num(f.width) * num(f.length) : exact(f.qty, UNIT[kind]);
   const about =
     kind === "yarn"
       ? {
@@ -71,7 +71,7 @@ function AmountFields({ kind, old }: { kind: Kind; old: BoughtItem | null }) {
       defaultValue={old ? decimalZl(old.total) : undefined}
     />
   );
-  if (kind === "canvas" || kind === "backing") {
+  if (isCloth(kind)) {
     if (!old)
       return (
         <>

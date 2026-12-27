@@ -1,6 +1,7 @@
 export * from "./basic";
 export * from "./Cabinet";
 export * from "./form";
+export * from "./Logo";
 export * from "./Menu";
 export * from "./RugStatus";
 export * from "./Sheet";
