@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { act, buy, d, get, YARN } from "./testing";
 
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
-const without = ({ events: _, ...s }: any) => s;
+const without = ({ events: _, events_total: __, ...s }: any) => s;
 const canvasOf = (s: any, id: string) => s.canvases.find((c: any) => c.id === id);
 const stages = (s: any, canvas_id: string) =>
   s.rugs.filter((r: any) => r.canvas_id === canvas_id).map((r: any) => r.stage);

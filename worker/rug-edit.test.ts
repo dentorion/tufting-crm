@@ -2,7 +2,7 @@ import { expect, test } from "vitest";
 import { act, buy, d, get, YARN } from "./testing";
 
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
-const without = ({ events: _, ...s }: any) => s;
+const without = ({ events: _, events_total: __, ...s }: any) => s;
 const rugOf = (s: any, id: string) => s.rugs.find((r: any) => r.id === id);
 
 test("ковёр на раме можно изменить и удалить, пока на него ничего не ушло", async () => {

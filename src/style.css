@@ -4,8 +4,9 @@
    Чем ближе элемент к человеку, тем светлее в тёмной палитре: paper → surface → raised.
    brand: заливка главных кнопок и рам с полотном, on-brand: текст на ней. accent: текст, иконки и контуры того же цвета, на светлом фоне он темнее.
    line: декоративные линии. input и field: фон и граница полей ввода.
-   shelf: полки. stripe: второй фон чередующихся карточек. tint: подложка выбранного и важных кнопок, tint-muted: подписи на ней.
-   edge: контур мотков и образцов цвета, виден и у белой, и у чёрной пряжи. */
+   shelf: полки. stripe-warm и stripe: чередующийся фон карточек, теплее и нейтральный. tint: подложка выбранного и важных кнопок, tint-muted: подписи на ней.
+   edge: контур мотков и образцов цвета, виден и у белой, и у чёрной пряжи.
+   chart: линии диаграмм, различимы при дальтонизме. */
 @theme {
   --font-sans: "Onest Variable", system-ui, sans-serif;
   --color-paper: #141413;
@@ -16,6 +17,7 @@
   --color-field: #3a3a36;
   --color-shelf: #5c5b55;
   --color-stripe: #31312d;
+  --color-stripe-warm: #39322d;
   --color-tint-strong: #57402b;
   --color-tint-fill: #433325;
   --color-tint-muted: #d0c7bb;
@@ -29,7 +31,12 @@
   --color-danger: #f2788a;
   --color-on-danger: #1a1410;
   --color-edge: #ffffff80;
+  --color-chart-1: #d95926;
+  --color-chart-2: #3987e5;
+  --color-chart-3: #00a888;
   /* Ширина содержимого без меню, для @half: и @wide:. half: помещаются две колонки. wide: рамы по две в ряд и узкая колонка. */
+  /* Пороги раскладки по ширине содержимого: @half две колонки, @wide широкий экран.
+     Содержимое с шириной окна только растёт (см. Layout), поэтому назад раскладка не возвращается. */
   --container-half: 40rem;
   --container-wide: 56rem;
 }
@@ -43,7 +50,8 @@
   --color-line: #c9c5bc;
   --color-field: #8c8880;
   --color-shelf: #b3aea3;
-  --color-stripe: #e6e2d9;
+  --color-stripe: #ebe9e4;
+  --color-stripe-warm: #f5e8dc;
   --color-tint-strong: #fbcfa8;
   --color-tint-fill: #fde5d0;
   --color-tint-muted: #5f564c;
@@ -57,6 +65,9 @@
   --color-danger: #b8264a;
   --color-on-danger: #ffffff;
   --color-edge: #1f1e1c80;
+  --color-chart-1: #eb6834;
+  --color-chart-2: #2a78d6;
+  --color-chart-3: #00b894;
 }
 :root[data-palette="pine"] {
   --color-paper: #0f1716;
@@ -66,7 +77,8 @@
   --color-line: #2f403b;
   --color-field: #2f403b;
   --color-shelf: #41574f;
-  --color-stripe: #1a322c;
+  --color-stripe: #20302c;
+  --color-stripe-warm: #2c3028;
   --color-tint-strong: #514629;
   --color-tint-fill: #3a3725;
   --color-tint-muted: #9db0aa;
@@ -80,6 +92,9 @@
   --color-danger: #ff9a90;
   --color-on-danger: #1a1410;
   --color-edge: #ffffff80;
+  --color-chart-1: #d08a1e;
+  --color-chart-2: #3987e5;
+  --color-chart-3: #00a888;
 }
 /* Выбранное и важные кнопки: цветная подложка. Подписи на ней контрастнее обычных. */
 @utility bg-tint {
@@ -88,7 +103,74 @@
 }
 :root {
   color-scheme: dark;
+  /* Затемнение под открытым окном. */
+  --shade: #0b0807;
+  --shade-strength: 70%;
   scrollbar-color: var(--color-shelf) var(--color-paper);
+}
+/* Полоса прокрутки: в покое прозрачная, атрибут data-scrollbar ставит lib/scrollbar.ts. Место под неё занято всегда, поэтому содержимое не сдвигается.
+   Цвет меняется через --bar: у самой полосы плавных переходов нет, а у переменной есть. */
+@property --bar {
+  syntax: "<color>";
+  inherits: true;
+  initial-value: transparent;
+}
+@media (hover: hover) and (pointer: fine) {
+  html,
+  .scroll-area {
+    --bar: transparent;
+    scrollbar-gutter: stable;
+    transition: --bar 0.25s;
+  }
+  .scroll-area {
+    --track: transparent;
+  }
+  html[data-scrollbar],
+  .scroll-area[data-scrollbar] {
+    --bar: var(--color-shelf);
+  }
+  /* color здесь не для текста, его цвет задаёт body: без смены color Chrome не перерисовывает полосу страницы. */
+  html {
+    --track: transparent;
+    overflow-y: scroll;
+    color: var(--bar);
+  }
+  /* Затемнение под окном не закрывает место полосы, красим его в тот же цвет. */
+  html:has(.sheet[open]) {
+    --track: color-mix(in srgb, var(--shade) var(--shade-strength), var(--color-paper));
+    color: var(--track);
+  }
+  @supports selector(::-webkit-scrollbar) {
+    :root {
+      scrollbar-color: auto;
+    }
+    html::-webkit-scrollbar,
+    .scroll-area::-webkit-scrollbar {
+      width: 12px;
+    }
+    html::-webkit-scrollbar-track {
+      background: var(--track);
+    }
+    .scroll-area::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    /* Прозрачная рамка делает полосу тонкой, а ухватиться можно за всю ширину. */
+    html::-webkit-scrollbar-thumb,
+    .scroll-area::-webkit-scrollbar-thumb {
+      min-height: 48px;
+      border: 3px solid transparent;
+      border-radius: 6px;
+      background: var(--bar) content-box;
+    }
+  }
+  /* Firefox */
+  @supports not selector(::-webkit-scrollbar) {
+    html,
+    .scroll-area {
+      scrollbar-width: thin;
+      scrollbar-color: var(--bar) var(--track);
+    }
+  }
 }
 body {
   @apply bg-paper text-ink antialiased;
@@ -123,7 +205,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   @apply m-auto mb-0 w-full max-w-lg rounded-t-3xl border border-line bg-surface p-0 text-ink sm:mb-auto sm:rounded-3xl;
 }
 .sheet::backdrop {
-  background: #0b0807b3;
+  background: color-mix(in srgb, var(--shade) var(--shade-strength), transparent);
 }
 @media (prefers-reduced-motion: no-preference) {
   .sheet[open] {

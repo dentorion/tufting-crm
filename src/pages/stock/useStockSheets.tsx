@@ -3,12 +3,12 @@ import { type ReactNode, useState } from "react";
 import type { MaterialKind } from "../../../shared/domain";
 import type { Material } from "../../../shared/types";
 import { t } from "../../i18n";
-import { Button } from "../../ui";
-import { RecountMenu } from "./RecountMenu";
+import { SmallButton } from "../../ui";
 import { RecountSheet } from "./RecountSheet";
+import { RecountButton } from "./StockRow";
 import { WriteOffSheet } from "./WriteOffSheet";
 
-/** «Списать» и «⋯» с пересчётом: одинаковы у клея, других материалов и инструментов.
+/** «Списать» и «Пересчитать»: одинаковы у клея, других материалов и инструментов.
  *  buttons ставят в строку, sheet после списка: окно остаётся, даже если строка пропала. */
 export function useStockSheets(kind: MaterialKind): { buttons: (m: Material) => ReactNode; sheet: ReactNode } {
   const [open, setOpen] = useState<{ sheet: "writeOff" | "recount"; id: string } | null>(null);
@@ -16,14 +16,14 @@ export function useStockSheets(kind: MaterialKind): { buttons: (m: Material) => 
   return {
     buttons: (m) => (
       <>
-        <Button
+        <SmallButton
+          iconOnly
           icon={PackageMinus}
-          aria-label={t("off.doItem", { name: m.name })}
+          text={t("off.do")}
+          label={t("off.doItem", { name: m.name })}
           onClick={() => setOpen({ sheet: "writeOff", id: m.id })}
-        >
-          {t("off.do")}
-        </Button>
-        <RecountMenu name={m.name} onRecount={() => setOpen({ sheet: "recount", id: m.id })} />
+        />
+        <RecountButton name={m.name} onClick={() => setOpen({ sheet: "recount", id: m.id })} />
       </>
     ),
     sheet: (

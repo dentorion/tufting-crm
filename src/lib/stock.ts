@@ -1,7 +1,7 @@
 // Вопросы к данным, которые задают разные экраны.
 import { isNewCan } from "../../shared/glue";
 import { compareNames } from "../../shared/names";
-import { yarnName } from "../../shared/yarn";
+import { yarnName, yarnTitle } from "../../shared/yarn";
 import {
   isOnFrame,
   type Kind,
@@ -13,6 +13,7 @@ import {
   UNIT,
 } from "../../shared/domain";
 import type { Canvas, Frame, GlueCan, Material, Minimum, Rug, Skein, State, WriteOff, Yarn } from "../../shared/types";
+import { today } from "./format";
 
 /** Что расходуется, в порядке пунктов на складе. Инструменты лежат отдельно. */
 export const STOCK_KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing"] as const satisfies Kind[];
@@ -27,9 +28,16 @@ export function productOf(s: State, link: { yarn_id: string | null; material_id:
   return { kind: material.kind as Kind, name: material.name, material };
 }
 
-/** Вся пряжа или все материалы вида, для выбора из списка. */
+/** Пряжа для выбора: из списка в «Ещё» и та, что из него убрана, но мотки ещё есть.
+ *  also: пряжа, о которой уже идёт речь. Она остаётся в выборе, даже если её убрали: иначе окно молча возьмёт другую. */
+export const knownYarns = (s: State, ...also: (string | null | undefined)[]) =>
+  s.yarns.filter((y) => !y.removed || also.includes(y.id) || s.skeins.some((k) => k.yarn_id === y.id));
+
+/** Известная пряжа или все материалы вида, для выбора из списка. */
 export const productsOf = (s: State, kind: Kind): { id: string; name: string }[] =>
-  kind === "yarn" ? s.yarns.map((y) => ({ id: y.id, name: yarnName(y) })) : s.materials.filter((m) => m.kind === kind);
+  kind === "yarn"
+    ? knownYarns(s).map((y) => ({ id: y.id, name: yarnTitle(y) }))
+    : s.materials.filter((m) => m.kind === kind);
 
 /** Закупки, где есть хотя бы один товар вида. Без вида: все. */
 export const purchasesWith = (s: State, kind?: Kind) =>
@@ -37,8 +45,18 @@ export const purchasesWith = (s: State, kind?: Kind) =>
 
 /** Материалы вида, которые сейчас есть на складе. */
 export const inStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && m.qty > 0);
+/** Номера пряжи и материалов, которые хоть раз были на складе. Закупки «не на складе» сюда не входят. */
+const everInStock = (s: State) =>
+  new Set(
+    [...s.purchases.filter((p) => !p.off_stock).flatMap((p) => p.items), ...s.writeoffs].map(
+      (x) => x.yarn_id ?? x.material_id,
+    ),
+  );
 /** Материалы вида, которые закончились. Из закупок и плана они не пропадают. */
-export const outOfStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && !m.qty);
+export const outOfStock = (s: State, kind: MaterialKind) => {
+  const had = everInStock(s);
+  return s.materials.filter((m) => m.kind === kind && !m.qty && had.has(m.id));
+};
 export const shelfSkeins = (s: State, yarnId: string) =>
   s.skeins.filter((k) => k.yarn_id === yarnId && k.state === "shelf");
 /** Мотки, которые сейчас числятся за ковром. */
@@ -54,11 +72,17 @@ export const lightFirst = (yarns: Yarn[]) =>
   [...yarns].sort((a, b) => brightness(b.hex) - brightness(a.hex) || compareNames(a.color, b.color));
 export const totalGrams = (list: Skein[]) => list.reduce((sum, k) => sum + k.weight_g, 0);
 
-/** Пряжа, у которой нет ни одного мотка: ни на складе, ни у ковров. */
-export const yarnsGone = (s: State) => s.yarns.filter((y) => !s.skeins.some((k) => k.yarn_id === y.id));
+/** Пряжа, которая была, но закончилась: нет ни одного мотка ни на складе, ни у ковров. Известную, но не купленную не считаем. */
+export const yarnsGone = (s: State) => {
+  const had = everInStock(s);
+  return s.yarns.filter((y) => had.has(y.id) && !s.skeins.some((k) => k.yarn_id === y.id));
+};
 
 /** Последнее действие, которое ещё можно отменить. */
 export const lastUndoable = (s: State) => s.events.find((e) => e.can_undo && !e.undone);
+
+/** День списания. У списания в работе своей даты нет, есть момент: день считаем в поясе человека, как и показываем. */
+export const writeOffDay = (w: WriteOff) => w.date ?? today(new Date(w.at));
 
 /** Списания по действиям: из одного действия может прийти несколько материалов. Порядок остаётся. */
 export const writeOffRecords = (list: WriteOff[]): WriteOff[][] => [

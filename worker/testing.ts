@@ -12,9 +12,7 @@ let dispose: () => Promise<void>;
 beforeAll(async () => {
   const proxy = await getPlatformProxy({ persist: false });
   ({ env, dispose } = proxy);
-  const sql = readFileSync("schema.sql", "utf8").replace(/^--.*$/gm, "");
-  const statements = sql.split(";").filter((s) => s.trim());
-  await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
+  await runSql("schema.sql");
   const res = await app.request(
     "/api/users",
     { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Тест" }) },
@@ -23,6 +21,13 @@ beforeAll(async () => {
   user = ((await res.json()) as any).users[0].id;
 });
 afterAll(() => dispose());
+
+/** Выполняет файл с командами базы. */
+export async function runSql(file: string) {
+  const sql = readFileSync(file, "utf8").replace(/^--.*$/gm, "");
+  const statements = sql.split(";").filter((s) => s.trim());
+  await env.DB.batch(statements.map((s) => env.DB.prepare(s)));
+}
 
 /** Любая дата, если для теста она не важна. */
 export const d = "2026-12-24";

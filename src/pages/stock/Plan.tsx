@@ -1,4 +1,4 @@
-import { BellPlus, Hash, Package, Palette, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { BellPlus, Hash, Package, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { type Kind, PLAN_SCRAP_G, UNIT } from "../../../shared/domain";
 import type { Minimum, State } from "../../../shared/types";
@@ -7,7 +7,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, exact, optExact, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { materialUnits, type PlanLine, planLine, planSkeins, STOCK_KINDS } from "../../lib/stock";
+import { knownYarns, materialUnits, type PlanLine, planLine, planSkeins, STOCK_KINDS } from "../../lib/stock";
 import {
   Button,
   Card,
@@ -24,6 +24,7 @@ import {
   Select,
   Sheet,
   Title,
+  YarnSelect,
 } from "../../ui";
 import { BuySheet } from "../buy/BuySheet";
 
@@ -177,7 +178,7 @@ function EditSheet({ rule, onClose }: { rule: Minimum; onClose: () => void }) {
 /** Товары вида, для которых минимума ещё нет. */
 function withoutRule(s: State, kind: Kind) {
   if (kind === "yarn")
-    return s.yarns
+    return knownYarns(s)
       .filter((y) => !s.minimums.some((m) => m.yarn_id === y.id))
       .map((y) => ({ id: y.id, name: yarnName(y), ...planSkeins(s, y.id) }));
   return s.materials
@@ -211,14 +212,17 @@ function AddSheet({ onClose }: { onClose: () => void }) {
       </Select>
       {item ? (
         <>
-          <Select
-            label={t(isYarn ? "yarn.which" : "f.name")}
-            icon={isYarn ? Palette : Package}
-            value={item.id}
-            onChange={(e) => setPicked(e.target.value)}
-          >
-            <Options items={options} />
-          </Select>
+          {isYarn ? (
+            <YarnSelect
+              yarns={s.yarns.filter((y) => options.some((o) => o.id === y.id))}
+              value={item.id}
+              onPick={setPicked}
+            />
+          ) : (
+            <Select label={t("f.name")} icon={Package} value={item.id} onChange={(e) => setPicked(e.target.value)}>
+              <Options items={options} />
+            </Select>
+          )}
           <AmountFields kind={kind} have={item.have} scraps={item.scraps} />
         </>
       ) : (

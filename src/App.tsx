@@ -93,6 +93,7 @@ export function Root() {
     }
   };
   const upload = async (path: string, file: Blob) => setS(await request(path, file, me.id));
+  const importFile = async (doc: object) => setS(await request("import", doc, me.id));
   const setZone = async (timezone: string | null) => setS(await request("timezone", { timezone }, me.id));
   const setIcon = async (icon: UserIcon) => setS(await request("icon", { icon }, me.id));
   const content: Record<Page, ReactNode> = {
@@ -104,7 +105,7 @@ export function Root() {
     more: <More section={section} path={path} onChangeUser={forget} />,
   };
   return (
-    <AppContext value={{ s, me, act, upload, setZone, setIcon }}>
+    <AppContext value={{ s, me, act, upload, importFile, setZone, setIcon }}>
       <Layout page={page} section={section} me={me}>
         {content[page]}
       </Layout>

@@ -1,17 +1,20 @@
 import { TriangleAlert } from "lucide-react";
 import { t } from "../../i18n";
+import { useApp } from "../../lib/api";
 import { qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { links } from "../../lib/links";
-import type { PlanLine } from "../../lib/stock";
+import { planLine } from "../../lib/stock";
 import { Muted, Row, Title } from "../../ui";
 import { LinkArrow, LinkCard } from "./LinkCard";
 
 /** Остальное видно в плане закупки, куда ведёт блок. Четвёртую строку показываем вместо «И ещё: 1». */
-export const LOW_SHOWN = 3;
+const LOW_SHOWN = 3;
 
-/** Что пора заказать. planned: минимумы заданы. Контур появляется, только когда есть что заказать. */
-export function LowStock({ low, planned, className }: { low: PlanLine[]; planned: boolean; className: string }) {
+/** Что пора заказать. Контур появляется, только когда есть что заказать. */
+export function LowStock({ className }: { className: string }) {
+  const { s } = useApp();
+  const low = s.minimums.map((m) => planLine(s, m)).filter((l) => l.low);
   const shown = low.length === LOW_SHOWN + 1 ? low : low.slice(0, LOW_SHOWN),
     hidden = low.length - shown.length;
   return (
@@ -38,8 +41,8 @@ export function LowStock({ low, planned, className }: { low: PlanLine[]; planned
         );
       })}
       {!low.length && (
-        <div className="my-auto pt-4">
-          <Muted>{t(planned ? "home.lowNone" : "home.lowUnset")}</Muted>
+        <div className="pt-4">
+          <Muted>{t(s.minimums.length ? "home.lowNone" : "home.lowUnset")}</Muted>
         </div>
       )}
       {hidden > 0 && (

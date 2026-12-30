@@ -1,14 +1,28 @@
-import { Check, Package, PackagePlus, Palette, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Check, Package, PackagePlus, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { type Kind, KINDS } from "../../../shared/domain";
-import type { BoughtItem, Purchase } from "../../../shared/types";
+import { itemsTotal } from "../../../shared/purchases";
+import type { PurchaseItem, Purchase, Yarn } from "../../../shared/types";
 import { t } from "../../i18n";
 import { newId, useActWithConsent, useApp } from "../../lib/api";
 import { day, qty, today, zl } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { productOf, productsOf } from "../../lib/stock";
-import { Button, Confirm, Field, IconButton, KindOptions, Note, Options, Select, Sheet } from "../../ui";
-import { ItemLine, itemsTotal } from "./ItemLine";
+import { knownYarns, productOf, productsOf } from "../../lib/stock";
+import {
+  Button,
+  Checkbox,
+  Confirm,
+  Field,
+  IconButton,
+  KindOptions,
+  Muted,
+  Note,
+  Options,
+  Select,
+  Sheet,
+  YarnSelect,
+} from "../../ui";
+import { ItemLine } from "./ItemLine";
 import { ItemFields, readItemFields } from "./ItemFields";
 
 /** Одно окно и для новой закупки, и для правки. Каждый товар записывается сразу. */
@@ -26,19 +40,23 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
   const [purchaseId] = useState(() => purchase?.id ?? newId());
   const saved = s.purchases.find((p) => p.id === purchaseId),
     items = saved?.items ?? [];
+  const [offStock, setOffStock] = useState(!!purchase?.off_stock),
+    isOffStock = saved ? !!saved.off_stock : offStock;
 
   const [kind, setKind] = useState<Kind>(firstKind),
     // Для каждого вида помним выбранный товар. Пустая строка: новый.
     [picked, setPicked] = useState<Partial<Record<Kind, string>>>({ [firstKind]: firstId }),
     // Список мог пополнить другой человек. Предложенный товар от этого меняться не должен.
     [atOpen] = useState(s),
+    // У новой пряжи часто те же фирма и модель, что были выбраны до неё.
+    [like, setLike] = useState<Yarn>(),
     [editingId, setEditingId] = useState<string | null>(null);
   // Ищем среди записанных: пока окно открыто, товар мог удалить другой человек.
   const editing = items.find((i) => i.id === editingId) ?? null;
   // round меняется после каждого товара и очищает поля. dirty: в них уже что-то ввели.
   const [round, setRound] = useState(0),
     [dirty, setDirty] = useState(false),
-    [removing, setRemoving] = useState<{ item: BoughtItem; name: string; hint: string } | null>(null);
+    [removing, setRemoving] = useState<{ item: PurchaseItem; name: string; hint: string } | null>(null);
 
   const panel = useRef<HTMLElement>(null);
   useEffect(() => {
@@ -46,7 +64,9 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
   }, [editingId]);
 
   const isYarn = kind === "yarn";
-  const options = productsOf(s, kind),
+  const yarns = knownYarns(s, firstId, editing?.yarn_id);
+  const materials = isYarn ? [] : productsOf(s, kind);
+  const options: { id: string }[] = isYarn ? yarns : materials,
     known = (id?: string) => (options.some((o) => o.id === id) ? id : undefined);
   // Выбранного товара уже нет, если его строку удалили: тогда предлагаем первый из списка.
   const id =
@@ -61,26 +81,26 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
     setDirty(false);
     setRound((n) => n + 1);
   };
-  const edit = (i: BoughtItem) => {
+  const edit = (i: PurchaseItem) => {
     const k = productOf(s, i).kind;
     reset();
     setKind(k);
     setPicked({ ...picked, [k]: i.yarn_id ?? i.material_id! });
     setEditingId(i.id);
   };
-  const remove = async (i: BoughtItem) => {
+  const remove = async (i: PurchaseItem) => {
     await act("item.remove", { item_id: i.id });
     if (editingId === i.id) reset();
   };
   // Текст готовим заранее: сразу после удаления товара в данных уже нет.
-  const askRemove = (i: BoughtItem) => {
+  const askRemove = (i: PurchaseItem) => {
     const { kind, name } = productOf(s, i),
-      hint = t("buy.removeHint", { q: qty(kind, i.qty), p: zl(i.total) });
+      hint = t(isOffStock ? "buy.removeHintOff" : "buy.removeHint", { q: qty(kind, i.qty), p: zl(i.total) });
     setRemoving({ item: i, name, hint: items.length === 1 ? `${hint} ${t("buy.removeLast")}` : hint });
   };
 
   const save = async (f: Record<string, string>, button: string) => {
-    const head = { purchase_id: purchaseId, date: f.date, shop_id: f.shop || null };
+    const head = { purchase_id: purchaseId, date: f.date, shop_id: f.shop || null, off_stock: isOffStock };
     if (button !== "item" && items.length && !dirty) {
       const headChanged = saved && (saved.bought_on !== head.date || saved.shop_id !== head.shop_id);
       if (headChanged) await act("purchase.edit", head);
@@ -118,6 +138,17 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
             <Options items={s.shops} />
           </Select>
         </div>
+        <div>
+          <Checkbox
+            checked={isOffStock}
+            disabled={items.length > 0}
+            onChange={(e) => setOffStock(e.target.checked)}
+            className="gap-3 has-disabled:opacity-60"
+          >
+            {t("buy.offStock")}
+          </Checkbox>
+          <Muted>{t(items.length ? "buy.offStockFixed" : "buy.offStockHint")}</Muted>
+        </div>
         {items.length > 0 && <SavedItems items={items} editingId={editing?.id} onEdit={edit} onRemove={askRemove} />}
         <section
           ref={panel}
@@ -144,15 +175,26 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
           >
             <KindOptions kinds={KINDS} />
           </Select>
-          {options.length > 0 && (
+          {isYarn && yarns.length > 0 && (
+            <YarnSelect
+              yarns={yarns}
+              value={id}
+              onPick={(yarnId) => setPicked({ ...picked, yarn: yarnId })}
+              onNew={(from) => {
+                setLike(from);
+                setPicked({ ...picked, yarn: "" });
+              }}
+            />
+          )}
+          {materials.length > 0 && (
             <Select
-              label={t(isYarn ? "yarn.which" : "f.material")}
-              icon={isYarn ? Palette : Package}
+              label={t("f.material")}
+              icon={Package}
               value={id}
               onChange={(e) => setPicked({ ...picked, [kind]: e.target.value })}
             >
-              <Options items={options} />
-              <option value="">+ {t(isYarn ? "yarn.new" : "f.newMaterial")}</option>
+              <Options items={materials} />
+              <option value="">+ {t("f.newMaterial")}</option>
             </Select>
           )}
           <ItemFields
@@ -160,6 +202,8 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
             kind={kind}
             isNew={!id}
             yarn={same ? s.yarns.find((y) => y.id === id) : undefined}
+            chosen={yarns.find((y) => y.id === id)}
+            like={like}
             material={same ? s.materials.find((m) => m.id === id) : undefined}
             old={old}
           />
@@ -200,10 +244,10 @@ function SavedItems({
   onEdit,
   onRemove,
 }: {
-  items: BoughtItem[];
+  items: PurchaseItem[];
   editingId?: string;
-  onEdit: (i: BoughtItem) => void;
-  onRemove: (i: BoughtItem) => void;
+  onEdit: (i: PurchaseItem) => void;
+  onRemove: (i: PurchaseItem) => void;
 }) {
   const { s } = useApp();
   return (

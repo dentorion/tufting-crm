@@ -32,6 +32,26 @@ export function Button({ primary, soft, danger, icon: Icon, className = "", chil
   );
 }
 
+type SmallButtonProps = { icon: LucideIcon; text: string; label?: string; iconOnly?: boolean; onClick: () => void };
+/** Невысокая кнопка с подписью. Нажимается область 44 px, на вид кнопка меньше.
+ *  iconOnly прячет подпись на телефоне, тогда о действии говорят label и подсказка. */
+export const SmallButton = ({ icon: Icon, text, label = text, iconOnly, onClick }: SmallButtonProps) => (
+  <button
+    type="button"
+    aria-label={label}
+    title={label}
+    onClick={onClick}
+    className="group grid min-h-11 min-w-11 shrink-0 place-items-center"
+  >
+    <span
+      className={`inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-line bg-raised text-sm font-semibold whitespace-nowrap transition group-hover:border-muted group-active:scale-95 ${iconOnly ? "w-9 @half:w-auto @half:px-3" : "px-3"}`}
+    >
+      <Icon aria-hidden className="size-[18px] shrink-0" />
+      <span className={iconOnly ? "hidden @half:inline" : ""}>{text}</span>
+    </span>
+  </button>
+);
+
 /** Маленькая кнопка в строке списка: только иконка, название читает экранный диктор. */
 export function IconButton({
   icon: Icon,

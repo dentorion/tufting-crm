@@ -19,7 +19,7 @@ import { day, size, zl } from "../../lib/format";
 import { stageIcon } from "../../lib/icons";
 import { links, RUG_VIEWS, rugOrigin, type RugView } from "../../lib/links";
 import { activeSale, isOnePrice, listingsOf, lowestPrice, rugsAt, soldRugs, stepName } from "../../lib/stock";
-import { Button, Card, Chips, ErrorText, Menu, Muted, Row, RugStatus, Title } from "../../ui";
+import { Button, Card, Chips, ErrorText, Menu, Muted, Row, RugStatus, Title, useParts } from "../../ui";
 import { EditRugSheet } from "../frame/RugForms";
 import { ListingSheet } from "./ListingSheet";
 import { BackingSheet, SpoilSheet } from "./RugSheets";
@@ -42,7 +42,10 @@ export function Rugs({ view, onView, rugId }: RugsProps) {
   const { s } = useApp(),
     { error, run } = useRun();
   const [open, setOpen] = useState<{ sheet: SheetName; rug: Rug } | null>(null);
-  const rugs = view === "sold" ? soldRugs(s) : rugsAt(s, view);
+  const sold = soldRugs(s),
+    soldParts = useParts(sold, { opened: sold.findIndex((r) => r.id === rugId) });
+  // Проданных со временем становится много, на остальных этапах ковры надолго не задерживаются.
+  const rugs = view === "sold" ? soldParts.shown : rugsAt(s, view);
   const OpenSheet = open && sheets[open.sheet];
   const returnedTo = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -77,6 +80,7 @@ export function Rugs({ view, onView, rugId }: RugsProps) {
             </div>
           </div>
         ))}
+        {view === "sold" && soldParts.more}
       </Card>
       {view === "sold" && <Returns />}
       {open && OpenSheet && <OpenSheet rug={open.rug} onClose={() => setOpen(null)} />}
@@ -230,12 +234,13 @@ const saleInfo = (s: State, x: Sale) =>
 /** Продажи, которые вернули. */
 function Returns() {
   const { s } = useApp();
-  const returned = s.sales.filter((x) => x.returned_on);
+  const returned = s.sales.filter((x) => x.returned_on),
+    { shown, more } = useParts(returned);
   if (!returned.length) return null;
   return (
     <Card>
       <Title icon={PackageX}>{t("return.list")}</Title>
-      {returned.map((x) => (
+      {shown.map((x) => (
         <Row key={x.id}>
           <div className="min-w-0 flex-1 break-words font-medium">
             {s.rugs.find((r) => r.id === x.rug_id)!.name}
@@ -246,6 +251,7 @@ function Returns() {
           <span className="whitespace-nowrap font-bold text-muted line-through">{zl(x.price)}</span>
         </Row>
       ))}
+      {more}
     </Card>
   );
 }

@@ -15,7 +15,7 @@ export function Sales() {
   const thisMonth = today().slice(0, "2026-12".length);
   const month = sold.filter((r) => r.sold_on!.startsWith(thisMonth));
   return (
-    <LinkCard href={links.rugs("sold")} className="@half:col-span-3 @wide:col-span-2">
+    <LinkCard href={links.rugs("sold")}>
       <Title icon={TrendingUp} tone="good" right={<LinkArrow />}>
         {t("home.sales")}
       </Title>

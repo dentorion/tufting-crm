@@ -30,6 +30,8 @@ import {
   Trash2,
   Undo2,
   Wrench,
+  Palette,
+  DatabaseBackup,
 } from "lucide-react";
 import type { Kind } from "../../shared/domain";
 
@@ -108,6 +110,11 @@ const events: Record<string, LucideIcon> = {
   "brand.remove": Trash2,
   "model.add": Spool,
   "model.remove": Trash2,
+  "color.add": Palette,
+  "color.remove": Trash2,
+
+  "import.all": DatabaseBackup,
+  "import.purchases": ShoppingCart,
 
   undo: Undo2,
 };

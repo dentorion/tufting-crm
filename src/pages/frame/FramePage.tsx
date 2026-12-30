@@ -109,7 +109,7 @@ function FrameSwitch({ frames, current, onPick }: SwitchProps) {
               aria-hidden
               className={`size-2 shrink-0 rounded-full ${canvasOf(s, f) ? "bg-brand" : "border border-muted"}`}
             />
-            <span className="truncate">{f.name}</span>
+            <span className="min-w-0 break-words py-1.5 text-left leading-tight">{f.name}</span>
           </button>
         );
       })}

@@ -9,6 +9,7 @@ import type {
   WriteOffReason,
   UserIcon,
 } from "./domain";
+import type { TableRows } from "./exchange";
 
 export type User = { id: string; name: string; timezone: string | null; icon: UserIcon | null };
 export type Platform = { id: string; name: string; removed: number };
@@ -19,11 +20,16 @@ export type Yarn = {
   id: string;
   brand: string;
   model: string;
+  /** Номер или название с этикетки. */
   color: string;
+  /** Цвет словами: «синий аквамарин». Может быть пустым. */
+  color_name: string;
   hex: string;
   /** Вес и длина мотка из последней закупки. Настоящий вес записан у каждого мотка. */
   skein_g: number;
   skein_m: number;
+  /** Убрана из списка в «Ещё», но осталась в закупках. */
+  removed: number;
 };
 export type MaterialRow = { id: string; kind: MaterialKind; name: string };
 export type Shop = {
@@ -35,7 +41,8 @@ export type Shop = {
   kinds: string;
   comment: string;
 };
-export type PurchaseRow = { id: string; bought_on: string; shop_id: string | null };
+/** off_stock: закупка только для учёта цен, на склад из неё ничего не приходит. */
+export type PurchaseRow = { id: string; bought_on: string; shop_id: string | null; off_stock: number };
 export type PurchaseItem = {
   id: string;
   purchase_id: string;
@@ -46,6 +53,8 @@ export type PurchaseItem = {
   total: number;
   /** Вес клея в одной банке без тары. Только у клея-основы. */
   can_g: number | null;
+  /** Вес мотка в этой закупке. Только у пряжи. */
+  skein_g: number | null;
 };
 type Size = { width_cm: number; length_cm: number; work_w_cm: number; work_l_cm: number };
 export type Frame = Size & { id: string; name: string; removed: number };
@@ -135,9 +144,7 @@ export type Minimum = {
 
 export type Material = MaterialRow & { qty: number };
 export type Rug = RugRow & { sold_price: number | null; sold_on: string | null; yarn_g: number; cost: number };
-/** skein_g: вес мотков в этой закупке, только у пряжи. */
-export type BoughtItem = PurchaseItem & { skein_g: number | null };
-export type Purchase = PurchaseRow & { items: BoughtItem[] };
+export type Purchase = PurchaseRow & { items: PurchaseItem[] };
 /** Запись истории. В data лежат подробности действия для подписи: у каждого типа свои. */
 export type HistoryEvent = {
   seq: number;
@@ -205,5 +212,25 @@ export type State = {
   sales: Sale[];
   minimums: Minimum[];
   writeoffs: WriteOff[];
+  /** Последние события. Старые отдаёт /api/events. */
   events: HistoryEvent[];
+  /** Сколько событий всего. */
+  events_total: number;
+};
+
+/** Изменение ковра или закупки. before: прежние значения изменённых полей, null: запись создали. */
+export type RowChange = {
+  source: "rugs" | "purchases";
+  id: string;
+  at: string;
+  user: string;
+  before: Partial<RugRow> | null;
+};
+/** Всё, из чего собирается экспорт. В отличие от State здесь и закончившиеся мотки и банки, и вся история. */
+export type ExportSource = {
+  state: State;
+  tables: TableRows;
+  events: HistoryEvent[];
+  /** Новые сверху. */
+  changes: RowChange[];
 };

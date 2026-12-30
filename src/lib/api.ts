@@ -25,7 +25,7 @@ export class RefusedError extends Error {
 }
 
 /** Без body читает данные, с body отправляет действие или файл. */
-export async function request(path: string, body?: object | Blob, user = ""): Promise<State> {
+export async function request<T = State>(path: string, body?: object | Blob, user = ""): Promise<T> {
   const isFile = body instanceof Blob,
     content = isFile ? body : JSON.stringify(body);
   const action = `${user} ${path} ${content}`,
@@ -50,13 +50,15 @@ export async function request(path: string, body?: object | Blob, user = ""): Pr
     const { error, subject } = json as { error: string; subject?: string };
     throw new RefusedError(error, subject);
   }
-  return json as State;
+  return json as T;
 }
 
 export type App = {
   s: State;
   act: (type: string, body: object) => Promise<void>;
   upload: (path: string, file: Blob) => Promise<void>;
+  /** Загружает проверенный файл «Экспорта». */
+  importFile: (doc: object) => Promise<void>;
   /** Кто сейчас работает. */
   me: User;
   setZone: (timezone: string | null) => Promise<void>;

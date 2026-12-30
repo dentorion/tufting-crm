@@ -1,4 +1,4 @@
-import { ClipboardCheck, Hash, Palette, Plus, Scale, Trash2 } from "lucide-react";
+import { ClipboardCheck, Hash, Plus, Scale, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import type { Kind } from "../../../shared/domain";
 import { glueIn } from "../../../shared/glue";
@@ -7,8 +7,8 @@ import { yarnName } from "../../../shared/yarn";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { exact, grams, num, pieces, sign, usedQty, weight } from "../../lib/format";
-import { lightFirst, shelfSkeins, unitsOf, usualUnitG } from "../../lib/stock";
-import { Button, CommentField, Confirm, Field, IconButton, Muted, Note, Select, Sheet } from "../../ui";
+import { knownYarns, shelfSkeins, unitsOf, usualUnitG } from "../../lib/stock";
+import { Button, CommentField, Confirm, Field, IconButton, Muted, Note, Sheet, YarnSelect } from "../../ui";
 import { AmountFields, useAmount } from "./Amount";
 
 /** id: пряжа или материал. Без него пряжу выбирают в окне. */
@@ -237,26 +237,19 @@ function UnitFields({ kind, units }: { kind: "yarn" | "glue"; units: Units }) {
 
 function YarnRecount({ id, onClose }: { id?: string; onClose: () => void }) {
   const { s } = useApp();
-  const yarns = lightFirst(s.yarns);
+  const yarns = knownYarns(s, id);
   const [picked, setPicked] = useState(() => id ?? (yarns.find((y) => shelfSkeins(s, y.id).length) ?? yarns[0]).id);
   const units = useUnits("yarn", picked),
     inWork = s.skeins.filter((k) => k.yarn_id === picked && k.state === "rug").length;
   const picker = !id && (
-    <Select
-      label={t("yarn.which")}
-      icon={Palette}
+    <YarnSelect
+      yarns={yarns}
       value={picked}
-      onChange={(e) => {
-        setPicked(e.target.value);
+      onPick={(id) => {
+        setPicked(id);
         units.clear();
       }}
-    >
-      {yarns.map((y) => (
-        <option key={y.id} value={y.id}>
-          {yarnName(y)}
-        </option>
-      ))}
-    </Select>
+    />
   );
   return (
     <RecountFrame

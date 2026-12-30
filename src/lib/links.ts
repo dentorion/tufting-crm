@@ -23,6 +23,7 @@ export const links = {
   archive: (canvasId: string, rugId?: string) => ["#more/archive", canvasId, rugId].filter(Boolean).join("/"),
   /** Иконку меняют в блоке «Работает», он в «Ещё» сверху. */
   userIcon: "#more",
+  yarnBrands: "#more/yarn",
   yarnBrand: (id: string) => `#more/yarn/${id}`,
 };
 

@@ -1,4 +1,4 @@
-import { ClipboardCheck, PackageMinus, PackageOpen, Plus } from "lucide-react";
+import { PackageMinus, PackageOpen, Plus, Scale } from "lucide-react";
 import { useState } from "react";
 import type { Kind, MaterialKind } from "../../../shared/domain";
 import type { Material } from "../../../shared/types";
@@ -7,25 +7,12 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { inStock, outOfStock, productsOf, STOCK_KINDS, yarnsGone } from "../../lib/stock";
-import {
-  Button,
-  Cabinet,
-  Card,
-  Chips,
-  Confirm,
-  Field,
-  IconTile,
-  Muted,
-  Note,
-  Options,
-  Row,
-  Select,
-  Sheet,
-} from "../../ui";
+import { inStock, knownYarns, outOfStock, STOCK_KINDS, yarnsGone } from "../../lib/stock";
+import { Cabinet, Card, Chips, Confirm, Field, Muted, Note, Sheet, SmallButton, YarnSelect } from "../../ui";
 import { GlueShelf } from "./GlueShelf";
 import { OutOfStock } from "./OutOfStock";
 import { RecountSheet } from "./RecountSheet";
+import { StockRow } from "./StockRow";
 import { useStockSheets } from "./useStockSheets";
 import { WriteOffSheet } from "./WriteOffSheet";
 import { YarnInWork } from "./YarnInWork";
@@ -51,23 +38,14 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
       <Card>
         {!list.length && <Muted>{t(out.length ? "stock.none" : "empty")}</Muted>}
         {list.map((m) => (
-          <Row key={m.id}>
-            <IconTile icon={kindIcon[kind]} />
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-              <div className="min-w-32 flex-1 break-words font-medium">
-                {m.name}
-                <div className="text-lg font-bold">{qty(kind, m.qty)}</div>
-              </div>
-              <div className="flex flex-wrap items-center gap-2">
-                {kind === "spray" && (
-                  <Button soft icon={kindIcon.spray} onClick={() => setEmpty(m)}>
-                    {t("spray.empty")}
-                  </Button>
-                )}
-                {buttons(m)}
-              </div>
+          <StockRow key={m.id} icon={kindIcon[kind]} title={m.name} buttons={buttons(m)}>
+            <div className="flex flex-wrap items-center gap-x-3">
+              <span className="text-lg font-bold">{qty(kind, m.qty)}</span>
+              {kind === "spray" && (
+                <SmallButton icon={kindIcon.spray} text={t("spray.empty")} onClick={() => setEmpty(m)} />
+              )}
             </div>
-          </Row>
+          </StockRow>
         ))}
       </Card>
       <OutOfStock kind={kind} items={out} />
@@ -100,22 +78,14 @@ function YarnShelf() {
   return (
     <>
       <Card>
-        {s.yarns.length ? (
+        {knownYarns(s).length ? (
           <>
             {isEmpty && <Muted>{t("stock.none")}</Muted>}
             <Cabinet yarns={s.yarns} skeins={s.skeins} onOpen={(k) => recount(k.yarn_id)} />
-            <div className="mt-5 flex flex-wrap gap-2">
-              <Button icon={Plus} onClick={() => setOpen("add")}>
-                {t("yarn.addOpen")}
-              </Button>
-              {!isEmpty && (
-                <Button icon={PackageMinus} onClick={() => setOpen("writeOff")}>
-                  {t("off.do")}
-                </Button>
-              )}
-              <Button icon={ClipboardCheck} onClick={() => recount()}>
-                {t("recount.do")}
-              </Button>
+            <div className="mt-4 flex flex-wrap gap-x-2">
+              <SmallButton icon={Plus} text={t("yarn.addOpen")} onClick={() => setOpen("add")} />
+              {!isEmpty && <SmallButton icon={PackageMinus} text={t("off.do")} onClick={() => setOpen("writeOff")} />}
+              <SmallButton icon={Scale} text={t("recount.short")} label={t("recount.do")} onClick={() => recount()} />
             </div>
           </>
         ) : (
@@ -134,6 +104,8 @@ function YarnShelf() {
 /** Начатый моток, которого ещё нет в учёте. */
 function AddOpenSheet({ onClose }: { onClose: () => void }) {
   const { s, act } = useApp();
+  const yarns = knownYarns(s),
+    [picked, setPicked] = useState(yarns[0]?.id ?? "");
   return (
     <Sheet
       icon={PackageOpen}
@@ -141,12 +113,10 @@ function AddOpenSheet({ onClose }: { onClose: () => void }) {
       title={t("yarn.addOpen")}
       submit={t("add")}
       onClose={onClose}
-      onSubmit={(f) => act("yarn.add_open", { yarn_id: f.yarn, weight_g: num(f.w) })}
+      onSubmit={(f) => act("yarn.add_open", { yarn_id: picked, weight_g: num(f.w) })}
     >
       <Note>{t("yarn.addOpenHint")}</Note>
-      <Select label={t("yarn.which")} name="yarn">
-        <Options items={productsOf(s, "yarn")} />
-      </Select>
+      <YarnSelect yarns={yarns} value={picked} onPick={setPicked} />
       <Field label={t("yarn.weight")} name="w" inputMode="numeric" />
     </Sheet>
   );

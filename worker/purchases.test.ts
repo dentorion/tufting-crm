@@ -3,7 +3,7 @@ import { act, buy, d, env, stretched } from "./testing";
 
 test("магазин: ссылка обязательна онлайн, материалы обязательны всегда", async () => {
   const shop = { name: "Лавка", platform: "offline", kinds: ["glue", "yarn"], comment: "Скидка по средам" };
-  expect((await act("shop.add", { ...shop, platform: "allegro" })).error).toBe("bad_url");
+  expect((await act("shop.add", { ...shop, platform: "site" })).error).toBe("bad_url");
   expect((await act("shop.add", { ...shop, kinds: [] })).error).toBe("choose_kinds");
   let s = await act("shop.add", shop);
   expect(s.shops[0]).toMatchObject({ url: "", kinds: "yarn,glue", comment: "Скидка по средам" });

@@ -8,9 +8,9 @@ import { LinkArrow } from "./LinkCard";
 import { sample } from "./sample";
 
 /** Каждая строка ведёт к закупкам своего материала. */
-export function MaterialCosts() {
+export function MaterialCosts({ className }: { className: string }) {
   return (
-    <Card className="@half:col-span-full @min-[46rem]:col-span-3">
+    <Card className={className}>
       <Title icon={Calculator}>{t("home.cost")}</Title>
       <table className="mt-3 w-full text-[13px] sm:text-sm">
         <thead>

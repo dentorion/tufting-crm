@@ -7,7 +7,7 @@ import { fileUrl, useApp } from "../../lib/api";
 import { day, daysUntil, grams, qty, size } from "../../lib/format";
 import { links, rugView } from "../../lib/links";
 import { rugsOf, stepName } from "../../lib/stock";
-import { Card, Muted } from "../../ui";
+import { Card, Muted, useParts } from "../../ui";
 
 /** Полотна, работа на которых закончилась, новые сверху. Адрес #more/archive/<полотно>/<ковёр> сразу раскрывает нужное и выделяет ковёр. */
 export function Archive({ path: [chosen, rugId] }: { path: string[] }) {
@@ -15,6 +15,7 @@ export function Archive({ path: [chosen, rugId] }: { path: string[] }) {
   const list = s.canvases
     .filter((c) => !isOnFrame(c))
     .sort((a, b) => (b.ended?.at ?? "").localeCompare(a.ended?.at ?? "") || b.number - a.number);
+  const { shown, more } = useParts(list, { opened: list.findIndex((c) => c.id === chosen) });
   if (!list.length)
     return (
       <Card>
@@ -23,9 +24,10 @@ export function Archive({ path: [chosen, rugId] }: { path: string[] }) {
     );
   return (
     <div className="max-w-4xl space-y-3">
-      {list.map((c) => (
+      {shown.map((c) => (
         <CanvasRecord key={c.id} canvas={c} chosen={c.id === chosen} rugId={rugId} />
       ))}
+      {more}
     </div>
   );
 }

@@ -3,7 +3,7 @@ import type { MaterialKind, RugStage } from "../../shared/domain";
 import type { State } from "../../shared/types";
 import { optExact } from "./format";
 import { RUG_VIEWS } from "./links";
-import { planLine, rugsAt, yarnProgress } from "./stock";
+import { knownYarns, planLine, rugsAt, yarnProgress } from "./stock";
 
 const line = (kind: MaterialKind, qty: number, min_qty: number, order_qty: number | null = null) =>
   planLine({ yarns: [], skeins: [], materials: [{ id: "m", kind, name: "М", qty }] } as unknown as State, {
@@ -35,6 +35,16 @@ test("пряжа в плане: нетронутый моток считаетс
   expect(have(skein(51))).toEqual([1, 0]);
   expect(have(skein(50, 50))).toEqual([1, 0]);
   expect(have(skein(100), skein(100), skein(100), skein(20), skein(58), skein(100, 100, "rug"))).toEqual([4, 1]);
+});
+
+test("убранная из списка пряжа остаётся в выборе, если есть мотки или окно открыли для неё", () => {
+  const s = {
+    yarns: ["listed", "gone", "left"].map((id) => ({ id, removed: id === "listed" ? 0 : 1 })),
+    skeins: [{ yarn_id: "left" }],
+  } as unknown as State;
+  const ids = (...also: string[]) => knownYarns(s, ...also).map((y) => y.id);
+  expect(ids()).toEqual(["listed", "left"]);
+  expect(ids("gone")).toEqual(["listed", "gone", "left"]);
 });
 
 test("клей-основа: план считает банки, начатая идёт за одну", () => {

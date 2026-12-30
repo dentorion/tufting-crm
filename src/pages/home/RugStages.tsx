@@ -22,9 +22,10 @@ type Step = {
 };
 
 /** Путь ковра слева направо: сколько ковров на каждом этапе. */
-export function RugStages() {
+export function RugStages({ className }: { className: string }) {
   const { s } = useApp();
-  const listed = rugsAt(s, "listed");
+  const listed = rugsAt(s, "listed"),
+    onCanvas = rugsAt(s, "tufting", "tufted").length;
   const sums: Partial<Record<RugView, Step["sum"]>> = {
     ready: { label: "home.sumOf", grosz: sample.inStockSum },
     listed: {
@@ -34,14 +35,14 @@ export function RugStages() {
     sold: { label: "home.sumOf", grosz: salesSum(rugsAt(s, "sold")) },
   };
   const listedNote = platformCounts(s)
-    .map(({ name, n }) => `${name ?? t("rug.noPlatform")} · ${n}`)
+    .map(({ name, n }) => `${name ?? t("rug.noPlatform")}\u00a0·\u00a0${n}`)
     .join(", ");
   const steps: Step[] = [
     {
       label: t("home.tufting"),
       icon: stageIcon.tufting,
-      count: rugsAt(s, "tufting", "tufted").length,
-      sum: { label: "home.costOf", grosz: sample.onCanvasCost },
+      count: onCanvas,
+      sum: { label: "home.costOf", grosz: onCanvas ? sample.onCanvasCost : 0 },
     },
     ...RUG_VIEWS.map((view) => ({
       label: stepName(s, view),
@@ -56,7 +57,7 @@ export function RugStages() {
   return (
     <section
       aria-label={t("stock.rugs")}
-      className="grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line sm:grid-cols-3 @half:col-span-full xl:grid-cols-6"
+      className={`grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line @half:grid-cols-3 @wide:grid-cols-6 ${className}`}
     >
       {steps.map((step) => (
         <StepCell key={step.label} {...step} />
@@ -88,7 +89,8 @@ function StepCell({ label, icon: Icon, count, sum, earned, note, href }: Step) {
       {note && <div className="mt-1 break-words text-xs text-muted">{note}</div>}
     </>
   );
-  const look = "bg-surface p-4 sm:p-5";
+  // Строки общие на весь ряд: числа стоят на одной высоте и под длинным названием этапа.
+  const look = "row-span-4 grid grid-rows-subgrid gap-y-0 bg-surface p-4 @half:p-5 @wide:p-4";
   // Рамка фокуса внутри: снаружи её срезает край блока.
   return href ? (
     <a href={href} className={`group transition -outline-offset-2! hover:bg-raised ${look}`}>

@@ -33,7 +33,7 @@ export function YarnStock() {
       .map((skein) => ({ skein, yarn })),
   );
   return (
-    <Card className="flex flex-col @half:col-span-full @min-[46rem]:col-span-3">
+    <Card className="flex flex-col">
       {/* Ссылка только стрелка: в блоке свои кнопки. */}
       <Title
         icon={Spool}
@@ -57,9 +57,7 @@ export function YarnStock() {
       {list.length ? (
         <SkeinGrid key={name} list={list} moreHref={lists[name].more} />
       ) : (
-        <div className="grid flex-1 place-items-center py-4 text-center">
-          <Muted>{t(lists[name].empty)}</Muted>
-        </div>
+        <Muted>{t(lists[name].empty)}</Muted>
       )}
     </Card>
   );

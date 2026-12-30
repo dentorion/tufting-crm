@@ -4,15 +4,14 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "start": "npm run db:local && vite build && set X_LOCAL_EXPLORER=false&& wrangler dev --ip 0.0.0.0 --port 8787 --persist-to \"%USERPROFILE%/tufting-data\"",
+    "start": "npm run db:local && vite build --outDir dist-live && set X_LOCAL_EXPLORER=false&& wrangler dev --assets dist-live --ip 0.0.0.0 --port 8787 --persist-to \"%USERPROFILE%/tufting-data\"",
     "dev": "vite",
-    "db:local": "wrangler d1 execute DB --local --yes --file schema.sql --persist-to \"%USERPROFILE%/tufting-data\"",
+    "db:local": "wrangler d1 execute DB --local --yes --file schema.sql --persist-to \"%USERPROFILE%/tufting-data\" && wrangler d1 execute DB --local --yes --file yarn.sql --persist-to \"%USERPROFILE%/tufting-data\"",
     "build": "tsc --noEmit && vite build",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
-    "demo:fill": "node demo/run.mjs fill",
-    "demo:clear": "node demo/run.mjs clear",
-    "format": "prettier --write \"{src,shared,worker,demo}/**/*.{ts,tsx,css}\""
+    "test:visual": "vite build && vitest run --config visual/vitest.config.ts",
+    "format": "prettier --write \"{src,shared,worker,visual}/**/*.{ts,tsx,css}\""
   },
   "dependencies": {
     "@fontsource-variable/onest": "^5.3.2",

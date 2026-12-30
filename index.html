@@ -14,7 +14,41 @@
     <title>%APP_NAME%</title>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root">
+      <!-- Видно, только если программа не загрузилась за несколько секунд: она заменяет это своим экраном. -->
+      <style>
+        .no-app {
+          max-width: 24rem;
+          margin: 20vh auto 0;
+          padding: 1.5rem;
+          text-align: center;
+          font:
+            16px/1.5 system-ui,
+            sans-serif;
+          opacity: 0;
+          animation: no-app 0s 5s forwards;
+        }
+        .no-app button {
+          min-height: 44px;
+          padding: 0 1.25rem;
+          border: 0;
+          border-radius: 12px;
+          background: #ff9a4d;
+          color: #1a1410;
+          font: inherit;
+          font-weight: 600;
+        }
+        @keyframes no-app {
+          to {
+            opacity: 1;
+          }
+        }
+      </style>
+      <div class="no-app" role="alert">
+        <p>Приложение не загрузилось. Проверь, что оно запущено на компьютере, и обнови страницу.</p>
+        <button type="button" onclick="location.reload()">Обновить</button>
+      </div>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

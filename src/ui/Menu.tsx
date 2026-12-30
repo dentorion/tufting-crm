@@ -3,6 +3,20 @@ import { useEffect, useRef, useState } from "react";
 
 export type MenuItem = { icon: LucideIcon; label: string; danger?: boolean; onClick: () => void };
 
+const SCREEN_GAP = 8;
+/** Раскрытое меню целиком на экране: не влезло вниз, открывается вверх, вышло за край, сдвигается. */
+function fitToScreen(list: HTMLDivElement | null) {
+  if (!list) return;
+  const { left, right, bottom } = list.getBoundingClientRect();
+  // На телефоне низ экрана занят меню приложения, на компьютере оно слева.
+  const navTop = document.querySelector("nav")?.getBoundingClientRect().top ?? 0;
+  const floor = navTop > window.innerHeight / 2 ? navTop : window.innerHeight;
+  if (bottom > floor - SCREEN_GAP) list.classList.add("bottom-full", "top-auto!", "mb-1");
+  const width = document.documentElement.clientWidth;
+  const shift = Math.max(SCREEN_GAP - left, 0) || Math.min(width - SCREEN_GAP - right, 0);
+  if (shift) list.style.translate = `${shift}px`;
+}
+
 /** Кнопка «⋯» с редкими действиями. Отступы внутрь, чтобы высокая кнопка не раздвигала строку с названием.
  *  Закрывается выбором, нажатием мимо и клавишей Esc. */
 export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
@@ -35,7 +49,10 @@ export function Menu({ label, items }: { label: string; items: MenuItem[] }) {
         <Ellipsis aria-hidden className="size-5" />
       </button>
       {open && (
-        <div className="absolute right-0 top-full z-20 mt-1 w-max max-w-[80vw] rounded-2xl border border-line bg-raised p-1.5 shadow-xl shadow-black/40">
+        <div
+          ref={fitToScreen}
+          className="absolute right-0 top-full z-20 mt-1 w-max max-w-[80vw] rounded-2xl border border-line bg-raised p-1.5 shadow-xl shadow-black/40"
+        >
           {items.map(({ icon: Icon, label: text, danger, onClick }) => (
             <button
               key={text}

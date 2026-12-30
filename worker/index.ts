@@ -1,13 +1,16 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
 import { MAX_LENGTH, USER_ICONS } from "../shared/domain";
+import { MAX_IMPORT_BYTES } from "../shared/exchange";
 import { sameName } from "../shared/names";
 import { actions } from "./actions";
 import { AppError, must } from "./errors";
+import { readExport } from "./export";
 import { homeOnly } from "./guard";
+import { addPurchases, checkImport, restore } from "./import";
 import { bad, type Input, oneOf, timeZone, title } from "./input";
 import { saveMockup } from "./mockup";
-import { readState } from "./state";
+import { readEvents, readState } from "./state";
 import { Tx } from "./tx";
 
 export type Bindings = { DB: D1Database; FILES: R2Bucket };
@@ -27,6 +30,15 @@ async function fields(c: Context<Env>): Promise<Input> {
 }
 
 app.get("/api/state", async (c) => c.json(await readState(c.env.DB)));
+
+/** История дальше последних событий: ?before=<номер самого старого из показанных>. */
+app.get("/api/events", async (c) => {
+  const before = Number(c.req.query("before"));
+  return Number.isInteger(before) ? c.json(await readEvents(c.env.DB, before)) : bad();
+});
+
+/** Все данные для экспорта: файл из них собирает экран. */
+app.get("/api/export", async (c) => c.json(await readExport(c.env.DB)));
 
 app.post("/api/users", async (c) => {
   const name = title((await fields(c)).name, MAX_LENGTH.userName);
@@ -56,17 +68,23 @@ app.post("/api/timezone", async (c) => {
 
 app.post("/api/icon", async (c) => saveOwn(c, "icon", oneOf((await fields(c)).icon, USER_ICONS)));
 
-/** Выполняет изменение от имени пользователя и отдаёт свежие данные. Повтор того же запроса ничего не меняет. */
-async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
+/** Кто прислал запрос. */
+async function sender(c: Context<Env>): Promise<string> {
   const user = await c.env.DB.prepare("SELECT id FROM users WHERE id = ?")
     .bind(c.req.header("x-user") ?? "")
     .first<{ id: string }>();
   must(user, "no_user");
+  return user.id;
+}
+
+/** Выполняет изменение от имени пользователя и отдаёт свежие данные. Повтор того же запроса ничего не меняет. */
+async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
+  const user = await sender(c);
   const requestId = c.req.header("x-request") ?? null;
   // Если кто-то записал раньше нас, номер события занят: перечитываем данные и пробуем снова.
   for (let attempt = 1; ; attempt++) {
     try {
-      const tx = await Tx.open(c.env.DB, user.id, requestId);
+      const tx = await Tx.open(c.env.DB, user, requestId);
       if (!(await tx.isRepeat())) await work(tx);
       return c.json(await readState(c.env.DB));
     } catch (e) {
@@ -83,6 +101,26 @@ app.post("/api/act/:type", async (c) => {
   if (type === "undo") return write(c, (tx) => tx.revertLast(p.seq));
   must(Object.hasOwn(actions, type), "not_found");
   return write(c, async (tx) => tx.commit(type, await actions[type](tx, p)));
+});
+
+const importFields = (c: Context<Env>) => {
+  must(Number(c.req.header("content-length") ?? 0) <= MAX_IMPORT_BYTES, "import_too_big");
+  return fields(c);
+};
+/** Что будет, если загрузить этот файл. Ничего не записывает. */
+app.post("/api/import/check", async (c) => c.json(await checkImport(c.env.DB, c.env.FILES, await importFields(c))));
+
+app.post("/api/import", async (c) => {
+  const doc = await importFields(c);
+  // Сначала полная проверка: она же отказывает чужим и неполным файлам.
+  const check = await checkImport(c.env.DB, c.env.FILES, doc);
+  if (check.scope === "purchases")
+    return write(c, async (tx) => {
+      const count = await addPurchases(tx, doc);
+      if (count) await tx.commit("import.purchases", { count });
+    });
+  await restore(c.env.DB, c.env.FILES, doc, await sender(c));
+  return c.json(await readState(c.env.DB));
 });
 
 app.post("/api/canvases/:id/mockup", async (c) => {

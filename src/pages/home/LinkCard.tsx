@@ -10,11 +10,11 @@ type Props = {
   href: string;
   /** Цветной контур: блок требует внимания. */
   accent?: boolean;
-  className: string;
+  className?: string;
   children: ReactNode;
 };
 /** Блок, который целиком ведёт в другой раздел. Кнопок внутри быть не должно. */
-export const LinkCard = ({ href, accent, className, children }: Props) => (
+export const LinkCard = ({ href, accent, className = "", children }: Props) => (
   <a
     href={href}
     className={`group flex flex-col rounded-3xl border ${accent ? "border-accent/70 hover:border-accent" : "border-line hover:border-muted"} bg-surface p-4 transition active:scale-[.98] sm:p-5 ${className}`}

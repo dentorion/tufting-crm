@@ -12,18 +12,22 @@ import { LinkArrow, LinkCard } from "./LinkCard";
 const RECENT_EVENTS_WIDE = 14;
 
 /** Последние действия. Целиком они в «Ещё → История». */
-export function RecentEvents() {
+export function RecentEvents({ className }: { className: string }) {
   const { s } = useApp();
   const recent = s.events.filter((e) => !e.undone && e.type !== "undo").slice(0, RECENT_EVENTS_WIDE);
   return (
-    <LinkCard href={links.history} className="@half:col-span-3 @wide:col-span-4">
+    <LinkCard href={links.history} className={className}>
       <Title icon={History} right={<LinkArrow />}>
         {t("home.recent")}
       </Title>
-      {!s.events.length && <Muted>{t("empty")}</Muted>}
+      {!recent.length && (
+        <div className="pt-4">
+          <Muted>{t("empty")}</Muted>
+        </div>
+      )}
       {/* В двух колонках высоту задают «Продажи». Строка, которой не хватило места, целиком уходит в соседнюю
           колонку за край и не видна. В одной колонке строк пять. */}
-      <div className="@half:relative @half:min-h-80 @half:flex-1">
+      <div className={recent.length ? "@half:relative @half:min-h-44 @half:flex-1" : ""}>
         <div className="*:w-full @max-half:[&>:nth-child(5)]:border-0 @max-half:[&>:nth-child(n+6)]:hidden @half:absolute @half:inset-0 @half:flex @half:flex-col @half:flex-wrap @half:content-start @half:overflow-hidden">
           {recent.map((e) => (
             <Row key={e.seq}>

@@ -4,7 +4,7 @@ import { act, buy, d, env, get, YARN } from "./testing";
 const material = (s: any, name: string) => s.materials.find((m: any) => m.name === name);
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
 /** Отмена возвращает всё, кроме самой истории. */
-const without = ({ events: _, ...s }: any) => s;
+const without = ({ events: _, events_total: __, ...s }: any) => s;
 async function undoRestores(before: any) {
   expect(without(await undo())).toEqual(without(before));
 }

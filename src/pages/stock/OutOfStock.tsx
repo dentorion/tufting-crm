@@ -3,10 +3,10 @@ import { useState } from "react";
 import type { Kind } from "../../../shared/domain";
 import type { Yarn } from "../../../shared/types";
 import { t } from "../../i18n";
-import { Button, ProductName, Row } from "../../ui";
+import { ProductName, SmallButton } from "../../ui";
 import { BuySheet } from "../buy/BuySheet";
-import { RecountMenu } from "./RecountMenu";
 import { RecountSheet } from "./RecountSheet";
+import { RecountButton, StockRow } from "./StockRow";
 
 type Props = { kind: Kind; items: { id: string; name: string; yarn?: Yarn }[] };
 /** То, чего на складе больше нет. Свёрнуто, чтобы не мешать имеющемуся, отсюда же можно купить снова или вернуть найденное. */
@@ -23,15 +23,22 @@ export function OutOfStock({ kind, items }: Props) {
           </summary>
           <div className="border-t border-line px-4 sm:px-5">
             {items.map(({ id, name, yarn }) => (
-              <Row key={id}>
-                <div className="min-w-0 flex-1">
-                  <ProductName name={name} yarn={yarn} />
-                </div>
-                <Button icon={ShoppingCart} aria-label={t("stock.buyItem", { name })} onClick={() => setBuying(id)}>
-                  {t("stock.buy")}
-                </Button>
-                <RecountMenu name={name} onRecount={() => setRecount(id)} />
-              </Row>
+              <StockRow
+                key={id}
+                title={<ProductName name={name} yarn={yarn} />}
+                buttons={
+                  <>
+                    <SmallButton
+                      iconOnly
+                      icon={ShoppingCart}
+                      text={t("stock.buy")}
+                      label={t("stock.buyItem", { name })}
+                      onClick={() => setBuying(id)}
+                    />
+                    <RecountButton name={name} onClick={() => setRecount(id)} />
+                  </>
+                }
+              />
             ))}
           </div>
         </details>

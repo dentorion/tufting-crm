@@ -21,14 +21,16 @@ import { useApp } from "../../lib/api";
 import { links, rugView } from "../../lib/links";
 import { Button, Card, IconTile, Muted, PageTitle, UserIcon } from "../../ui";
 import { Archive } from "./Archive";
-import { Export, Import, Reports } from "./Drafts";
+import { Export } from "./Export";
 import { History } from "./History";
+import { Import } from "./Import";
 import { IconPicker } from "./IconPicker";
 import { PalettePicker } from "./PalettePicker";
 import { Platforms } from "./lists/Platforms";
 import { Shops } from "./lists/Shops";
 import { Statuses } from "./lists/Statuses";
 import { YarnCatalog } from "./lists/YarnCatalog";
+import { Reports } from "./Reports";
 import { Zone } from "./Zone";
 
 type Section = {
@@ -40,6 +42,8 @@ type Section = {
   note?: Key;
   /** Куда вернуться, если сюда пришли не из «Ещё». */
   backTo?: (s: State, path: string[]) => string | undefined;
+  /** Внутренние экраны рисуют стрелку назад сами. Верхняя ссылка тогда всегда ведёт в «Ещё». */
+  ownBack?: boolean;
 };
 /** В архив пришли от ковра на складе: назад в его список. */
 function toRugList(s: State, [, rugId]: string[]) {
@@ -59,7 +63,7 @@ const groups = {
     shops: { icon: Store, Page: Shops, card: true },
     platforms: { icon: Megaphone, Page: Platforms, card: true, note: "set.platform.hint" },
     statuses: { icon: ListChecks, Page: Statuses, card: true, note: "set.status.hint" },
-    yarn: { icon: Spool, Page: YarnCatalog, card: true, note: "set.yarn.hint" },
+    yarn: { icon: Spool, Page: YarnCatalog, card: true, note: "set.yarn.hint", ownBack: true },
   },
   data: {
     import: { icon: Upload, Page: Import },
@@ -119,7 +123,7 @@ function GroupLinks({ group }: { group: Group }) {
   const names = Object.keys(groups[group]) as Name[];
   return (
     <nav aria-label={t(`more.group.${group}`)}>
-      <h2 className="mb-2 px-1 text-sm font-medium text-muted">{t(`more.group.${group}`)}</h2>
+      <h2 className="mb-3 px-1 text-[21px] font-medium leading-tight text-muted">{t(`more.group.${group}`)}</h2>
       <div className={`grid gap-3 ${columns[names.length]}`}>
         {names.map((name) => (
           <a
@@ -144,11 +148,11 @@ function GroupLinks({ group }: { group: Group }) {
 
 function SectionPage({ name, path }: { name: Name; path: string[] }) {
   const { s } = useApp();
-  const { icon, Page, card, note, backTo }: Section = sections[name];
+  const { icon, Page, card, note, backTo, ownBack }: Section = sections[name];
   const back = backTo?.(s, path);
   return (
     <div className="space-y-4">
-      {back ? <BackLink href={back} label={t("back")} /> : <SectionBack name={name} path={path} />}
+      {back ? <BackLink href={back} label={t("back")} /> : <SectionBack name={name} path={ownBack ? [] : path} />}
       <PageTitle icon={icon}>{t(`more.${name}`)}</PageTitle>
       {card ? (
         <Card className="max-w-3xl">

@@ -4,7 +4,7 @@ import { act, buy, d, env, get, reweigh, stretched, YARN } from "./testing";
 const NORWAY = { ...YARN, brand: "YarnArt", model: "Norway", color: "30", hex: "#111111" };
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
 /** Отмена возвращает всё, кроме самой истории. Порядок строк не важен. */
-const data = ({ events: _, ...s }: any) =>
+const data = ({ events: _, events_total: __, ...s }: any) =>
   Object.fromEntries(
     Object.entries(s).map(([k, v]) => [k, Array.isArray(v) ? v.map((x) => JSON.stringify(x)).sort() : v]),
   );

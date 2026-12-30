@@ -22,15 +22,18 @@ INSERT OR IGNORE INTO statuses (id, name, stage, system) VALUES
   ('shearing','На стрижке','shearing',1), ('ready','Готовые','ready',1), ('listed','В продаже','listed',1),
   ('sold','Проданные','sold',1);
 
--- Справочник пряжи: подсказывает фирму и модель при закупке.
+-- Справочник пряжи: подсказывает фирму и модель при закупке. Начальный список лежит в yarn.sql.
 CREATE TABLE IF NOT EXISTS brands (id TEXT PRIMARY KEY, name TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS models (id TEXT PRIMARY KEY, brand_id TEXT NOT NULL REFERENCES brands(id), name TEXT NOT NULL);
 
--- Одна пряжа = фирма + модель + цвет, двух одинаковых строк не бывает. skein_g и skein_m: моток из последней закупки,
--- их подставляем в новую. Настоящий вес лежит у каждого мотка в skeins.full_g.
+-- Известная пряжа, купленная и нет: наличие считается по skeins. Одна пряжа = фирма + модель + цвет, двух одинаковых
+-- строк не бывает. color: номер с этикетки, color_name: цвет словами. removed: убрана из списка, но на неё ссылаются
+-- закупки. skein_g и skein_m: моток из последней закупки, их подставляем в новую. Настоящий вес лежит у каждого мотка
+-- в skeins.full_g.
 CREATE TABLE IF NOT EXISTS yarns (
-  id TEXT PRIMARY KEY, brand TEXT NOT NULL, model TEXT NOT NULL, color TEXT NOT NULL, hex TEXT NOT NULL,
-  skein_g INTEGER NOT NULL, skein_m INTEGER NOT NULL
+  id TEXT PRIMARY KEY, brand TEXT NOT NULL, model TEXT NOT NULL, color TEXT NOT NULL,
+  color_name TEXT NOT NULL DEFAULT '', hex TEXT NOT NULL, skein_g INTEGER NOT NULL, skein_m INTEGER NOT NULL,
+  removed INTEGER NOT NULL DEFAULT 0
 );
 
 CREATE TABLE IF NOT EXISTS materials (
@@ -43,15 +46,16 @@ CREATE TABLE IF NOT EXISTS shops (
   kinds TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT ''
 );
 
+-- off_stock: закупка только для учёта цен, на склад из неё ничего не приходит.
 CREATE TABLE IF NOT EXISTS purchases (
-  id TEXT PRIMARY KEY, bought_on TEXT NOT NULL, shop_id TEXT REFERENCES shops(id)
+  id TEXT PRIMARY KEY, bought_on TEXT NOT NULL, shop_id TEXT REFERENCES shops(id), off_stock INTEGER NOT NULL DEFAULT 0
 );
 
--- Товары закупки: либо пряжа, либо материал. can_g: вес клея в одной банке без тары, тогда qty это число банок.
+-- Товары закупки: либо пряжа, либо материал. can_g: вес клея в одной банке без тары, тогда qty это число банок. skein_g: вес мотка пряжи.
 CREATE TABLE IF NOT EXISTS purchase_items (
   id TEXT PRIMARY KEY, purchase_id TEXT NOT NULL REFERENCES purchases(id), yarn_id TEXT REFERENCES yarns(id),
   material_id TEXT REFERENCES materials(id), qty INTEGER NOT NULL, total INTEGER NOT NULL,
-  can_g INTEGER
+  can_g INTEGER, skein_g INTEGER
 );
 CREATE INDEX IF NOT EXISTS purchase_items_purchase ON purchase_items(purchase_id);
 

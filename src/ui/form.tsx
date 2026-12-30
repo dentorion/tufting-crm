@@ -254,15 +254,22 @@ export function Chips<T extends string>({
   onChange,
   items,
   label,
+  spaced,
 }: {
   value: T;
   onChange: (v: T) => void;
   items: [T, string, LucideIcon?][];
   /** Что выбирают: для экранного диктора. */
   label?: string;
+  /** Кнопки чуть дальше друг от друга. */
+  spaced?: boolean;
 }) {
   return (
-    <div role="group" aria-label={label} className="grid grid-cols-2 gap-2 md:flex md:flex-wrap">
+    <div
+      role="group"
+      aria-label={label}
+      className={`grid grid-cols-2 md:flex md:flex-wrap ${spaced ? "gap-3" : "gap-2"}`}
+    >
       {items.map(([k, label, Icon]) => (
         <button
           type="button"
@@ -272,7 +279,7 @@ export function Chips<T extends string>({
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value ? "border-accent bg-tint font-semibold text-accent" : "border-line bg-surface"}`}
         >
           {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
-          {label}
+          <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{label}</span>
         </button>
       ))}
     </div>

@@ -22,6 +22,9 @@ export function text(v: unknown, max: number): string {
 }
 /** Название чего угодно: лишние пробелы и невидимые знаки убираем до записи. */
 export const title = (v: unknown, max: number): string => text(typeof v === "string" ? cleanName(v) : v, max);
+export const optionalTitle = (v: unknown, max: number): string => (v ? title(v, max) : "");
+/** Цвет вида #rrggbb. */
+export const hexColor = (v: unknown): string => (typeof v === "string" && /^#[0-9a-f]{6}$/i.test(v) ? v : bad());
 export const optionalText = (v: unknown, max: number): string => (v ? text(v, max) : "");
 
 /** Дата вида 2026-12-24. Date.parse молча превращает 31 февраля в 3 марта, поэтому сверяем обратно. */

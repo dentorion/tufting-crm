@@ -15,7 +15,7 @@ export function IconPicker() {
   };
   return (
     <div>
-      <div role="group" aria-label={t("icon.pick")} className="flex gap-2">
+      <div role="group" aria-label={t("icon.pick")} className="flex flex-wrap gap-2">
         {USER_ICONS.map((icon) => (
           <PickButton
             key={icon}

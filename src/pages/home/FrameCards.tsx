@@ -6,18 +6,20 @@ import { day } from "../../lib/format";
 import { links } from "../../lib/links";
 import { activeFrames, canvasOf, isGlued, rugsOf } from "../../lib/stock";
 
-/** Карточки всех рам. Сначала те, на которых идёт работа: от нового полотна к старому. */
-export function FrameCards() {
+/** Карточки всех рам. Сначала те, на которых идёт работа: от нового полотна к старому.
+ *  В ряду их не больше трёх, последние растягиваются до края. Две и четыре рамы стоят парами. */
+export function FrameCards({ className }: { className: string }) {
   const { s } = useApp();
   const cards = activeFrames(s)
     .map((frame) => ({ frame, canvas: canvasOf(s, frame) }))
     .sort((a, b) => (b.canvas?.number ?? 0) - (a.canvas?.number ?? 0));
-  // Два ряда на широком экране растянуты по высоте соседней колонки, поэтому картинка в них крупнее.
-  const tall = cards.length > 2 && cards.length <= 4;
+  const inPairs = cards.length === 2 || cards.length === 4;
   return (
-    <div className="grid h-full auto-rows-fr gap-2 @half:gap-4 @wide:grid-cols-2 @wide:*:last:odd:col-span-2">
+    <div
+      className={`flex flex-wrap gap-2 *:grow *:basis-full @half:gap-4 @half:*:basis-[calc(50%-0.5rem)] ${inPairs ? "" : "@wide:*:basis-[calc((100%-2rem)/3-0.1px)]"} ${className}`}
+    >
       {cards.map(({ frame, canvas }) => (
-        <FrameCard key={frame.id} frame={frame} canvas={canvas} rugs={rugsOf(s, canvas)} tall={tall} />
+        <FrameCard key={frame.id} frame={frame} canvas={canvas} rugs={rugsOf(s, canvas)} />
       ))}
       {!cards.length && (
         <a
@@ -40,13 +42,10 @@ function progress(canvas: Canvas, rugs: Rug[]): string {
 }
 
 /** Слева макет, рядом текст, справа стрелка. Нажимается вся. Цветная, если на раме есть полотно. */
-type FrameCardProps = { frame: Frame; canvas?: Canvas; rugs: Rug[]; tall: boolean };
-function FrameCard({ frame, canvas, rugs, tall }: FrameCardProps) {
+type FrameCardProps = { frame: Frame; canvas?: Canvas; rugs: Rug[] };
+function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
   const sub = canvas ? "text-on-brand" : "text-muted",
-    Placeholder = canvas ? ImageIcon : FrameIcon,
-    pictureSize = tall
-      ? "size-20 @half:size-16 @wide:size-24 @min-[63rem]:size-28"
-      : "size-20 @half:size-16 @wide:size-20";
+    Placeholder = canvas ? ImageIcon : FrameIcon;
   return (
     <a
       href={links.frame(frame.id)}
@@ -56,25 +55,22 @@ function FrameCard({ frame, canvas, rugs, tall }: FrameCardProps) {
         <img
           src={fileUrl(canvas.mockup)}
           alt={t("mockup.title")}
-          className={`${pictureSize} shrink-0 rounded-xl object-cover`}
+          className="size-20 shrink-0 rounded-xl object-cover"
         />
       ) : (
         <span
           aria-hidden
-          className={`grid ${pictureSize} shrink-0 place-items-center rounded-xl ${canvas ? "bg-on-brand/10" : "bg-raised text-muted"}`}
+          className={`grid size-20 shrink-0 place-items-center rounded-xl ${canvas ? "bg-on-brand/10" : "bg-raised text-muted"}`}
         >
           <Placeholder className="size-7" />
         </span>
       )}
       <span className="min-w-0 flex-1 space-y-0.5">
-        <span className="flex items-center gap-2 text-lg font-semibold leading-snug">
-          <FrameIcon aria-hidden className="size-[18px] shrink-0" />
-          <span className="truncate">{frame.name}</span>
-        </span>
-        <span className={`block truncate text-sm ${sub}`}>
+        <span className="block break-words text-lg font-semibold leading-snug">{frame.name}</span>
+        <span className={`block text-sm ${sub}`}>
           {canvas ? t("home.canvas", { n: canvas.number }) : t("home.free")}
         </span>
-        {canvas && <span className={`block truncate text-[13px] ${sub}`}>{progress(canvas, rugs)}</span>}
+        {canvas && <span className={`block text-[13px] ${sub}`}>{progress(canvas, rugs)}</span>}
       </span>
       <ArrowRight aria-hidden className="size-6 shrink-0 transition group-hover:translate-x-1" />
     </a>

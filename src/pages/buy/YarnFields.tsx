@@ -2,24 +2,27 @@ import { useState } from "react";
 import { MAX_LENGTH } from "../../../shared/domain";
 import type { Yarn } from "../../../shared/types";
 import { sameName } from "../../../shared/names";
+import { DEFAULT_HEX, sameYarn } from "../../../shared/yarn";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { Field, Note, Select } from "../../ui";
 
 /** Обычный моток: подставляем в новую пряжу, чтобы реже вводить. */
-const DEFAULT_SKEIN = { skein_g: 100, skein_m: 100, hex: "#d8c3a5" };
+const DEFAULT_SKEIN = { color_name: "", skein_g: 100, skein_m: 100, hex: DEFAULT_HEX };
 
 type Props = {
   /** Пряжа, описание которой правят. Без неё вводят новую. */
   yarn?: Yarn;
+  /** На какую пряжу похожа новая: подставляем её фирму и модель. */
+  like?: Yarn;
   /** Вес мотков в закупке, которую правят. */
   skein_g?: number | null;
 };
-/** Описание пряжи. Фирма и модель из справочника, цвета подсказываем те, что уже покупали. */
-export function YarnFields({ yarn, skein_g }: Props) {
+/** Описание пряжи. Фирма и модель из справочника, уже известный цвет узнаём по номеру. */
+export function YarnFields({ yarn, like: similar, skein_g }: Props) {
   const { s } = useApp();
   // Новую пряжу чаще докупают той же фирмы, что и в прошлый раз.
-  const like = yarn ?? s.yarns.at(-1);
+  const like = yarn ?? similar ?? s.yarns.at(-1);
   const modelsOf = (brand: string) => {
     const known = s.brands.find((b) => sameName(b.name, brand));
     return s.models.filter((m) => m.brand_id === known?.id).map((m) => m.name);
@@ -30,13 +33,14 @@ export function YarnFields({ yarn, skein_g }: Props) {
     [model, setModel] = useState(() => firstModel(brand)),
     [color, setColor] = useState(yarn?.color ?? ""),
     [skein, setSkein] = useState({ ...DEFAULT_SKEIN, ...yarn, ...(skein_g && { skein_g }) });
-  // При правке цвета не подсказываем: выбор другого цвета переименовал бы эту пряжу.
-  const bought = yarn ? [] : s.yarns.filter((y) => sameName(y.brand, brand) && sameName(y.model, model)),
-    known = bought.find((y) => sameName(y.color, color));
+  // При правке известную не ищем: это переименовало бы эту пряжу.
+  const findKnown = (text: string) =>
+    yarn ? undefined : s.yarns.find((y) => sameYarn(y, { brand, model, color: text }));
+  const known = findKnown(color);
 
   const pickColor = (text: string) => {
     setColor(text);
-    const found = bought.find((y) => sameName(y.color, text));
+    const found = findKnown(text);
     if (found) setSkein(found);
   };
   const pickBrand = (name: string) => {
@@ -64,29 +68,6 @@ export function YarnFields({ yarn, skein_g }: Props) {
           onPick={setModel}
         />
       </div>
-      {bought.length > 0 && (
-        <div role="group" aria-label={t("yarn.bought")} className="space-y-2 text-sm text-muted">
-          {t("yarn.bought")}
-          <div className="flex flex-wrap gap-2">
-            {bought.map((y) => (
-              <button
-                key={y.id}
-                type="button"
-                aria-pressed={y === known}
-                onClick={() => pickColor(y.color)}
-                className="flex min-h-11 max-w-full items-center gap-2 rounded-xl border border-line bg-raised px-3 font-medium text-ink transition hover:border-muted aria-pressed:border-accent aria-pressed:text-accent"
-              >
-                <span
-                  aria-hidden
-                  className="size-4 shrink-0 rounded border border-edge"
-                  style={{ background: y.hex }}
-                />
-                <span className="truncate">{y.color}</span>
-              </button>
-            ))}
-          </div>
-        </div>
-      )}
       <div className="grid grid-cols-[1fr_6.5rem] items-end gap-3">
         <Field
           label={t("yarn.color")}
@@ -104,6 +85,14 @@ export function YarnFields({ yarn, skein_g }: Props) {
           onChange={(e) => setSkein({ ...skein, hex: e.target.value })}
         />
       </div>
+      <Field
+        label={t("yarn.colorName")}
+        name="color_name"
+        required={false}
+        maxLength={MAX_LENGTH.name}
+        value={skein.color_name}
+        onChange={(e) => setSkein({ ...skein, color_name: e.target.value })}
+      />
       {/* key: у найденного цвета свои вес и длина. */}
       <div key={known?.id} className="grid grid-cols-2 gap-3">
         <Field label={t("yarn.skeinG")} name="skein_g" inputMode="numeric" defaultValue={skein.skein_g} />

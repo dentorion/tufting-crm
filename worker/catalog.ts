@@ -36,7 +36,7 @@ export async function catalogued(tx: Tx, { brand, model }: Names, isConfirmed: b
 }
 
 /** Цвет той же модели, который легко спутать с новым. Без подтверждения второй не заводим. */
-export function mustBeNewColor(yarns: Yarn[], added: Omit<Yarn, "id">, isConfirmed: boolean) {
+export function mustBeNewColor(yarns: Yarn[], added: Pick<Yarn, "brand" | "model" | "color">, isConfirmed: boolean) {
   const similar = yarns.find(
     (y) => sameYarn({ ...y, color: "" }, { ...added, color: "" }) && isSimilarName(y.color, added.color),
   );
@@ -62,5 +62,17 @@ export async function mergeYarn(tx: Tx, from: Yarn, to: Yarn) {
   // Минимум у пряжи один: остаётся больший.
   if (rule && other) await tx.remove("minimums", rule.min_qty > other.min_qty ? other.id : rule.id);
   if (rule && (!other || rule.min_qty > other.min_qty)) tx.update("minimums", rule, moved);
+  if (to.removed && !from.removed) tx.update("yarns", to, { removed: 0 });
   await tx.remove("yarns", from.id);
+}
+
+/** Убирает пряжу из списка. На которую ссылаются закупки, мотки или план, та остаётся в базе скрытой. */
+export async function forgetYarn(tx: Tx, yarn: Yarn) {
+  const isUsed = await tx.exists(
+    `SELECT 1 FROM purchase_items WHERE yarn_id = ?1 UNION ALL SELECT 1 FROM skeins WHERE yarn_id = ?1
+     UNION ALL SELECT 1 FROM minimums WHERE yarn_id = ?1`,
+    yarn.id,
+  );
+  if (isUsed) tx.update("yarns", yarn, { removed: 1 });
+  else await tx.remove("yarns", yarn.id);
 }

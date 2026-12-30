@@ -79,7 +79,7 @@ export function Sheet({
           </button>
         </div>
         <div
-          className="space-y-4 overflow-y-auto px-5 py-5"
+          className="scroll-area space-y-4 overflow-y-auto px-5 py-5"
           // Ошибка относится к прошлой попытке: как только что-то меняют, она уже неверна.
           onInput={() => setError("")}
           onClick={(e) => {

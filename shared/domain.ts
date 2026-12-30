@@ -8,8 +8,8 @@ export type Kind = (typeof KINDS)[number];
 
 export const SHOP_PLATFORMS = ["allegro", "aliexpress", "site", "offline", "other"] as const;
 export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
-/** У обычного магазина ссылки может не быть. */
-export const isShopLinkOptional = (platform: ShopPlatform) => platform === "offline" || platform === "other";
+/** У обычного магазина ссылки может не быть, а магазин на торговой площадке узнают и по названию. */
+export const isShopLinkOptional = (platform: ShopPlatform) => platform !== "site";
 
 /** Начатый моток, в котором столько граммов или меньше, для плана закупки не запас: на ковёр его не хватит. */
 export const PLAN_SCRAP_G = 50;

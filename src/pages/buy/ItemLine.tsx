@@ -1,15 +1,13 @@
 import type { ReactNode } from "react";
-import type { BoughtItem, PurchaseItem } from "../../../shared/types";
+import type { PurchaseItem } from "../../../shared/types";
 import { useApp } from "../../lib/api";
 import { qty, weight, zl } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { productOf } from "../../lib/stock";
 import { IconTile, Muted, ProductName } from "../../ui";
 
-export const itemsTotal = (items: PurchaseItem[]) => items.reduce((sum, i) => sum + i.total, 0);
-
 type Props = {
-  item: BoughtItem;
+  item: PurchaseItem;
   /** Приглушить: товар не того вида, который выбран в фильтре. */
   dim?: boolean;
   /** Кнопки справа. */

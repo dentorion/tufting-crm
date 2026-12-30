@@ -1,5 +1,5 @@
 import { GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
-import type { BoughtItem, Material, Yarn } from "../../../shared/types";
+import type { PurchaseItem, Material, Yarn } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { decimal, decimalZl, exact, grosz, num } from "../../lib/format";
 import { Field, Select } from "../../ui";
@@ -24,6 +24,7 @@ export function readItemFields(f: Record<string, string>, kind: Kind) {
           brand: f.brand,
           model: f.model,
           color: f.color,
+          color_name: f.color_name,
           hex: f.hex,
           skein_g: num(f.skein_g ?? ""),
           skein_m: num(f.skein_m ?? ""),
@@ -39,15 +40,28 @@ type Props = {
   isNew: boolean;
   /** Товар, описание которого правят вместе со строкой закупки. */
   yarn?: Yarn;
+  /** Пряжа, выбранная из списка: её описание известно, спрашиваем только вес мотка. */
+  chosen?: Yarn;
+  /** На какую пряжу похожа новая. */
+  like?: Yarn;
   material?: Material;
   /** Строка закупки, которую правят: её количество и сумма. */
-  old: BoughtItem | null;
+  old: PurchaseItem | null;
 };
-export function ItemFields({ kind, isNew, yarn, material, old }: Props) {
+export function ItemFields({ kind, isNew, yarn, chosen, like, material, old }: Props) {
   const isYarn = kind === "yarn";
   return (
     <div className="space-y-4">
-      {isYarn && (isNew || yarn) && <YarnFields yarn={yarn} skein_g={old?.skein_g} />}
+      {isYarn && (isNew || yarn) && <YarnFields yarn={yarn} like={like} skein_g={old?.skein_g} />}
+      {isYarn && !isNew && !yarn && (
+        <Field
+          key={chosen?.id}
+          label={t("yarn.skeinG")}
+          name="skein_g"
+          inputMode="numeric"
+          defaultValue={chosen?.skein_g}
+        />
+      )}
       {!isYarn && (isNew || material) && (
         <Field
           label={t("f.name")}
@@ -62,7 +76,7 @@ export function ItemFields({ kind, isNew, yarn, material, old }: Props) {
 }
 
 /** Количество и сумма. Ткань покупают размером, а правят уже площадью: размеров в базе нет. */
-function AmountFields({ kind, old }: { kind: Kind; old: BoughtItem | null }) {
+function AmountFields({ kind, old }: { kind: Kind; old: PurchaseItem | null }) {
   const total = (
     <Field
       label={t("f.total")}

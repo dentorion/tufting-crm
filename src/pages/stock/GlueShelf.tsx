@@ -4,8 +4,9 @@ import { useApp } from "../../lib/api";
 import { grams, pieces, weight } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { cansOf, inStock, newCanGroups, openCans, outOfStock } from "../../lib/stock";
-import { Card, IconTile, Muted, Row } from "../../ui";
+import { Card, Muted } from "../../ui";
 import { OutOfStock } from "./OutOfStock";
+import { StockRow } from "./StockRow";
 import { useStockSheets } from "./useStockSheets";
 
 /** Клей-основа: сколько банок и граммов есть, какие банки начаты. */
@@ -21,19 +22,10 @@ export function GlueShelf() {
         {list.map((m) => {
           const cans = cansOf(s, m.id);
           return (
-            <Row key={m.id}>
-              <IconTile icon={kindIcon.glue} />
-              <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-2">
-                <div className="min-w-44 flex-1 break-words font-medium">
-                  {m.name}
-                  <div className="text-lg font-bold">
-                    {t("glue.stock", { n: pieces(cans.length), g: grams(m.qty) })}
-                  </div>
-                  <CanList cans={cans} />
-                </div>
-                <div className="flex items-center gap-2">{buttons(m)}</div>
-              </div>
-            </Row>
+            <StockRow key={m.id} icon={kindIcon.glue} title={m.name} buttons={buttons(m)}>
+              <div className="text-lg font-bold">{t("glue.stock", { n: pieces(cans.length), g: grams(m.qty) })}</div>
+              <CanList cans={cans} />
+            </StockRow>
           );
         })}
       </Card>

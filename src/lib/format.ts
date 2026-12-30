@@ -34,6 +34,9 @@ export function qty(kind: Kind, n: number): string {
 /** Сколько израсходовано: пряжу и клей-основу считаем в граммах, а не в мотках и банках. */
 export const usedQty = (kind: Kind, n: number) => (isWeighed(kind) ? grams(n) : qty(kind, n));
 
+/** Сколько купили, для цен: клей в килограммах, потому что банки бывают разные. */
+export const boughtAmount = (kind: Kind, n: number) => (kind === "glue" ? weight(n) : qty(kind, n));
+
 /** Знак разницы перед числом без знака. */
 export const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
 
