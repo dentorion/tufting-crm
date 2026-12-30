@@ -97,6 +97,9 @@ export const lastUndoable = (s: State) => s.events.find((e) => e.can_undo && !e.
 
 /** День списания. У списания в работе своей даты нет, есть момент: день считаем в поясе человека, как и показываем. */
 export const writeOffDay = (w: WriteOff) => w.date ?? today(new Date(w.at));
+/** Ковры, которые оставили себе, и кто их списал. */
+export const homeRugs = (s: State) =>
+  s.home_uses.map((use) => ({ ...use, rug: s.rugs.find((r) => r.id === use.rug_id)! }));
 
 /** Списания по действиям: из одного действия может прийти несколько материалов. Порядок остаётся. */
 export const writeOffRecords = (list: WriteOff[]): WriteOff[][] => [
@@ -194,11 +197,13 @@ export const salesSum = (sold: Rug[]) => sold.reduce((sum, r) => sum + r.sold_pr
 
 /** Название основного этапа: его можно поменять в «Ещё → Статусы ковра». */
 export const stepName = (s: State, step: RugStep) => s.statuses.find((x) => x.id === step)!.name;
+/** Почему ковёр списан: оставили себе или испорчен. */
+export const scrappedName = (rug: Pick<Rug, "home_on">) => t(rug.home_on ? "archive.home" : "archive.scrapped");
 /** Этап ковра словами: свой статус, если он есть. */
 export function rugStepName(s: State, rug: Rug): string {
   const step = stepOf(rug),
     own = s.statuses.find((x) => x.id === rug.status_id)?.name;
-  return own ?? (step === "scrapped" ? t("archive.scrapped") : stepName(s, step));
+  return own ?? (step === "scrapped" ? scrappedName(rug) : stepName(s, step));
 }
 /** Свои статусы этапа. */
 export const ownStatuses = (s: State, step: RugStep) => s.statuses.filter((x) => x.stage === step && !x.system);

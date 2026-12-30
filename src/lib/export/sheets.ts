@@ -102,6 +102,8 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ]),
       ["giftedOn", (r) => r.giftedOn, "date"],
       ["giftComment", (r) => r.giftComment],
+      ["homeOn", (r) => r.homeOn, "date"],
+      ["homeComment", (r) => r.homeComment],
       ["mockup", (r) => yesNo(r.hasMockup)],
     ]);
   const canvasList = (name: Key, isOnFrame: boolean) => {

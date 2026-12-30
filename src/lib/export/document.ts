@@ -25,6 +25,7 @@ import {
   isWhole,
   openCans,
   productOf,
+  scrappedName,
   shelfSkeins,
   STOCK_KINDS,
   stepName,
@@ -112,16 +113,16 @@ export function stock(s: State) {
   return [...yarns, ...materials];
 }
 
-const rugStageName = (s: State, stage: ReturnType<typeof stepOf>) =>
-  stage === "scrapped" ? t("archive.scrapped") : stepName(s, stage);
+const rugStageName = (s: State, stage: ReturnType<typeof stepOf>, rug: Pick<Rug, "home_on">) =>
+  stage === "scrapped" ? scrappedName(rug) : stepName(s, stage);
 /** Когда ковёр попал на каждый этап, по порядку. Идём от нынешнего состояния назад: в записях для отмены лежат прежние значения. */
 function stageHistory(s: State, rug: Rug, changes: RowChange[]) {
   const found: { stage: ReturnType<typeof stepOf>; stageName: string; at: string }[] = [];
-  let now = { stage: rug.stage, listed: rug.listed };
+  let now = { stage: rug.stage, listed: rug.listed, home_on: rug.home_on };
   for (const { at, before } of changes) {
-    const was = before && { stage: before.stage ?? now.stage, listed: before.listed ?? now.listed },
+    const was = before && { ...now, ...before },
       stage = stepOf(now);
-    if (!was || stepOf(was) !== stage) found.unshift({ stage, stageName: rugStageName(s, stage), at });
+    if (!was || stepOf(was) !== stage) found.unshift({ stage, stageName: rugStageName(s, stage, now), at });
     if (!was) break;
     now = was;
   }
@@ -142,7 +143,7 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
       widthCm: r.width_cm,
       lengthCm: r.length_cm,
       stage,
-      stageName: rugStageName(s, stage),
+      stageName: rugStageName(s, stage, r),
       /** Свой статус внутри этапа. */
       statusId: r.status_id,
       statusName: s.statuses.find((x) => x.id === r.status_id)?.name ?? null,
@@ -162,6 +163,9 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
       hasMockup: !!canvas?.mockup,
       giftedOn: r.gifted_on,
       giftComment: text(r.gift_comment),
+      /** День есть, если ковёр списали для домашнего использования. */
+      homeOn: r.home_on,
+      homeComment: text(r.home_comment),
       /** Площадки и цены. Действуют на этапе listed, в остальное время это прошлые. */
       listings: s.listings
         .filter((x) => x.rug_id === r.id)

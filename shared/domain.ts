@@ -51,7 +51,7 @@ export const stepOf = (rug: { stage: RugStage; listed: number }): RugStep | "scr
 /** Ковёр стригут или его ещё только собираются стричь. */
 export const isShearing = (rug: { stage: RugStage }) => rug.stage === "wait_shear" || rug.stage === "shearing";
 
-/** Ковра больше нет: продан, подарен или списан. */
+/** Ковра больше нет: продан, подарен или списан, в том числе для дома. */
 export const isGone = (rug: { stage: RugStage }) => ["sold", "gifted", "scrapped"].includes(rug.stage);
 
 /** Ковёр готов или уже ушёл: продан, подарен. */

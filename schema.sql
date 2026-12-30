@@ -91,6 +91,8 @@ CREATE TABLE IF NOT EXISTS rugs (
   list_price INTEGER, -- не используется, цены лежат в listings. Нужно, чтобы отменялись старые записи истории
   status_id TEXT REFERENCES statuses(id), -- свой статус внутри этапа
   gifted_on TEXT, gift_comment TEXT NOT NULL DEFAULT '', -- только у подаренного, дату могут и не помнить
+  -- Ковёр оставили себе: этап scrapped и день, когда забрали. У испорченного дня нет.
+  home_on TEXT, home_comment TEXT NOT NULL DEFAULT '',
   CHECK (canvas_id IS NULL OR width_cm IS NOT NULL), CHECK ((width_cm IS NULL) = (length_cm IS NULL))
 );
 

@@ -1,13 +1,13 @@
-import { FilterX, Hand, List, Package, PackageMinus, Spool } from "lucide-react";
+import { FilterX, Hand, House, List, Package, PackageMinus, Spool, Undo2 } from "lucide-react";
 import { useState } from "react";
 import type { Kind } from "../../../shared/domain";
-import type { WriteOff } from "../../../shared/types";
+import type { Rug, WriteOff } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, usedQty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { isInPeriod } from "../../lib/period";
-import { BUY_KINDS, productOf, writeOffDay, writeOffRecords } from "../../lib/stock";
+import { BUY_KINDS, homeRugs, productOf, writeOffDay, writeOffRecords } from "../../lib/stock";
 import { isManual, reasonText } from "../../lib/writeoffs";
 import {
   Button,
@@ -23,9 +23,14 @@ import {
   Title,
   useParts,
 } from "../../ui";
+import { HomeReturnSheet } from "./HomeSheet";
 import { WriteOffSheet } from "./WriteOffSheet";
 
 type Source = "all" | "auto" | "manual";
+/** Строка журнала: материалы одного действия или ковёр, который оставили себе. */
+type Entry = { seq: number; day: string; isManual: boolean } & (
+  { items: WriteOff[]; rug?: undefined } | { rug: Rug; user: string }
+);
 
 /** Вкладка «Списания»: весь расход со склада, ручной и в работе. */
 export function WriteOffs() {
@@ -33,17 +38,22 @@ export function WriteOffs() {
   const [source, setSource] = useState<Source>("all"),
     [kind, setKind] = useState<Kind | "">(""),
     [period, setPeriod] = useState(""),
-    [open, setOpen] = useState(false);
-  const found = s.writeoffs.filter(
-    (w) => (!kind || productOf(s, w).kind === kind) && isInPeriod(writeOffDay(w), period),
-  );
-  const records = writeOffRecords(found).sort(
-    ([a], [b]) => writeOffDay(b).localeCompare(writeOffDay(a)) || b.seq - a.seq,
-  );
-  const lists: Record<Source, WriteOff[][]> = {
-    all: records,
-    auto: records.filter(([w]) => !isManual(w)),
-    manual: records.filter(([w]) => isManual(w)),
+    [open, setOpen] = useState(false),
+    [returning, setReturning] = useState<Rug | null>(null);
+  const found = s.writeoffs.filter((w) => !kind || productOf(s, w).kind === kind),
+    materials = writeOffRecords(found).map((items): Entry => {
+      const [w] = items;
+      return { seq: w.seq, day: writeOffDay(w), isManual: isManual(w), items };
+    }),
+    rugs = homeRugs(s).map(({ rug, seq, user }): Entry => ({ seq, day: rug.home_on!, isManual: true, rug, user }));
+  // Ковёр не материал: когда выбран вид материала, его в списке нет.
+  const entries = [...materials, ...(kind ? [] : rugs)]
+    .filter((x) => isInPeriod(x.day, period))
+    .sort((a, b) => b.day.localeCompare(a.day) || b.seq - a.seq);
+  const lists: Record<Source, Entry[]> = {
+    all: entries,
+    auto: entries.filter((x) => !x.isManual),
+    manual: entries.filter((x) => x.isManual),
   };
   const list = lists[source],
     name = (k: Source) => t("off.count", { name: t(`off.${k}`), n: lists[k].length });
@@ -83,14 +93,22 @@ export function WriteOffs() {
             <option value="">{t("off.allKinds")}</option>
             <KindOptions kinds={BUY_KINDS} />
           </Select>
-          <PeriodFilter days={s.writeoffs.map(writeOffDay)} value={period} onChange={setPeriod} />
+          <PeriodFilter
+            days={[...s.writeoffs.map(writeOffDay), ...rugs.map((x) => x.day)]}
+            value={period}
+            onChange={setPeriod}
+          />
         </div>
       </div>
       <Card>
         <Title icon={PackageMinus}>{t("off.title")}</Title>
-        {shown.map((items) => (
-          <WriteOffRow key={items[0].seq} items={items} />
-        ))}
+        {shown.map((x) =>
+          x.rug ? (
+            <HomeRow key={x.rug.id} rug={x.rug} user={x.user} onReturn={() => setReturning(x.rug)} />
+          ) : (
+            <WriteOffRow key={x.seq} items={x.items} />
+          ),
+        )}
         {!list.length && (
           <div className="mt-3 space-y-3">
             <Muted>{t(isFiltered ? "filter.none" : "off.none")}</Muted>
@@ -107,7 +125,31 @@ export function WriteOffs() {
         </div>
       </Card>
       {open && <WriteOffSheet onClose={() => setOpen(false)} />}
+      {returning && <HomeReturnSheet rug={returning} onClose={() => setReturning(null)} />}
     </div>
+  );
+}
+
+const ManualMark = () => (
+  <span className="rounded-md bg-tint px-1.5 py-0.5 font-medium text-accent">{t("off.manual")}</span>
+);
+
+/** Ковёр, который оставили себе. */
+function HomeRow({ rug, user, onReturn }: { rug: Rug; user: string; onReturn: () => void }) {
+  return (
+    <Row>
+      <IconTile icon={House} tone="accent" />
+      <div className="min-w-0 flex-1 space-y-1 break-words">
+        <div>{rug.name}</div>
+        <div className="text-sm">{[t("archive.home"), rug.home_comment].filter(Boolean).join(": ")}</div>
+        <div className="text-xs text-muted">
+          {day(rug.home_on!)} · {user} · <ManualMark />
+        </div>
+      </div>
+      <Button icon={Undo2} onClick={onReturn}>
+        {t("home.return")}
+      </Button>
+    </Row>
   );
 }
 
@@ -136,12 +178,7 @@ function WriteOffRow({ items }: { items: WriteOff[] }) {
         })}
         {isOneReason && <div className="text-sm">{reasons[0]}</div>}
         <div className="text-xs text-muted">
-          {day(w.date ?? w.at)} · {w.user} ·{" "}
-          {manual ? (
-            <span className="rounded-md bg-tint px-1.5 py-0.5 font-medium text-accent">{t("off.manual")}</span>
-          ) : (
-            t("off.auto")
-          )}
+          {day(w.date ?? w.at)} · {w.user} · {manual ? <ManualMark /> : t("off.auto")}
         </div>
       </div>
     </Row>

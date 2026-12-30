@@ -6,7 +6,7 @@ import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
 import { day, daysUntil, grams, qty, size } from "../../lib/format";
 import { links, rugView } from "../../lib/links";
-import { rugsOf, stepName } from "../../lib/stock";
+import { rugsOf, scrappedName, stepName } from "../../lib/stock";
 import { Card, Muted, useParts } from "../../ui";
 
 /** Полотна, работа на которых закончилась, новые сверху. Адрес #more/archive/<полотно>/<ковёр> сразу раскрывает нужное и выделяет ковёр. */
@@ -139,7 +139,7 @@ function RugLine({ rug, chosen }: { rug: Rug; chosen: boolean }) {
         </span>
       </span>
       <span className="text-right text-sm font-medium">
-        {step === "scrapped" ? t("archive.scrapped") : (own ?? stepName(s, step))}
+        {step === "scrapped" ? scrappedName(rug) : (own ?? stepName(s, step))}
       </span>
     </>
   );

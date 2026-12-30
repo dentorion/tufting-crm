@@ -95,6 +95,9 @@ export type RugRow = {
   status_id: string | null;
   gifted_on: string | null;
   gift_comment: string;
+  /** Когда оставили себе. Этап у такого ковра scrapped: он списан и в подсчётах не участвует. */
+  home_on: string | null;
+  home_comment: string;
 };
 /** Ковёр выставлен на площадке за эту цену. Действует, пока у ковра стоит listed. null: площадку или цену не указали. */
 export type Listing = { id: string; rug_id: string; platform_id: string | null; price: number | null };
@@ -226,6 +229,9 @@ export type WriteOff = {
   qty: number;
 };
 
+/** Кто и каким действием забрал ковёр домой. День и комментарий лежат в самом ковре. */
+type HomeUse = { rug_id: string; seq: number; user: string };
+
 /** Всё, что нужно экранам. Сервер отдаёт это целиком после каждого действия. */
 export type State = {
   users: User[];
@@ -248,6 +254,7 @@ export type State = {
   minimums: Minimum[];
   rug_norms: RugNorm[];
   writeoffs: WriteOff[];
+  home_uses: HomeUse[];
   /** Последние события. Старые отдаёт /api/events. */
   events: HistoryEvent[];
   /** Сколько событий всего. */

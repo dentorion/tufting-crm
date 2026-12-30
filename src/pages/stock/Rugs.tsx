@@ -3,6 +3,7 @@ import {
   FilterX,
   Gift,
   Grid2x2,
+  House,
   PackageCheck,
   PackageX,
   Pencil,
@@ -51,6 +52,7 @@ import {
 import { EditRugSheet, RemoveRugSheet } from "../frame/RugForms";
 import { EntrySheet } from "./EntrySheet";
 import { EditGiftSheet, GiftSheet } from "./GiftSheet";
+import { HomeSheet } from "./HomeSheet";
 import { ListingSheet } from "./ListingSheet";
 import { BackingSheet, SpoilSheet } from "./RugSheets";
 import { EditSaleSheet, ReturnSheet, SellSheet } from "./SaleSheets";
@@ -65,6 +67,7 @@ const sheets = {
   edit: EditRugSheet,
   gift: GiftSheet,
   giftEdit: EditGiftSheet,
+  home: HomeSheet,
   remove: RemoveRugSheet,
 };
 type SheetName = keyof typeof sheets;
@@ -243,6 +246,7 @@ function RugTools({ rug: r, view, onRun, onOpen }: RugActionsProps) {
     view === "listed" && { icon: Store, label: t("rug.relist"), onClick: () => onOpen("listing") },
     view === "listed" && { icon: Undo2, label: t("rug.unlist"), onClick: () => onRun("rug.unlist") },
     r.stage === "ready" && { icon: Gift, label: t("gift.do"), onClick: () => onOpen("gift") },
+    view === "ready" && { icon: House, label: t("archive.home"), onClick: () => onOpen("home") },
     { icon: Pencil, label: t("rug.edit"), onClick: () => onOpen("edit") },
     shearing && { icon: Trash2, label: t("spoil.menu"), danger: true, onClick: () => onOpen("spoil") },
     isEntered(r) && { icon: Trash2, label: t("rug.remove"), danger: true, onClick: () => onOpen("remove") },

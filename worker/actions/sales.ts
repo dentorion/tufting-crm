@@ -1,4 +1,4 @@
-import { ENTRY_STEPS, MAX_LENGTH } from "../../shared/domain";
+import { ENTRY_STEPS, MAX_LENGTH, stepOf } from "../../shared/domain";
 import type { Listing, RugRow, Sale, SaleChange } from "../../shared/types";
 import { must } from "../errors";
 import { bad, date, type Input, int, oneOf, optionalInt, optionalText } from "../input";
@@ -133,6 +133,22 @@ export const saleActions = {
     const rug = await tx.get("rugs", p.rug_id);
     must(rug.stage === "gifted", "wrong_stage");
     tx.update("rugs", rug, giftInput(p));
+    return { rug: rug.name };
+  },
+
+  /** Готовый ковёр оставили себе: он списан, но его расход и реклама остаются. Номер ковра в событии нужен журналу списаний. */
+  async "rug.home"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(stepOf(rug) === "ready", "wrong_stage");
+    const home = { home_on: date(p.date), home_comment: optionalText(p.comment, MAX_LENGTH.comment) };
+    moveRug(tx, rug, { stage: "scrapped", ...home, ...(await lastBacking(tx, p, rug)) });
+    return { rug: rug.name, rug_id: rug.id };
+  },
+
+  async "home.return"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(rug.home_on, "wrong_stage");
+    moveRug(tx, rug, { stage: "ready", home_on: null, home_comment: "" });
     return { rug: rug.name };
   },
 

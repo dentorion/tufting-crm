@@ -97,6 +97,11 @@ const STATE = {
          FROM yarn_usage y JOIN skeins s ON s.id = y.skein_id GROUP BY y.seq, s.yarn_id, y.rug_id
        ) w JOIN events e ON e.seq = w.seq JOIN users u ON u.id = e.user_id
        ORDER BY w.seq DESC`),
+  // Ковёр могли вернуть и забрать снова: действует последнее неотменённое списание.
+  home_uses: query<Item<"home_uses">>(`SELECT r.id AS rug_id, MAX(e.seq) AS seq, u.name AS user
+       FROM rugs r JOIN events e ON e.type = 'rug.home' AND e.undone = 0 AND json_extract(e.data, '$.rug_id') = r.id
+         JOIN users u ON u.id = e.user_id
+       WHERE r.home_on IS NOT NULL GROUP BY r.id`),
   // Когда и чем закончилась работа на полотнах. Номер полотна не повторяется.
   ends: query<
     CanvasEnd & { number: number | null }
@@ -131,6 +136,7 @@ export async function readState(db: D1Database): Promise<State> {
     models,
     glue_cans,
     writeoffs,
+    home_uses,
     ends,
     counts,
   } = await readAll(db, STATE);
@@ -157,6 +163,7 @@ export async function readState(db: D1Database): Promise<State> {
     brands: brands.sort(byName),
     models: models.sort(byName),
     writeoffs,
+    home_uses,
     events: events.map(toEvent),
     events_total: counts[0].total,
   };

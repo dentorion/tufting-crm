@@ -9,6 +9,7 @@ import {
   Gift,
   Grid2x2,
   Hourglass,
+  House,
   Image as ImageIcon,
   Layers,
   Link,
@@ -110,6 +111,8 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "rug.enter": Plus,
   "rug.gift": Gift,
   "gift.edit": Pencil,
+  "rug.home": House,
+  "home.return": Undo2,
 
   "rug.status": Tag,
   "ad.add": Megaphone,

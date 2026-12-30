@@ -25,7 +25,7 @@ async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRo
   return { has_backing: 1, scrap_backing: scrap ? 1 : 0, backed_at: new Date().toISOString() };
 }
 
-/** Вопрос о ткани, когда ковёр уходит: продан или подарен. */
+/** Вопрос о ткани, когда ковёр уходит: продан, подарен или остаётся дома. */
 export async function lastBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
   if (!mustAnswerBacking(rug)) return {};
   must(typeof p.has_backing === "boolean", "choose_backing");

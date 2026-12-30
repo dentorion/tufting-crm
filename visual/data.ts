@@ -77,6 +77,9 @@ export async function fill() {
   const size = { width_cm: 80, length_cm: 80 };
   s = await make("rug.enter", { step: "gifted", name: "Без даты и размера", comment: "другу" });
   s = await make("rug.enter", { step: "gifted", name: "Очень длинное название подаренного ковра", ...size, date: d });
+  s = await make("rug.enter", { step: "listed", name: `${LONG} дома`, places: [] });
+  s = await make("rug.unlist", { rug_id: rug(`${LONG} дома`).id });
+  s = await make("rug.home", { rug_id: rug(`${LONG} дома`).id, date: d, comment: LONG });
   s = await make("rug.enter", { step: "listed", name: "Без цены", places: [] });
   s = await make("skein.take", { rug_id: rug("Кот").id, skein_ids: s.skeins.slice(0, 4).map((k: any) => k.id) });
 
