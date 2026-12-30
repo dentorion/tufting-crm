@@ -1,39 +1,45 @@
-import { MAX_LENGTH } from "../../shared/domain";
+import { ENTRY_STEPS, MAX_LENGTH } from "../../shared/domain";
 import type { Listing, RugRow, Sale, SaleChange } from "../../shared/types";
 import { must } from "../errors";
-import { bad, date, type Input, int, optionalInt, optionalText } from "../input";
+import { bad, date, type Input, int, oneOf, optionalInt, optionalText } from "../input";
 import type { Tx } from "../tx";
 import { moveRug } from "../workshop";
-import { glueBacking } from "./rugs";
+import { enteredInput, lastBacking } from "./rugs";
 import { addPlatform } from "./settings";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 const MAX_PLATFORMS = 50;
 
-async function activePlatform(tx: Tx, id: unknown): Promise<string> {
+export async function activePlatform(tx: Tx, id: unknown): Promise<string> {
   const platform = await tx.get("platforms", id);
   must(!platform.removed, "not_found");
   return platform.id;
 }
 
-/** Площадки с ценами из окна. Если площадок ещё нет, заводим первую. */
-async function placesInput(tx: Tx, rug: RugRow, p: Input, old: Listing[]): Promise<Place[]> {
-  if (p.new_platform) return [{ ...(await addPlatform(tx, p.new_platform)), price: int(p.price, 0) }];
-  must(Array.isArray(p.places) && p.places.length, "choose_platform");
+type ListedRug = Pick<RugRow, "id" | "name" | "listed">;
+/** Площадки с ценами из окна: можно без цены, без площадки и без обеих. Если площадок ещё нет, заводим первую. */
+async function placesInput(tx: Tx, rug: ListedRug, p: Input, old: Listing[]): Promise<Place[]> {
+  if (p.new_platform) return [{ ...(await addPlatform(tx, p.new_platform)), price: optionalInt(p.price, 0) }];
+  if (!Array.isArray(p.places)) return bad();
   const places: Place[] = [];
   for (const x of p.places.slice(0, MAX_PLATFORMS)) {
+    if (x?.platform_id === null) {
+      if (p.places.length > 1) bad();
+      const price = optionalInt(x.price, 0);
+      return price === null ? [] : [{ id: null, name: "", price }];
+    }
     const platform = await tx.get("platforms", x?.platform_id);
     if (places.some((y) => y.id === platform.id)) bad();
     // Площадку убрали из списка, а ковёр на ней уже стоит: такую оставить можно.
     must(!platform.removed || (rug.listed && old.some((y) => y.platform_id === platform.id)), "not_found");
-    places.push({ id: platform.id, name: platform.name, price: int(x.price, 0) });
+    places.push({ id: platform.id, name: platform.name, price: optionalInt(x.price, 0) });
   }
   return places;
 }
-type Place = { id: string; name: string; price: number };
+type Place = { id: string | null; name: string; price: number | null };
 
 /** Записывает, где и за сколько выставлен ковёр. Возвращает подробности для истории. */
-async function saveListings(tx: Tx, rug: RugRow, p: Input) {
+async function saveListings(tx: Tx, rug: ListedRug, p: Input) {
   const old = await tx.all("listings", { rug_id: rug.id });
   const places = await placesInput(tx, rug, p, old);
   for (const x of old) if (!places.some((y) => y.id === x.platform_id)) await tx.remove("listings", x.id);
@@ -42,9 +48,9 @@ async function saveListings(tx: Tx, rug: RugRow, p: Input) {
     if (!known) tx.insert("listings", { rug_id: rug.id, platform_id: id, price });
     else if (known.price !== price) tx.update("listings", known, { price });
   }
-  const { price } = places[0];
+  const price = places[0]?.price ?? null;
   return places.every((x) => x.price === price)
-    ? { rug: rug.name, price, platforms: places.map((x) => x.name).join(", ") }
+    ? { rug: rug.name, price: price ?? undefined, platforms: places.map((x) => x.name).join(", ") }
     : { rug: rug.name, prices: places.map(({ name, price }) => ({ name, price })) };
 }
 
@@ -61,7 +67,28 @@ async function saleInput(tx: Tx, p: Input, old?: Sale) {
   };
 }
 
-export const saleActions: Actions = {
+const giftInput = (p: Input) => ({
+  gifted_on: p.date ? date(p.date) : null,
+  gift_comment: optionalText(p.comment, MAX_LENGTH.comment),
+});
+
+export const saleActions = {
+  /** Ковёр, который сделали до приложения: сразу на склад, без рамы, полотна и расхода. */
+  async "rug.enter"(tx, p) {
+    const step = oneOf(p.step, ENTRY_STEPS),
+      isListed = step === "listed",
+      row = enteredInput(p);
+    const id = tx.insert("rugs", {
+      ...{ canvas_id: null, ...row, stage: isListed ? "ready" : step, listed: isListed ? 1 : 0 },
+      ...(step === "gifted" && giftInput(p)),
+    });
+    if (isListed) return { ...(await saveListings(tx, { id, name: row.name, listed: 0 }, p)), step };
+    if (step === "gifted") return { rug: row.name, step };
+    const sale = await saleInput(tx, p);
+    tx.insert("sales", { rug_id: id, ...sale });
+    return { rug: row.name, step, price: sale.price };
+  },
+
   async "rug.list"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
     must(rug.stage === "ready" && !rug.listed, "wrong_stage");
@@ -88,12 +115,25 @@ export const saleActions: Actions = {
   async "rug.sell"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
     must(rug.stage === "ready", "wrong_stage");
-    must(rug.has_backing || typeof p.has_backing === "boolean", "choose_backing");
-    const backed = !rug.has_backing && p.has_backing === true ? await glueBacking(tx, p, rug) : {};
+    const backed = await lastBacking(tx, p, rug);
     const sale = await saleInput(tx, p);
     tx.insert("sales", { rug_id: rug.id, ...sale });
     moveRug(tx, rug, { stage: "sold", listed: 0, ...backed });
     return { rug: rug.name, price: sale.price };
+  },
+
+  async "rug.gift"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(rug.stage === "ready", "wrong_stage");
+    moveRug(tx, rug, { stage: "gifted", listed: 0, ...giftInput(p), ...(await lastBacking(tx, p, rug)) });
+    return { rug: rug.name };
+  },
+
+  async "gift.edit"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(rug.stage === "gifted", "wrong_stage");
+    tx.update("rugs", rug, giftInput(p));
+    return { rug: rug.name };
   },
 
   /** Исправление продажи. Возвращённую не трогаем: она уже закрыта. */
@@ -133,4 +173,4 @@ export const saleActions: Actions = {
     moveRug(tx, rug, { stage: "ready" });
     return { rug: rug.name, price: sale.price };
   },
-};
+} satisfies ActionGroup;

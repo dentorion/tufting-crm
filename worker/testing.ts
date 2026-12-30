@@ -1,3 +1,4 @@
+import { averagePrice } from "../shared/prices";
 // Общая часть серверных тестов: чистая база в памяти и короткие вызовы. Рабочую базу тесты не трогают.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll } from "vitest";
@@ -13,12 +14,12 @@ beforeAll(async () => {
   const proxy = await getPlatformProxy({ persist: false });
   ({ env, dispose } = proxy);
   await runSql("schema.sql");
-  const res = await app.request(
-    "/api/users",
-    { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name: "Тест" }) },
-    env,
+  user = "test";
+  await env.DB.batch(
+    ["DELETE FROM users", "INSERT INTO users (id, name, icon) VALUES ('test', 'Тест', 'man')"].map((x) =>
+      env.DB.prepare(x),
+    ),
   );
-  user = ((await res.json()) as any).users[0].id;
 });
 afterAll(() => dispose());
 
@@ -98,4 +99,10 @@ export async function reweigh(skein_id: string, weight_g: number) {
   const { yarn_id, full_g } = k;
   if (k.weight_g < full_g) return recount({ yarn_id }, {}, { [skein_id]: weight_g });
   return recount({ yarn_id }, { whole: [{ full_g, was: 1, now: 0 }], added: weight_g ? [weight_g] : [] });
+}
+
+/** Средняя цена 100 г пряжи в целых грошах, как её видно на экране. */
+export function yarnPrice(s: any): number | null {
+  const price = averagePrice(s, "yarn");
+  return price === null ? null : Math.round(price);
 }

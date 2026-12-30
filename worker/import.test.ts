@@ -32,6 +32,12 @@ test("«Всё» восстанавливает базу один в один, �
   await act("stock.writeoff", { kind: "backing", material_id: id, qty: 5000, reason: "scraps", date: d });
   saved = await exported();
   expect(saved.restore.moves.length).toBeGreaterThan(5);
+  expect(saved.rugNorms).toContainEqual({
+    kind: "backing",
+    kindName: "Антискользящая ткань",
+    quantity: 0.64,
+    unit: "m2",
+  });
 
   await buy({ ...YARN, qty: 2, total: 100 });
   const check = await send("import/check", saved);
@@ -60,6 +66,16 @@ test("в пустую базу: человек с тем же именем не 
     expect(now.restore[t], t).toEqual(was.restore[t]);
   for (const part of ["stock", "rugs", "sales", "purchases", "canvases"])
     expect(JSON.stringify(now[part]).toLowerCase(), part).toEqual(JSON.stringify(was[part]).toLowerCase());
+});
+
+test("в файле ещё нет расхода на ковёр: загружается, расход не задан", async () => {
+  const doc = structuredClone(saved);
+  delete doc.restore.rug_norms;
+  delete doc.restore.ads;
+  const s = await send("import", doc, "new");
+  expect(s.error).toBeUndefined();
+  expect(s.rug_norms).toEqual([]);
+  expect(s.ads).toEqual([]);
 });
 
 test("испорченный файл ничего не меняет и называет место", async () => {
@@ -124,4 +140,16 @@ test("«Закупки» добавляют недостающее без скл
 
   doc.purchases[0].items[0].yarnId = "нет";
   expect((await send("import", doc, "new")).error).toBe("import_broken");
+});
+
+test("имя сменили после выгрузки: человек узнаётся по номеру, а в другой базе по иконке", async () => {
+  for (const id of [user, "другой"]) {
+    await wipe();
+    await env.DB.prepare("INSERT INTO users (id, name, icon) VALUES (?, 'Новое имя', 'man'), ('now', 'Я', 'woman')")
+      .bind(id)
+      .run();
+    const s = await send("import", saved, "now");
+    expect(s.users.map((u: any) => u.id).sort()).toEqual([id, "now"].sort());
+    expect(new Set(s.events.slice(1).map((e: any) => e.user))).toEqual(new Set(["Новое имя"]));
+  }
 });

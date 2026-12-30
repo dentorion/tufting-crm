@@ -7,7 +7,7 @@ export const setTimeZone = (zone: string | null) => {
   timeZone = zone ?? undefined;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
+export const DAY_MS = 24 * 60 * 60 * 1000;
 const fraction = new Intl.NumberFormat(lang, { maximumFractionDigits: 2 });
 const money = new Intl.NumberFormat(lang, {
   style: "currency",
@@ -23,7 +23,9 @@ export const grams = (n: number) => t("unit.g", { n });
 export const weight = (g: number) =>
   g < GRAMS_PER_KG ? grams(g) : t("unit.kg", { n: fraction.format(g / GRAMS_PER_KG) });
 export const pieces = (n: number) => t("unit.pcs", { n });
-export const size = (x: { width_cm: number; length_cm: number }) => t("unit.size", { w: x.width_cm, l: x.length_cm });
+/** «80 × 80 см». Размера не знаем: пусто. */
+export const size = (x: { width_cm: number | null; length_cm: number | null }) =>
+  x.width_cm === null || x.length_cm === null ? "" : t("unit.size", { w: x.width_cm, l: x.length_cm });
 
 /** Количество на складе в единицах, понятных человеку. */
 export function qty(kind: Kind, n: number): string {

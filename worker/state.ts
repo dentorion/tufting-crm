@@ -1,5 +1,14 @@
 import type { D1Database } from "@cloudflare/workers-types";
-import type { CanvasEnd, CanvasRow, EventData, HistoryEvent, PurchaseItem, PurchaseRow, State } from "../shared/types";
+import type {
+  CanvasEnd,
+  CanvasRow,
+  EventData,
+  EventsPage,
+  HistoryEvent,
+  PurchaseItem,
+  PurchaseRow,
+  State,
+} from "../shared/types";
 import { byName } from "../shared/names";
 
 // Сколько последних событий отдаём экранам. Всё остальное остаётся в базе. Закупки и списания отдаём все: их фильтруют на экране.
@@ -11,48 +20,75 @@ const selectEvents = (where = "") =>
 type EventRow = Omit<HistoryEvent, "data"> & { data: string };
 const toEvent = (e: EventRow): HistoryEvent => ({ ...e, data: JSON.parse(e.data) as EventData });
 
-/** События старше указанного, новые сверху. */
-export async function readEvents(db: D1Database, before: number): Promise<HistoryEvent[]> {
-  const { results } = await db.prepare(selectEvents("WHERE e.seq < ?")).bind(before).all<EventRow>();
-  return results.map(toEvent);
+/** События человека user за время от from до to старше before, новые сверху. Чего нет, то не ограничивает. */
+export async function readEvents(
+  db: D1Database,
+  { from, to, user, before }: { from?: string; to?: string; user?: string; before?: number },
+): Promise<EventsPage> {
+  const found = "(?1 IS NULL OR at >= ?1) AND (?2 IS NULL OR at < ?2) AND (?3 IS NULL OR user_id = ?3)",
+    values = [from ?? null, to ?? null, user || null];
+  const [events, [{ total }]] = await Promise.all([
+    db
+      .prepare(selectEvents(`WHERE ${found} AND (?4 IS NULL OR e.seq < ?4)`))
+      .bind(...values, before ?? null)
+      .all<EventRow>(),
+    db
+      .prepare(`SELECT COUNT(*) AS total FROM events WHERE ${found}`)
+      .bind(...values)
+      .all<{ total: number }>(),
+  ]).then((answers) => [answers[0].results, answers[1].results] as const);
+  return { events: events.map(toEvent), total };
 }
 
-/** Всё, что показывают экраны, одним снимком базы. */
-export async function readState(db: D1Database): Promise<State> {
-  const rows = await db.batch<unknown>(
-    [
-      "SELECT * FROM users",
-      "SELECT * FROM yarns ORDER BY rowid",
-      `SELECT id, yarn_id, full_g, weight_g, state, rug_id FROM skeins
-       WHERE state <> 'used' ORDER BY weight_g = full_g, weight_g`,
-      `SELECT m.*, COALESCE(SUM(v.qty),0) AS qty FROM materials m LEFT JOIN moves v ON v.material_id = m.id
-       GROUP BY m.id`,
-      "SELECT * FROM shops",
-      "SELECT * FROM purchases ORDER BY bought_on DESC, rowid DESC",
-      `SELECT c.*, COALESCE((SELECT -SUM(v.qty) FROM moves v JOIN materials m ON m.id = v.material_id
+/** Запрос и тип его строк. Самого поля row в работе нет, оно только помнит тип. */
+type Query<Row> = { sql: string; row?: Row };
+const query = <Row>(sql: string): Query<Row> => ({ sql });
+type Rows<Q> = { [K in keyof Q]: Q[K] extends Query<infer Row> ? Row[] : never };
+
+/** Выполняет запросы одним снимком базы. Ответы под теми же именами. */
+async function readAll<Q extends Record<string, Query<unknown>>>(db: D1Database, queries: Q): Promise<Rows<Q>> {
+  const names = Object.keys(queries),
+    answers = await db.batch<unknown>(names.map((name) => db.prepare(queries[name].sql)));
+  return Object.fromEntries(names.map((name, i) => [name, answers[i].results])) as Rows<Q>;
+}
+
+type Item<K extends keyof State> = State[K] extends (infer T)[] ? T : never;
+const STATE = {
+  users: query<Item<"users">>("SELECT * FROM users"),
+  yarns: query<Item<"yarns">>("SELECT * FROM yarns ORDER BY rowid"),
+  skeins: query<Item<"skeins">>(`SELECT id, yarn_id, full_g, weight_g, state, rug_id FROM skeins
+       WHERE state <> 'used' ORDER BY weight_g = full_g, weight_g`),
+  materials: query<
+    Item<"materials">
+  >(`SELECT m.*, COALESCE(SUM(v.qty),0) AS qty FROM materials m LEFT JOIN moves v ON v.material_id = m.id
+       GROUP BY m.id`),
+  shops: query<Item<"shops">>("SELECT * FROM shops"),
+  purchases: query<PurchaseRow>("SELECT * FROM purchases ORDER BY bought_on DESC, rowid DESC"),
+  canvases: query<
+    CanvasRow & { glue_g: number }
+  >(`SELECT c.*, COALESCE((SELECT -SUM(v.qty) FROM moves v JOIN materials m ON m.id = v.material_id
            WHERE v.canvas_id = c.id AND m.kind = 'glue'),0) AS glue_g
-       FROM canvases c ORDER BY c.number DESC`,
-      `SELECT r.*, sl.price AS sold_price, sl.sold_on,
+       FROM canvases c ORDER BY c.number DESC`),
+  rugs: query<Item<"rugs">>(`SELECT r.*, sl.price AS sold_price, sl.sold_on,
          COALESCE((SELECT SUM(grams) FROM yarn_usage WHERE rug_id = r.id),0) AS yarn_g,
          COALESCE((SELECT SUM(cost) FROM yarn_usage WHERE rug_id = r.id),0)
            - COALESCE((SELECT SUM(cost) FROM moves WHERE rug_id = r.id),0) AS cost
-       FROM rugs r LEFT JOIN sales sl ON sl.rug_id = r.id AND sl.returned_on IS NULL ORDER BY r.rowid`,
-      selectEvents(),
-      "SELECT * FROM frames",
-      "SELECT * FROM purchase_items ORDER BY rowid",
-      // Закупки с нулевой ценой (то, что уже лежало на складе) среднюю не занижают.
-      `SELECT ROUND(SUM(total) * 100.0 / SUM(qty * skein_g)) AS price
-       FROM purchase_items WHERE yarn_id IS NOT NULL AND total > 0`,
-      "SELECT * FROM sales ORDER BY COALESCE(returned_on, sold_on) DESC, rowid DESC",
-      "SELECT * FROM listings ORDER BY rowid",
-      "SELECT * FROM minimums ORDER BY rowid",
-      "SELECT * FROM platforms ORDER BY rowid",
-      "SELECT * FROM statuses ORDER BY sort, rowid",
-      "SELECT * FROM brands",
-      "SELECT * FROM models",
-      "SELECT * FROM glue_cans WHERE left_g > 0 ORDER BY tare_g IS NULL, rowid",
-      // Журнал списаний: мотки одного цвета, списанные одним действием, идут одной строкой.
-      `SELECT w.*, e.at, u.name AS user, e.type, json_extract(e.data, '$.date') AS date,
+       FROM rugs r LEFT JOIN sales sl ON sl.rug_id = r.id AND sl.returned_on IS NULL ORDER BY r.rowid`),
+  events: query<EventRow>(selectEvents()),
+  frames: query<Item<"frames">>("SELECT * FROM frames"),
+  items: query<PurchaseItem>("SELECT * FROM purchase_items ORDER BY rowid"),
+  sales: query<Item<"sales">>("SELECT * FROM sales ORDER BY COALESCE(returned_on, sold_on) DESC, rowid DESC"),
+  listings: query<Item<"listings">>("SELECT * FROM listings ORDER BY rowid"),
+  ads: query<Item<"ads">>("SELECT * FROM ads ORDER BY date DESC, rowid DESC"),
+  minimums: query<Item<"minimums">>("SELECT * FROM minimums ORDER BY rowid"),
+  rug_norms: query<Item<"rug_norms">>("SELECT * FROM rug_norms"),
+  platforms: query<Item<"platforms">>("SELECT * FROM platforms ORDER BY rowid"),
+  statuses: query<Item<"statuses">>("SELECT * FROM statuses ORDER BY sort, rowid"),
+  brands: query<Item<"brands">>("SELECT * FROM brands"),
+  models: query<Item<"models">>("SELECT * FROM models"),
+  glue_cans: query<Item<"glue_cans">>("SELECT * FROM glue_cans WHERE left_g > 0 ORDER BY tare_g IS NULL, rowid"),
+  // Журнал списаний: мотки одного цвета, списанные одним действием, идут одной строкой.
+  writeoffs: query<Item<"writeoffs">>(`SELECT w.*, e.at, u.name AS user, e.type, json_extract(e.data, '$.date') AS date,
          json_extract(e.data, '$.reason') AS reason, COALESCE(json_extract(e.data, '$.comment'), '') AS comment
        FROM (
          SELECT id, seq, material_id, NULL AS yarn_id, -qty AS qty, canvas_id, rug_id FROM moves WHERE qty < 0
@@ -60,16 +96,19 @@ export async function readState(db: D1Database): Promise<State> {
          SELECT MIN(y.id), y.seq, NULL, s.yarn_id, SUM(y.grams), NULL, y.rug_id
          FROM yarn_usage y JOIN skeins s ON s.id = y.skein_id GROUP BY y.seq, s.yarn_id, y.rug_id
        ) w JOIN events e ON e.seq = w.seq JOIN users u ON u.id = e.user_id
-       ORDER BY w.seq DESC`,
-      // Когда и чем закончилась работа на полотнах. Номер полотна не повторяется.
-      `SELECT json_extract(e.data, '$.number') AS number, e.type, e.at, u.name AS user
+       ORDER BY w.seq DESC`),
+  // Когда и чем закончилась работа на полотнах. Номер полотна не повторяется.
+  ends: query<
+    CanvasEnd & { number: number | null }
+  >(`SELECT json_extract(e.data, '$.number') AS number, e.type, e.at, u.name AS user
        FROM events e JOIN users u ON u.id = e.user_id
-       WHERE e.type IN ('canvas.unframe','canvas.tear','frame.remove') AND e.undone = 0`,
-      "SELECT COUNT(*) AS total FROM events",
-    ].map((sql) => db.prepare(sql)),
-  );
-  // Порядок тот же, что у запросов выше.
-  const [
+       WHERE e.type IN ('canvas.unframe','canvas.tear','frame.remove') AND e.undone = 0`),
+  counts: query<{ total: number }>("SELECT COUNT(*) AS total FROM events"),
+};
+
+/** Всё, что показывают экраны. */
+export async function readState(db: D1Database): Promise<State> {
+  const {
     users,
     yarns,
     skeins,
@@ -81,10 +120,11 @@ export async function readState(db: D1Database): Promise<State> {
     events,
     frames,
     items,
-    [yarnPrice],
     sales,
     listings,
+    ads,
     minimums,
+    rug_norms,
     platforms,
     statuses,
     brands,
@@ -92,35 +132,10 @@ export async function readState(db: D1Database): Promise<State> {
     glue_cans,
     writeoffs,
     ends,
-    [eventCount],
-  ] = rows.map((r) => r.results) as [
-    State["users"],
-    State["yarns"],
-    State["skeins"],
-    State["materials"],
-    State["shops"],
-    PurchaseRow[],
-    (CanvasRow & { glue_g: number })[],
-    State["rugs"],
-    EventRow[],
-    State["frames"],
-    PurchaseItem[],
-    [{ price: number | null }],
-    State["sales"],
-    State["listings"],
-    State["minimums"],
-    State["platforms"],
-    State["statuses"],
-    State["brands"],
-    State["models"],
-    State["glue_cans"],
-    State["writeoffs"],
-    (CanvasEnd & { number: number | null })[],
-    [{ total: number }],
-  ];
+    counts,
+  } = await readAll(db, STATE);
   const endOf = new Map(ends.map(({ number, ...end }) => [number, end]));
   return {
-    yarn_price_100g: yarnPrice.price,
     // По алфавиту сортируем здесь: SQLite ставит строчную кириллицу после всех заглавных.
     users: users.sort(byName),
     frames: frames.sort(byName),
@@ -134,13 +149,15 @@ export async function readState(db: D1Database): Promise<State> {
     rugs,
     listings,
     sales,
+    ads,
     minimums,
+    rug_norms,
     platforms,
     statuses,
     brands: brands.sort(byName),
     models: models.sort(byName),
     writeoffs,
     events: events.map(toEvent),
-    events_total: eventCount.total,
+    events_total: counts[0].total,
   };
 }

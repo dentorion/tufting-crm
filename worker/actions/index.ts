@@ -1,5 +1,7 @@
+import { adActions } from "./ads";
 import { canvasActions } from "./canvases";
 import { frameActions } from "./frames";
+import { normActions } from "./norms";
 import { planActions } from "./plan";
 import { purchaseActions } from "./purchases";
 import { rugActions } from "./rugs";
@@ -18,6 +20,8 @@ export const actions: Actions = {
   ...canvasActions,
   ...rugActions,
   ...saleActions,
+  ...adActions,
   ...planActions,
+  ...normActions,
   ...settingsActions,
 };

@@ -2,12 +2,12 @@ import { type KeyboardEvent, type PointerEvent, useState } from "react";
 import { GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import type { PricedKind, PriceLine, PricePoint } from "../../../shared/prices";
 import { lang, t } from "../../i18n";
-import { monthTicks, priceTicks, yearStarts } from "../../lib/axis";
 import { boughtAmount, day, zl } from "../../lib/format";
-import { yearOf } from "../../lib/period";
+import { chartScale } from "./chartScale";
+import { DateAxis } from "./DateAxis";
 
-/** Уже этой доли ширины подпись года не помещается. */
-const MIN_YEAR_WIDTH = 12;
+/** Все точки ниже этого места: подсказка помещается над ними. Иначе она встаёт снизу. */
+const TIP_HEIGHT = 45;
 
 /** Линия товара в легенде и подсказке. */
 export const LineKey = ({ color }: { color: string }) => (
@@ -29,29 +29,13 @@ type Props = {
 };
 /** Линии цен по настоящему времени. SVG растягивается по ширине, поэтому точки и подписи лежат поверх него обычными блоками. */
 export function PriceChart({ kind, lines, colorOf, brandsOn }: Props) {
-  const all = lines.flatMap((l) => l.points),
-    dates = [...new Set(all.map((p) => p.date))].sort(),
-    [first, last] = [dates[0], dates.at(-1)!];
+  const scale = chartScale(lines),
+    { dates, last, ticks, x, y, newYears } = scale;
   /** Номер даты, для которой открыта подсказка. */
   const [active, setActive] = useState<number | null>(null);
   // Период могли поменять, пока подсказка открыта.
   const index = active === null ? null : Math.min(active, dates.length - 1),
     shown = index === null ? null : dates[index];
-
-  const prices = all.map((p) => p.price),
-    ticks = priceTicks(Math.min(...prices), Math.max(...prices)),
-    [low, high] = [ticks[0], ticks.at(-1)!];
-  const time = Date.parse(last) - Date.parse(first);
-  /** Место на диаграмме в процентах. */
-  const x = (date: string) => (time ? ((Date.parse(date) - Date.parse(first)) / time) * 100 : 50),
-    y = (price: number) => ((high - price) / (high - low)) * 100;
-  const newYears = yearStarts(first, last),
-    /** Участки годов. Пусто, если всё внутри одного года. */
-    years = newYears.length
-      ? [first, ...newYears].map((d, i) => ({ year: yearOf(d), from: x(d), to: x(newYears[i] ?? last) }))
-      : [];
-  const months = monthTicks(first, last),
-    dateLabels = years.length ? [] : months.length ? months : [...new Set([first, last])];
 
   const rowsAt = (date: string) =>
     lines.flatMap((l) =>
@@ -148,31 +132,13 @@ export function PriceChart({ kind, lines, colorOf, brandsOn }: Props) {
               colorOf={colorOf}
               left={x(shown)}
               // Подсказка встаёт там, где нет самих точек.
-              below={Math.min(...rowsAt(shown).map((p) => y(p.price))) < 45}
+              below={Math.min(...rowsAt(shown).map((p) => y(p.price))) < TIP_HEIGHT}
             />
           )}
         </div>
       </div>
       <div />
-      <div aria-hidden className="relative mx-2 mt-2 h-4">
-        {years
-          .filter((s) => s.to - s.from >= MIN_YEAR_WIDTH)
-          .map((s) => (
-            <span key={s.year} className="absolute -translate-x-1/2" style={{ left: `${(s.from + s.to) / 2}%` }}>
-              {s.year}
-            </span>
-          ))}
-        {dateLabels.map((d) => (
-          <span
-            key={d}
-            className="absolute whitespace-nowrap"
-            // У левого края подпись начинается от точки, у правого заканчивается на ней, поэтому за край не выходит.
-            style={{ left: `${x(d)}%`, translate: `-${months.length ? Math.max(50, x(d) > 90 ? 100 : 50) : x(d)}%` }}
-          >
-            {months.length ? `${d.slice(5, 7)}.${d.slice(0, 4)}` : day(d)}
-          </span>
-        ))}
-      </div>
+      <DateAxis {...scale} />
     </div>
   );
 }

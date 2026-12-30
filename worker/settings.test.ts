@@ -90,18 +90,14 @@ async function setOwn(path: string, body: object, id = user): Promise<any> {
   return (await app.request(`/api/${path}`, { method: "POST", headers, body: JSON.stringify(body) }, env)).json();
 }
 
-test("пояс и иконка: у каждого свои, чужое значение не сохраняется, в историю не попадают", async () => {
-  let s = await setOwn("users", { name: "Второй" });
-  const other = s.users.find((u: any) => u.name === "Второй").id,
-    own = (id: string) => s.users.find((u: any) => u.id === id),
+test("пояс: у каждого свой, чужое значение не сохраняется, в историю не попадает", async () => {
+  await env.DB.prepare("INSERT INTO users (id, name, icon) VALUES ('second', 'Второй', 'woman')").run();
+  let s = await setOwn("timezone", { timezone: "Europe/Warsaw" });
+  const own = (id: string) => s.users.find((u: any) => u.id === id),
     events = s.events.length;
-  expect((await setOwn("icon", { icon: "cat" })).error).toBe("bad_input");
   expect((await setOwn("timezone", { timezone: "Mars/Base" })).error).toBe("bad_input");
-  expect((await setOwn("icon", { icon: "man" }, "unknown")).error).toBe("no_user");
-  await setOwn("icon", { icon: "woman" });
-  s = await setOwn("timezone", { timezone: "Europe/Warsaw" });
-  expect(own(user)).toMatchObject({ icon: "woman", timezone: "Europe/Warsaw" });
-  expect(own(other)).toMatchObject({ icon: null, timezone: null });
+  expect((await setOwn("timezone", { timezone: null }, "unknown")).error).toBe("no_user");
+  expect([own(user).timezone, own("second").timezone]).toEqual(["Europe/Warsaw", null]);
   s = await setOwn("timezone", { timezone: null });
   expect(own(user).timezone).toBeNull();
   expect(s.events).toHaveLength(events);

@@ -4,7 +4,7 @@ import { must } from "../errors";
 import { type Input, int, title } from "../input";
 import type { Tx } from "../tx";
 import { activeFrame, canvasOnFrame, rugsOf } from "../workshop";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 const MAX_WIDTH_CM = 2_000;
 const MAX_LENGTH_CM = 5_000;
@@ -24,7 +24,7 @@ async function frameInput(tx: Tx, p: Input, ownId = "") {
   return row;
 }
 
-export const frameActions: Actions = {
+export const frameActions = {
   async "frame.add"(tx, p) {
     const row = await frameInput(tx, p);
     tx.insert("frames", row);
@@ -52,4 +52,4 @@ export const frameActions: Actions = {
     tx.update("frames", frame, { removed: 1 });
     return { name: frame.name, ...(canvas && { number: canvas.number }) };
   },
-};
+} satisfies ActionGroup;

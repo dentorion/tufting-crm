@@ -4,10 +4,10 @@ import type { Canvas, Rug } from "../../shared/types";
 import { BUY_KINDS, STOCK_KINDS } from "./stock";
 
 /** Этапы, у которых есть свой список на складе. Пока ковёр на полотне, он живёт в «Раме». */
-export const RUG_VIEWS = ["wait_shear", "shearing", "ready", "listed", "sold"] as const satisfies RugStep[];
+export const RUG_VIEWS = ["wait_shear", "shearing", "ready", "listed", "sold", "gifted"] as const satisfies RugStep[];
 export type RugView = (typeof RUG_VIEWS)[number];
 export const STOCK_TABS = ["materials", "rugs", "tools", "plan", "writeoffs"] as const;
-export type StockTab = (typeof STOCK_TABS)[number];
+type StockTab = (typeof STOCK_TABS)[number];
 
 export const links = {
   home: "#home",
@@ -17,19 +17,23 @@ export const links = {
   rugs: (view: RugView, rugId?: string) => ["#stock", view, rugId].filter(Boolean).join("/"),
   plan: "#stock/plan",
   history: "#more/history",
+  norms: "#more/norms",
+  ads: "#more/ads",
+  rugAds: (rugId: string) => `#more/ads/${rugId}`,
+  platforms: "#more/platforms",
   frames: "#frame",
   frame: (id: string) => `#frame/${id}`,
   /** rugId: какой ковёр выделить в записи полотна. */
   archive: (canvasId: string, rugId?: string) => ["#more/archive", canvasId, rugId].filter(Boolean).join("/"),
-  /** Иконку меняют в блоке «Работает», он в «Ещё» сверху. */
-  userIcon: "#more",
+  /** Человека переключают в блоке «Работает», он в «Ещё» сверху. */
+  who: "#more",
   yarnBrands: "#more/yarn",
   yarnBrand: (id: string) => `#more/yarn/${id}`,
 };
 
-/** Где сделан ковёр: рама, пока полотно на ней, потом запись в архиве. */
-export const rugOrigin = (rug: Rug, canvas: Canvas) =>
-  isOnFrame(canvas) ? links.frame(canvas.frame_id) : links.archive(canvas.id, rug.id);
+/** Где сделан ковёр: рама, пока полотно на ней, потом запись в архиве. Ковёр внесли без полотна: идти некуда. */
+export const rugOrigin = (rug: Rug, canvas?: Canvas) =>
+  canvas && (isOnFrame(canvas) ? links.frame(canvas.frame_id) : links.archive(canvas.id, rug.id));
 /** Список на складе, в котором ковёр сейчас. */
 export const rugView = (rug: Rug) => RUG_VIEWS.find((view) => view === stepOf(rug));
 

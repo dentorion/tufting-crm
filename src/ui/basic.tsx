@@ -1,6 +1,7 @@
 import type { LucideIcon } from "lucide-react";
 import type { ButtonHTMLAttributes, ReactNode } from "react";
 import type { Yarn } from "../../shared/types";
+import { t } from "../i18n";
 import { zl } from "../lib/format";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -57,19 +58,23 @@ export function IconButton({
   icon: Icon,
   label,
   danger,
+  boxed,
   onClick,
 }: {
   icon: LucideIcon;
   label: string;
   danger?: boolean;
+  /** Квадрат 44 px с рамкой: кнопка стоит отдельно, а не в ряду значков. */
+  boxed?: boolean;
   onClick: () => void;
 }) {
   return (
     <button
       type="button"
       aria-label={label}
+      title={label}
       onClick={onClick}
-      className={`grid h-11 w-9 place-items-center rounded-lg text-muted ${danger ? "hover:bg-danger/10 hover:text-danger" : "hover:bg-raised hover:text-ink"}`}
+      className={`grid place-items-center text-muted transition ${boxed ? "size-11 rounded-xl border border-line bg-raised hover:border-muted" : "h-11 w-9 rounded-lg"} ${danger ? "hover:bg-danger/10 hover:text-danger" : "hover:bg-raised hover:text-ink"}`}
     >
       <Icon aria-hidden className="size-4" />
     </button>
@@ -83,6 +88,23 @@ export const Card = ({ children, className = "" }: { children: ReactNode; classN
 export const Muted = ({ children }: { children: ReactNode }) => (
   <div className="text-sm font-normal text-muted">{children}</div>
 );
+
+/** Красный прочерк вместо числа, которое приложение ещё не считает. href: где заполнить то, чего не хватает. */
+export function NotCounted({ href }: { href?: string }) {
+  const dash = (
+    <span role="img" aria-label={t("notCounted")} title={t("notCounted")} className="font-bold text-danger">
+      —
+    </span>
+  );
+  // Нажимается область больше самого прочерка, на раскладку она не влияет.
+  return href ? (
+    <a href={href} className="relative z-10 -m-2 inline-block p-2">
+      {dash}
+    </a>
+  ) : (
+    dash
+  );
+}
 
 type Tone = "good" | "accent";
 export function IconTile({ icon: Icon, tone }: { icon: LucideIcon; tone?: Tone }) {

@@ -1,5 +1,5 @@
 import { Info, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
-import { MAX_LENGTH } from "../../../shared/domain";
+import { isEntered, MAX_LENGTH } from "../../../shared/domain";
 import type { Canvas, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -7,19 +7,28 @@ import { num } from "../../lib/format";
 import { isYarnOut, isRugUsed } from "../../lib/stock";
 import { Confirm, Field, Note, Sheet } from "../../ui";
 
-/** Название и габариты: новый ковёр на полотне или правка. */
-function RugFields({ rug }: { rug?: Rug }) {
+/** Название и габариты: новый ковёр или правка. sizeOptional: у ковра без полотна размер могут не помнить. */
+export function RugFields({ rug, sizeOptional }: { rug?: Rug; sizeOptional?: boolean }) {
+  const size = {
+    inputMode: "numeric",
+    required: !sizeOptional,
+    placeholder: sizeOptional ? t("f.ifKnown") : undefined,
+  } as const;
   return (
     <>
       <Field label={t("f.name")} name="name" maxLength={MAX_LENGTH.name} defaultValue={rug?.name} />
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={rug?.width_cm} />
-        <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={rug?.length_cm} />
+        <Field label={t("f.width")} name="width" {...size} defaultValue={rug?.width_cm ?? undefined} />
+        <Field label={t("f.length")} name="length" {...size} defaultValue={rug?.length_cm ?? undefined} />
       </div>
     </>
   );
 }
-const readRug = (f: Record<string, string>) => ({ name: f.name, width_cm: num(f.width), length_cm: num(f.length) });
+export const readRug = (f: Record<string, string>) => ({
+  name: f.name,
+  width_cm: f.width.trim() ? num(f.width) : undefined,
+  length_cm: f.length.trim() ? num(f.length) : undefined,
+});
 
 export function AddRugSheet({ canvas, onClose }: { canvas: Canvas; onClose: () => void }) {
   const { act } = useApp();
@@ -48,7 +57,7 @@ export function EditRugSheet({ rug, onClose }: RugSheetProps) {
       onClose={onClose}
       onSubmit={(f) => act("rug.edit", { rug_id: rug.id, ...readRug(f) })}
     >
-      <RugFields rug={rug} />
+      <RugFields rug={rug} sizeOptional={isEntered(rug)} />
       {isRugUsed(rug) && <Note icon={Info}>{t("rug.editHint")}</Note>}
     </Sheet>
   );
@@ -69,7 +78,7 @@ export function RemoveRugSheet({ rug, onClose }: RugSheetProps) {
     );
   return (
     <Confirm title={title} onClose={onClose} onConfirm={() => act("rug.remove", { rug_id: rug.id })}>
-      <Note>{t("rug.removeHint")}</Note>
+      <Note>{t(isEntered(rug) ? "rug.removeEntered" : "rug.removeHint")}</Note>
     </Confirm>
   );
 }

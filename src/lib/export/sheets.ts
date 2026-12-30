@@ -1,6 +1,7 @@
 // Тот же документ таблицами: лист на раздел, русские заголовки, вместо ссылок названия.
 import { RUG_STEPS } from "../../../shared/domain";
 import { type Key, t } from "../../i18n";
+import { dayOf } from "../period";
 import type { Unit } from "../../../shared/exchange";
 import type { Everything, ExportDocument } from "./document";
 import type { Cell, ColumnType, Sheet } from "./xlsx";
@@ -11,6 +12,7 @@ type Row<K extends keyof Everything> = Everything[K][number];
 
 const yesNo = (v: boolean) => t(v ? "yes" : "no");
 const unitName = (u: Unit) => t(`xunit.${u}`);
+const lowest = (prices: number[]) => (prices.length ? Math.min(...prices) : null);
 const table = <T>(name: Key, rows: T[], columns: Col<T>[]): Sheet => ({
   name: t(name),
   columns: columns.map(([key, , type = "text"]) => ({ title: t(`col.${key}`), type })),
@@ -27,7 +29,7 @@ export function toSheets(doc: ExportDocument): Sheet[] {
   /** «2026-12-24T21:05:00» в поясе из документа. */
   const local = (at: string | null) =>
     at && new Date(at).toLocaleString("sv-SE", { timeZone: doc.timeZone }).replace(" ", "T");
-  const localDay = (at: string | null) => local(at)?.slice(0, 10);
+  const localDay = (at: string | null) => at && dayOf(local(at)!);
 
   type Product = { kindName: string; name: string; yarnId: string | null };
   const product: Col<Product>[] = [
@@ -42,7 +44,7 @@ export function toSheets(doc: ExportDocument): Sheet[] {
     ["quantity", (x) => x.quantity, "number"],
     ["unit", (x) => unitName(x.unit)],
   ];
-  const size: Col<{ widthCm: number; lengthCm: number }>[] = [
+  const size: Col<{ widthCm: number | null; lengthCm: number | null }>[] = [
     ["width", (x) => x.widthCm, "number"],
     ["length", (x) => x.lengthCm, "number"],
   ];
@@ -86,18 +88,20 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["stage", (r) => r.stageName],
       ["status", (r) => r.statusName],
       ...size,
-      ["canvas", (r) => canvases.get(r.canvasId)?.number, "number"],
+      ["canvas", (r) => canvases.get(r.canvasId ?? "")?.number, "number"],
       ["yarnGrams", (r) => r.yarnGrams, "number"],
       ["backingM2", (r) => r.backingM2, "number"],
-      ["hasBacking", (r) => yesNo(r.hasBacking)],
+      ["hasBacking", (r) => (r.hasBacking === null ? null : yesNo(r.hasBacking))],
       ["listed", (r) => (r.stage === "listed" ? r.listings.map((x) => x.platformName ?? "?").join(", ") : null)],
-      ["listPrice", (r) => (r.stage === "listed" ? Math.min(...r.listings.map((x) => x.price)) : null), "money"],
+      ["listPrice", (r) => (r.stage === "listed" ? lowest(r.listings.flatMap((x) => x.price ?? [])) : null), "money"],
       // Последний раз, когда ковёр попал на этап.
       ...RUG_STEPS.map((step): Col<Row<"rugs">> => [
         `since.${step}`,
         (r) => localDay(r.stageHistory.findLast((x) => x.stage === step)?.at ?? null),
         "date",
       ]),
+      ["giftedOn", (r) => r.giftedOn, "date"],
+      ["giftComment", (r) => r.giftComment],
       ["mockup", (r) => yesNo(r.hasMockup)],
     ]);
   const canvasList = (name: Key, isOnFrame: boolean) => {
@@ -157,6 +161,16 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["returnedOn", (x) => x.returnedOn, "date"],
       ["returnComment", (x) => x.returnComment],
     ]),
+    table("sheet.ads", doc.ads!, [
+      ["date", (x) => x.date, "date"],
+      ["rug", (x) => x.rugName],
+      ["platform", (x) => x.platform],
+      ["adType", (x) => x.typeName],
+      ["adStatus", (x) => x.statusName],
+      ["days", (x) => x.days, "number"],
+      ["cost", (x) => x.cost, "money"],
+      ["comment", (x) => x.comment],
+    ]),
     table("sheet.writeOffs", doc.writeOffs!, [
       ["date", (x) => x.date, "date"],
       ...product,
@@ -182,6 +196,7 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["order", (x) => x.order?.quantity, "number"],
       ["unit", (x) => unitName(x.minimum.unit)],
     ]),
+    table("sheet.norms", doc.rugNorms!, [["kind", (x) => x.kindName], ...amount]),
     table("sheet.yarns", doc.yarns!, [
       ["brand", (y) => y.brand],
       ["model", (y) => y.model],

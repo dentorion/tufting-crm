@@ -24,7 +24,13 @@ import {
   Store,
   Tag,
 } from "lucide-react";
-import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from "react";
+import {
+  type InputHTMLAttributes,
+  isValidElement,
+  type ReactElement,
+  type ReactNode,
+  type SelectHTMLAttributes,
+} from "react";
 import type { Kind } from "../../shared/domain";
 import { MAX_LENGTH } from "../../shared/domain";
 import type { Material } from "../../shared/types";
@@ -248,6 +254,7 @@ export const Note = ({
   </div>
 );
 
+const CHIP_COLUMNS = { 2: "grid-cols-2", 3: "grid-cols-3", 4: "grid-cols-4" };
 /** Переключатель фильтра или раздела на экране. */
 export function Chips<T extends string>({
   value,
@@ -255,20 +262,24 @@ export function Chips<T extends string>({
   items,
   label,
   spaced,
+  columns = 2,
 }: {
   value: T;
   onChange: (v: T) => void;
-  items: [T, string, LucideIcon?][];
+  /** Значок: иконка или готовый рисунок. */
+  items: [T, string, (LucideIcon | ReactElement)?][];
   /** Что выбирают: для экранного диктора. */
   label?: string;
   /** Кнопки чуть дальше друг от друга. */
   spaced?: boolean;
+  /** Сколько в ряд на телефоне. */
+  columns?: keyof typeof CHIP_COLUMNS;
 }) {
   return (
     <div
       role="group"
       aria-label={label}
-      className={`grid grid-cols-2 md:flex md:flex-wrap ${spaced ? "gap-3" : "gap-2"}`}
+      className={`grid ${CHIP_COLUMNS[columns]} md:flex md:flex-wrap ${spaced ? "gap-3" : "gap-2"}`}
     >
       {items.map(([k, label, Icon]) => (
         <button
@@ -278,7 +289,7 @@ export function Chips<T extends string>({
           onClick={() => onChange(k)}
           className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value ? "border-accent bg-tint font-semibold text-accent" : "border-line bg-surface"}`}
         >
-          {Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+          {isValidElement(Icon) ? Icon : Icon && <Icon aria-hidden className="size-4 shrink-0" />}
           <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{label}</span>
         </button>
       ))}

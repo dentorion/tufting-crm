@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { byName, cleanName, isSimilarName, sameName } from "./names";
+import { byName, cleanName, isAlikeName, isSimilarName, sameName } from "./names";
 
 test("одно и то же название: регистр, пробелы, «ё», тире и запись букв не важны", () => {
   for (const [a, b] of [
@@ -11,6 +11,22 @@ test("одно и то же название: регистр, пробелы, «
   ])
     expect(sameName(a, b), `${a} = ${b}`).toBe(true);
   expect(cleanName(" Две\u00a0 рамы\u200b ")).toBe("Две рамы");
+});
+
+test("возможно, тот же ковёр: общее слово или другая запись", () => {
+  for (const [a, b] of [
+    ["Рыжий лис", "лис"],
+    ["Белый Кит", "БелыйКит"],
+    ["Робот Hello bot", "hello bot"],
+    ["Синяя волна", "Синяя волна + якорь"],
+  ])
+    expect(isAlikeName(a, b), `${a} ~ ${b}`).toBe(true);
+  for (const [a, b] of [
+    ["Рыжий лис", "Лисичка"],
+    ["Гном и гриб", "Лис и луна"],
+    ["Якорь", ""],
+  ])
+    expect(isAlikeName(a, b), `${a} ≠ ${b}`).toBe(false);
 });
 
 test("похожие названия не одинаковые, но о них спрашивают", () => {

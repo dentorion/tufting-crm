@@ -6,7 +6,7 @@ import { bad, date, type Input, int, oneOf, optionalText, uniqueList } from "../
 import { recountMaterial, recountYarn } from "../recount";
 import { addSkein, consume, remainder, useYarn, yarnCost } from "../stock";
 import type { Tx } from "../tx";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 const MAX_WRITEOFF_SKEINS = 500;
 const MAX_WRITEOFF_CANS = 100;
@@ -37,7 +37,7 @@ const writeOffDetails = (p: Input) => ({
   comment: optionalText(p.comment, MAX_LENGTH.comment),
 });
 
-export const stockActions: Actions = {
+export const stockActions = {
   /** Начатый моток, которого не было в учёте. */
   async "yarn.add_open"(tx, p) {
     const yarn = await tx.get("yarns", p.yarn_id),
@@ -84,4 +84,4 @@ export const stockActions: Actions = {
     const name = await writeOffYarn(tx, uniqueList(p.skein_ids, MAX_WRITEOFF_SKEINS), qty);
     return { name, kind: "yarn", qty, ...details };
   },
-};
+} satisfies ActionGroup;

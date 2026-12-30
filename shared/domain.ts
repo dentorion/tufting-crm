@@ -5,6 +5,9 @@ export type MaterialKind = (typeof MATERIAL_KINDS)[number];
 /** Всё, что бывает на складе. Пряжа учитывается мотками, остальное движениями. */
 export const KINDS = ["yarn", ...MATERIAL_KINDS] as const;
 export type Kind = (typeof KINDS)[number];
+/** Из чего делают ковёр. На них задают расход, из них складывается себестоимость. */
+export const RUG_KINDS = ["yarn", "canvas", "backing", "glue", "spray", "stick"] as const satisfies Kind[];
+export type RugKind = (typeof RUG_KINDS)[number];
 
 export const SHOP_PLATFORMS = ["allegro", "aliexpress", "site", "offline", "other"] as const;
 export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
@@ -35,21 +38,37 @@ export const isWeighed = (kind: Kind) => kind === "yarn" || kind === "glue";
 /** Ткани меряют площадью. */
 export const isCloth = (kind: Kind) => kind === "canvas" || kind === "backing";
 
-/** Основные этапы ковра по порядку. tufted: набит и проклеен, полотно ещё на раме. shearing можно пропустить. «В продаже» (listed) — готовый ковёр, который выставили на площадке. */
-export const RUG_STEPS = ["tufting", "tufted", "wait_shear", "shearing", "ready", "listed", "sold"] as const;
+/** Основные этапы ковра по порядку. tufted: набит и проклеен, полотно ещё на раме. shearing можно пропустить. «В продаже» (listed) — готовый ковёр, который выставили на площадке. sold и gifted: ковра больше нет, это два разных конца пути. */
+export const RUG_STEPS = ["tufting", "tufted", "wait_shear", "shearing", "ready", "listed", "sold", "gifted"] as const;
 export type RugStep = (typeof RUG_STEPS)[number];
 export type RugStage = Exclude<RugStep, "listed"> | "scrapped";
+/** Где моток: на полке, у ковра или закончился. */
+export const SKEIN_STATES = ["shelf", "rug", "used"] as const;
+export type SkeinState = (typeof SKEIN_STATES)[number];
 export const stepOf = (rug: { stage: RugStage; listed: number }): RugStep | "scrapped" =>
   rug.stage === "ready" && rug.listed ? "listed" : rug.stage;
 
 /** Ковёр стригут или его ещё только собираются стричь. */
 export const isShearing = (rug: { stage: RugStage }) => rug.stage === "wait_shear" || rug.stage === "shearing";
 
+/** Ковра больше нет: продан, подарен или списан. */
+export const isGone = (rug: { stage: RugStage }) => ["sold", "gifted", "scrapped"].includes(rug.stage);
+
+/** Ковёр готов или уже ушёл: продан, подарен. */
+export const isFinished = (rug: { stage: RugStage }) => ["ready", "sold", "gifted"].includes(rug.stage);
+
+/** Каким вносят ковёр, который сделали до приложения или мимо него. */
+export const ENTRY_STEPS = ["listed", "sold", "gifted"] as const satisfies RugStep[];
+export type EntryStep = (typeof ENTRY_STEPS)[number];
+/** Ковёр внесли сразу на склад: полотна у него нет, расход не записан. */
+export const isEntered = (rug: { canvas_id: string | null }) => rug.canvas_id === null;
+
 /** Этап, который можно пропустить: из «Ждут стрижку» ковёр сразу отмечают готовым. */
 export const isOptionalStep = (step: RugStep) => step === "shearing";
 
 /** glued: проклеено, ковры ушли на стрижку, рама свободна. torn: порвалось и списано. */
-export type CanvasStage = "tufting" | "glued" | "torn";
+export const CANVAS_STAGES = ["tufting", "glued", "torn"] as const;
+export type CanvasStage = (typeof CANVAS_STAGES)[number];
 /** Полотно ещё натянуто. То же условие есть в запросе canvasOnFrame. */
 export const isOnFrame = (canvas: { stage: CanvasStage }) => canvas.stage === "tufting";
 

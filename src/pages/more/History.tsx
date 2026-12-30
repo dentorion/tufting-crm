@@ -1,29 +1,32 @@
 import { Undo2 } from "lucide-react";
 import { useState } from "react";
+import { boundsOf, type DaysFilter } from "../../../shared/days";
 import type { HistoryEvent } from "../../../shared/types";
 import { t } from "../../i18n";
-import { request, useApp } from "../../lib/api";
+import { useApp } from "../../lib/api";
 import { eventText } from "../../lib/events";
-import { dateTime } from "../../lib/format";
+import { dateTime, today } from "../../lib/format";
 import { eventIcon } from "../../lib/icons";
+import { useHistory } from "../../lib/history";
 import { lastUndoable } from "../../lib/stock";
-import { Button, Card, Confirm, IconTile, Muted, Note, Row, useParts } from "../../ui";
+import { Button, Card, Confirm, ErrorText, IconTile, Muted, Note, Row, useParts } from "../../ui";
+import { daysProblem, HistoryFilter, WhoFilter } from "./HistoryFilter";
 
 /** Последние действия и отмена самого последнего. */
 export function History() {
-  const { s, act } = useApp();
-  const [asking, setAsking] = useState<HistoryEvent | null>(null);
+  const { s, act, me } = useApp();
+  const [asking, setAsking] = useState<HistoryEvent | null>(null),
+    [filter, setFilter] = useState<DaysFilter>({ kind: "all" }),
+    [who, setWho] = useState("");
+  // Отменить можно только самое последнее действие, отбор на это не влияет.
   const last = lastUndoable(s);
-  // С данными приходят только последние события, старые берём с сервера. Появилось новое действие: собираем список заново.
-  const newest = s.events[0]?.seq;
-  const [older, setOlder] = useState<{ newest?: number; events: HistoryEvent[] }>({ events: [] });
-  const events = older.newest === newest ? [...s.events, ...older.events] : s.events;
-  const { shown, more } = useParts(events, {
-    total: s.events_total,
-    load: async () => {
-      const next = await request<HistoryEvent[]>(`events?before=${events.at(-1)!.seq}`);
-      setOlder({ newest, events: [...events.slice(s.events.length), ...next] });
-    },
+  const problem = daysProblem(filter),
+    bounds = boundsOf(problem ? { kind: "all" } : filter, today(), me.timezone ?? undefined);
+  const { page, error, loadMore } = useHistory(bounds, who);
+  const { shown, more } = useParts(page?.events ?? [], {
+    resetOn: JSON.stringify([filter, who]),
+    total: page?.total,
+    load: loadMore,
   });
   return (
     <>
@@ -32,22 +35,31 @@ export function History() {
           {t("more.undo")}
         </Button>
       )}
-      <Card>
-        {!s.events.length && <Muted>{t("empty")}</Muted>}
-        {shown.map((e) => (
-          <Row key={e.seq}>
-            <IconTile icon={eventIcon(e.type)} />
-            <div className={`min-w-0 flex-1 break-words font-medium ${e.undone ? "text-muted line-through" : ""}`}>
-              {eventText(e)}
-              <Muted>
-                {e.user} · {dateTime(e.at)}
-                {e.undone ? ` · ${t("more.undone")}` : ""}
-              </Muted>
-            </div>
-          </Row>
-        ))}
-        {more}
-      </Card>
+      <HistoryFilter value={filter} onChange={setFilter} />
+      <WhoFilter value={who} onChange={setWho} />
+      <ErrorText>{problem || error}</ErrorText>
+      {!problem && page && (
+        <Card>
+          <Muted>
+            {page.total
+              ? t("hist.found", { n: page.total })
+              : t(who ? "hist.noneFound" : filter.kind === "all" ? "empty" : "hist.none")}
+          </Muted>
+          {shown.map((e) => (
+            <Row key={e.seq}>
+              <IconTile icon={eventIcon(e.type)} />
+              <div className={`min-w-0 flex-1 break-words font-medium ${e.undone ? "text-muted line-through" : ""}`}>
+                {eventText(e)}
+                <Muted>
+                  {e.user} · {dateTime(e.at)}
+                  {e.undone ? ` · ${t("more.undone")}` : ""}
+                </Muted>
+              </div>
+            </Row>
+          ))}
+          {more}
+        </Card>
+      )}
       {asking && (
         <Confirm
           icon={Undo2}

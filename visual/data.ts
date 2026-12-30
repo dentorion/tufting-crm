@@ -74,7 +74,34 @@ export async function fill() {
 
   await stretch(2, 1, ["Кот", LONG + " в раме"]);
   await stretch(3, 2, []);
+  const size = { width_cm: 80, length_cm: 80 };
+  s = await make("rug.enter", { step: "gifted", name: "Без даты и размера", comment: "другу" });
+  s = await make("rug.enter", { step: "gifted", name: "Очень длинное название подаренного ковра", ...size, date: d });
+  s = await make("rug.enter", { step: "listed", name: "Без цены", places: [] });
   s = await make("skein.take", { rug_id: rug("Кот").id, skein_ids: s.skeins.slice(0, 4).map((k: any) => k.id) });
+
+  s = await make("norms.save", { yarn: 12_500, canvas: 10_000, backing: 6400, glue: 1333, spray: 100, stick: 0 });
+
+  for (const status of ["planned", "active", "finished", "cancelled"])
+    s = await make("ad.add", {
+      ...{ rug_id: rug(sheared.at(-1)!).id, platform_id: "allegro", type: "paid", status, date: d, cost: 1_234_500 },
+      comment: LONG,
+    });
+  s = await make("ad.add", {
+    rug_id: null,
+    platform_id: null,
+    days: 30,
+    type: "print",
+    status: "active",
+    date: d,
+    cost: 0,
+  });
+  s = await make("ad.add", {
+    ...{ rug_id: rug("Кот").id, platform_id: "olx", type: "social" },
+    status: "active",
+    date: d,
+    cost: 5000,
+  });
 
   // «Заканчивается»: больше строк, чем показывает главная.
   for (const kind of ["backing", "glue", "spray"])

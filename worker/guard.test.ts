@@ -33,13 +33,13 @@ test("отвечаем только по домашнему адресу", async
 
 test("изменения принимаем только со своей страницы", async () => {
   const host = "192.168.0.5:8787",
-    names = async () => (await get()).users.length,
+    names = async () => (await get()).platforms.length,
     before = await names();
   for (const origin of ["http://evil.example", "null", "http://192.168.0.5:9999"])
-    for (const path of ["/api/users", "/api/timezone", "/api/icon", "/api/act/platform.add", "/api/canvases/x/mockup"])
+    for (const path of ["/api/timezone", "/api/act/platform.add", "/api/canvases/x/mockup"])
       expect((await post(path, { host, origin }, '{"name":"Чужой"}')).error).toBe("foreign_site");
   // Простой запрос без проверки браузером: тип не JSON.
-  expect((await post("/api/users", { host, "content-type": "text/plain" }, '{"name":"Чужой"}')).error).toBe(
+  expect((await post("/api/act/platform.add", { host, "content-type": "text/plain" }, '{"name":"Чужой"}')).error).toBe(
     "bad_input",
   );
   expect(await names()).toBe(before);
@@ -48,7 +48,7 @@ test("изменения принимаем только со своей стр�
 });
 
 test("пустой и испорченный запрос отклоняются понятно", async () => {
-  for (const path of ["/api/users", "/api/timezone", "/api/icon", "/api/act/undo", "/api/act/platform.add"])
+  for (const path of ["/api/timezone", "/api/act/undo", "/api/act/platform.add"])
     for (const body of ["null", "", "{", "5", "[]", '"x"'])
       expect(await post(path, {}, body)).toEqual({ status: 400, error: "bad_input" });
 });

@@ -4,7 +4,7 @@ import { must } from "../errors";
 import { bad, type Input, oneOf, optionalText } from "../input";
 import type { Tx } from "../tx";
 import { freeName } from "./settings";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 /** old: магазин, который правят. */
 async function shopInput(tx: Tx, p: Input, old?: Shop) {
@@ -23,7 +23,7 @@ async function shopInput(tx: Tx, p: Input, old?: Shop) {
   };
 }
 
-export const shopActions: Actions = {
+export const shopActions = {
   async "shop.add"(tx, p) {
     const row = await shopInput(tx, p);
     tx.insert("shops", row);
@@ -36,4 +36,4 @@ export const shopActions: Actions = {
     tx.update("shops", shop, row);
     return { name: row.name };
   },
-};
+} satisfies ActionGroup;

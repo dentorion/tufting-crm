@@ -1,7 +1,7 @@
 import { Ellipsis, type LucideIcon } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 
-export type MenuItem = { icon: LucideIcon; label: string; danger?: boolean; onClick: () => void };
+type MenuItem = { icon: LucideIcon; label: string; danger?: boolean; onClick: () => void };
 
 const SCREEN_GAP = 8;
 /** Раскрытое меню целиком на экране: не влезло вниз, открывается вверх, вышло за край, сдвигается. */

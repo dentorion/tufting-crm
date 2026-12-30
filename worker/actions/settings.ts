@@ -6,7 +6,7 @@ import { forgetYarn, mergeYarn, mustBeNewColor, twinOf } from "../catalog";
 import { must } from "../errors";
 import { hexColor, type Input, oneOf, optionalTitle, title } from "../input";
 import type { Tx } from "../tx";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 /** Граммы и метры в мотке, пока настоящие не узнали из закупки. */
 const DEFAULT_SKEIN = 100;
@@ -61,7 +61,7 @@ export async function addPlatform(tx: Tx, name: unknown): Promise<Named> {
   return { id: tx.insert("platforms", row), ...row };
 }
 
-export const settingsActions: Actions = {
+export const settingsActions = {
   async "platform.add"(tx, p) {
     const { name } = await addPlatform(tx, p.name);
     return { name };
@@ -192,4 +192,4 @@ export const settingsActions: Actions = {
     await forgetYarn(tx, old);
     return { name: yarnName(old) };
   },
-};
+} satisfies ActionGroup;

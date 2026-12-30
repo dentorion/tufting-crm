@@ -4,7 +4,7 @@ import { yarnName } from "../../shared/yarn";
 import { must } from "../errors";
 import { bad, type Input, int, optionalInt } from "../input";
 import type { Tx } from "../tx";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 /** Для чего правило. Инструменты не расходуются, поэтому их в плане нет. */
 async function planned(
@@ -22,7 +22,7 @@ async function planned(
 
 const amounts = (p: Input) => ({ min_qty: int(p.min_qty, 0), order_qty: optionalInt(p.order_qty, 1) });
 
-export const planActions: Actions = {
+export const planActions = {
   async "plan.add"(tx, p) {
     const { yarn_id, material_id, label } = await planned(tx, { yarn_id: p.yarn_id, material_id: p.material_id }),
       row = amounts(p);
@@ -44,4 +44,4 @@ export const planActions: Actions = {
     await tx.remove("minimums", rule.id);
     return { ...(await planned(tx, rule)).label, qty: rule.min_qty };
   },
-};
+} satisfies ActionGroup;

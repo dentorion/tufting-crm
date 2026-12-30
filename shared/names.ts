@@ -43,6 +43,13 @@ const outline = (s: string) =>
  *  Сами не объединяем, это решает человек. */
 export const isSimilarName = (a: string, b: string) => !sameName(a, b) && outline(a) === outline(b);
 
+/** Короче этого слова не сравниваем: «и», «на», «ТТ» есть где угодно. */
+const MIN_WORD = 3;
+const words = (s: string) => (plainName(s).match(/[\p{L}\p{N}]+/gu) ?? []).filter((x) => x.length >= MIN_WORD);
+/** Возможно, это одно и то же: «Лис» и «Рыжий лис». Только чтобы показать первым, решает человек. */
+export const isAlikeName = (a: string, b: string) =>
+  outline(a) === outline(b) || words(a).some((x) => words(b).includes(x));
+
 const collator = new Intl.Collator("ru", { numeric: true });
 /** Порядок в списках: по алфавиту без разницы в регистре, «Рама 2» раньше «Рама 10». */
 export const compareNames = (a: string, b: string) => collator.compare(a, b);

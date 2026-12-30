@@ -1,6 +1,7 @@
 // Экспорт одним понятным документом: JSON это он сам, а таблицы Excel строятся из него в sheets.ts.
 // Наружу идут злотые, м², кг и штуки, а не внутренние единицы базы. Пустое всегда null.
-import { isOnFrame, type Kind, stepOf, UNIT } from "../../../shared/domain";
+import { isAdPaid } from "../../../shared/ads";
+import { isEntered, isGone, isOnFrame, type Kind, stepOf, UNIT } from "../../../shared/domain";
 import { amount, type Amount, FORMAT, FORMAT_VERSION, packs, type Scope, zloty } from "../../../shared/exchange";
 import { isPriced, PRICE_PER, unitPrice } from "../../../shared/prices";
 import { itemsTotal } from "../../../shared/purchases";
@@ -126,15 +127,16 @@ function stageHistory(s: State, rug: Rug, changes: RowChange[]) {
   }
   return found;
 }
-/** Ковры, которые есть сейчас: не проданы и не списаны. */
-export const currentRugs = (s: State) => s.rugs.filter((r) => r.stage !== "sold" && r.stage !== "scrapped");
+/** Ковры, которые есть сейчас: не проданы, не подарены и не списаны. */
+export const currentRugs = (s: State) => s.rugs.filter((r) => !isGone(r));
 function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
   return list.map((r) => {
-    const canvas = s.canvases.find((c) => c.id === r.canvas_id)!,
+    const canvas = s.canvases.find((c) => c.id === r.canvas_id),
       stage = stepOf(r);
     const backing = s.writeoffs.filter((w) => w.rug_id === r.id && w.material_id && productOf(s, w).kind === "backing");
     return {
       id: r.id,
+      /** Пусто: ковёр внесли без полотна, расход на него не записан. */
       canvasId: r.canvas_id,
       name: r.name,
       widthCm: r.width_cm,
@@ -154,10 +156,12 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
         "backing",
         backing.reduce((n, w) => n + w.qty, 0),
       ).quantity,
-      hasBacking: !!r.has_backing,
+      hasBacking: isEntered(r) ? null : !!r.has_backing,
       isBackingFromScraps: !!r.scrap_backing,
       backedAt: r.backed_at,
-      hasMockup: !!canvas.mockup,
+      hasMockup: !!canvas?.mockup,
+      giftedOn: r.gifted_on,
+      giftComment: text(r.gift_comment),
       /** Площадки и цены. Действуют на этапе listed, в остальное время это прошлые. */
       listings: s.listings
         .filter((x) => x.rug_id === r.id)
@@ -165,7 +169,7 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
           id: x.id,
           platformId: x.platform_id,
           platformName: s.platforms.find((p) => p.id === x.platform_id)?.name ?? null,
-          price: zloty(x.price),
+          price: optZloty(x.price),
         })),
     };
   });
@@ -216,6 +220,25 @@ const sales = (s: State) =>
     comment: text(x.comment),
     returnedOn: x.returned_on,
     returnComment: text(x.return_comment),
+  }));
+const ads = (s: State) =>
+  s.ads.map((x) => ({
+    id: x.id,
+    date: x.date,
+    rugId: x.rug_id,
+    /** Есть и у ковра, которого в приложении нет. Пусто: реклама общая. */
+    rugName: s.rugs.find((r) => r.id === x.rug_id)?.name ?? text(x.rug_name),
+    platformId: x.platform_id,
+    platform: s.platforms.find((p) => p.id === x.platform_id)?.name ?? null,
+    type: x.type,
+    typeName: t(`ad.type.${x.type}`),
+    status: x.status,
+    statusName: t(`ad.status.${x.status}`),
+    days: x.days,
+    cost: zloty(x.cost),
+    /** Входит в «Потрачено»: активная и завершённая. */
+    isPaid: isAdPaid(x.status),
+    comment: text(x.comment),
   }));
 const writeOffs = (s: State) =>
   s.writeoffs.map((w) => {
@@ -327,6 +350,7 @@ function everything(src: ExportSource) {
     shops: shops(s),
     rugs: rugs(src, s.rugs),
     sales: sales(s),
+    ads: ads(s),
     writeOffs: writeOffs(s),
     frames: frames(s),
     canvases: canvases(s),
@@ -339,6 +363,8 @@ function everything(src: ExportSource) {
         order: m.order_qty === null ? null : packs(about.kind, m.order_qty),
       };
     }),
+    /** Примерный расход на ковёр 80 × 80 см. */
+    rugNorms: s.rug_norms.map((n) => ({ kind: n.id, kindName: t(`kind.${n.id}`), ...amount(n.id, n.qty) })),
     yarns: yarns(s),
     materials: materials(s),
     yarnBrands: s.brands.map((b) => ({ id: b.id, name: b.name })),

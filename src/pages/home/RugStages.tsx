@@ -1,20 +1,28 @@
 import type { LucideIcon } from "lucide-react";
+import { rugCost } from "../../../shared/norms";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { zl } from "../../lib/format";
+import { today, zl } from "../../lib/format";
 import { stageIcon } from "../../lib/icons";
 import { links, RUG_VIEWS, type RugView } from "../../lib/links";
-import { isOnePrice, listingsOf, lowestPrice, platformCounts, rugsAt, salesSum, stepName } from "../../lib/stock";
+import { listedSum, platformCounts, rugsAt, salesSum, stepName } from "../../lib/stock";
+import { NotCounted } from "../../ui";
 import { LinkArrow } from "./LinkCard";
-import { sample } from "./sample";
+
+/** Подаренные денег не приносят, их список только на складе. */
+const HOME_VIEWS = RUG_VIEWS.filter((view) => view !== "gifted");
 
 type Step = {
   label: string;
   icon: LucideIcon;
   count: number;
-  /** Подпись и сумма под числом. */
-  sum?: { label: Key; grosz: number };
+  /** Подпись и сумма под числом. null: считать её ещё не умеем. */
+  sum?: { label: Key; grosz: number | null };
   earned?: boolean;
+  /** Сумма примерная. */
+  approx?: boolean;
+  /** Где заполнить то, чего не хватает для суммы. */
+  fill?: string;
   /** Мелкая строка под суммой. */
   note?: string;
   /** Список этих ковров на складе. */
@@ -24,13 +32,16 @@ type Step = {
 /** Путь ковра слева направо: сколько ковров на каждом этапе. */
 export function RugStages({ className }: { className: string }) {
   const { s } = useApp();
-  const listed = rugsAt(s, "listed"),
-    onCanvas = rugsAt(s, "tufting", "tufted").length;
+  const listed = listedSum(s),
+    onCanvas = rugsAt(s, "tufting", "tufted"),
+    // Пока считаем так: одно полотно на раме это один ковёр 80 × 80.
+    canvases = new Set(onCanvas.map((r) => r.canvas_id)).size,
+    { total } = rugCost(s, today());
   const sums: Partial<Record<RugView, Step["sum"]>> = {
-    ready: { label: "home.sumOf", grosz: sample.inStockSum },
+    ready: { label: "home.sumOf", grosz: null },
     listed: {
-      label: listed.every((r) => isOnePrice(listingsOf(s, r))) ? "home.sumOf" : "home.sumFrom",
-      grosz: listed.reduce((sum, r) => sum + lowestPrice(s, r), 0),
+      label: listed.isExact || listed.grosz === null ? "home.sumOf" : "home.sumFrom",
+      grosz: listed.grosz,
     },
     sold: { label: "home.sumOf", grosz: salesSum(rugsAt(s, "sold")) },
   };
@@ -41,10 +52,12 @@ export function RugStages({ className }: { className: string }) {
     {
       label: t("home.tufting"),
       icon: stageIcon.tufting,
-      count: onCanvas,
-      sum: { label: "home.costOf", grosz: onCanvas ? sample.onCanvasCost : 0 },
+      count: onCanvas.length,
+      sum: { label: "home.costOf", grosz: total === null ? null : canvases * total },
+      approx: canvases > 0,
+      fill: links.norms,
     },
-    ...RUG_VIEWS.map((view) => ({
+    ...HOME_VIEWS.map((view) => ({
       label: stepName(s, view),
       icon: stageIcon[view],
       count: rugsAt(s, view).length,
@@ -66,7 +79,7 @@ export function RugStages({ className }: { className: string }) {
   );
 }
 
-function StepCell({ label, icon: Icon, count, sum, earned, note, href }: Step) {
+function StepCell({ label, icon: Icon, count, sum, earned, approx, fill, note, href }: Step) {
   const iconColor = !count ? "" : earned ? "text-good" : "text-accent";
   const content = (
     <>
@@ -82,7 +95,7 @@ function StepCell({ label, icon: Icon, count, sum, earned, note, href }: Step) {
         <div className="mt-2 text-xs text-muted">
           {t(sum.label)}
           <div className={`text-base font-semibold ${earned && sum.grosz ? "text-good" : "text-ink"}`}>
-            {zl(sum.grosz)}
+            {sum.grosz === null ? <NotCounted href={fill} /> : `${approx ? "≈ " : ""}${zl(sum.grosz)}`}
           </div>
         </div>
       )}

@@ -1,9 +1,8 @@
 import { type ReactNode, useEffect, useState } from "react";
-import type { UserIcon } from "../shared/domain";
 import type { State } from "../shared/types";
 import { t } from "./i18n";
 import { isPage, Layout, type Page } from "./Layout";
-import { AppContext, RefusedError, request } from "./lib/api";
+import { type Act, AppContext, RefusedError, request } from "./lib/api";
 import { setTimeZone } from "./lib/format";
 import { Buy } from "./pages/buy/Buy";
 import { FramePage } from "./pages/frame/FramePage";
@@ -11,6 +10,7 @@ import { Home } from "./pages/home/Home";
 import { More } from "./pages/more/More";
 import { Stock } from "./pages/stock/Stock";
 import { Who } from "./pages/Who";
+import { peopleOf } from "./lib/people";
 import { Button } from "./ui";
 
 const USER_KEY = "user";
@@ -70,20 +70,17 @@ export function Root() {
       </main>
     );
 
-  const me = s.users.find((u) => u.id === userId);
+  const people = peopleOf(s),
+    me = people.find((u) => u.id === userId);
   const pick = (id: string) => {
     localStorage.setItem(USER_KEY, id);
     setUserId(id);
   };
-  const forget = () => {
-    localStorage.removeItem(USER_KEY);
-    setUserId("");
-  };
-  if (!me) return <Who s={s} onState={setS} pick={pick} />;
+  if (!me) return <Who people={people} onPick={pick} />;
 
   setTimeZone(me.timezone);
 
-  const act = async (type: string, body: object) => {
+  const act: Act = async (type, body) => {
     try {
       setS(await request(`act/${type}`, body, me.id));
     } catch (e) {
@@ -95,17 +92,16 @@ export function Root() {
   const upload = async (path: string, file: Blob) => setS(await request(path, file, me.id));
   const importFile = async (doc: object) => setS(await request("import", doc, me.id));
   const setZone = async (timezone: string | null) => setS(await request("timezone", { timezone }, me.id));
-  const setIcon = async (icon: UserIcon) => setS(await request("icon", { icon }, me.id));
   const content: Record<Page, ReactNode> = {
     home: <Home />,
     // key: переход из меню после ссылки на часть раздела открывает раздел с начала.
     stock: <Stock key={section} link={section} rugId={path[0]} />,
     frame: <FramePage />,
     buy: <Buy key={section} link={section} />,
-    more: <More section={section} path={path} onChangeUser={forget} />,
+    more: <More section={section} path={path} />,
   };
   return (
-    <AppContext value={{ s, me, act, upload, importFile, setZone, setIcon }}>
+    <AppContext value={{ s, me, act, upload, importFile, setZone, setMe: pick }}>
       <Layout page={page} section={section} me={me}>
         {content[page]}
       </Layout>

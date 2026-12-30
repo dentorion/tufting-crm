@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { act, buy, d, get, YARN } from "./testing";
+import { act, buy, d, get, YARN, yarnPrice } from "./testing";
 
 // Тесты идут по порядку и продолжают одну историю: каждый работает с тем, что оставил предыдущий.
 /** Одна цена на этих площадках. */
@@ -13,7 +13,7 @@ test("путь ковра от закупки до продажи", async () => 
     total: 3001,
   });
   expect(s.skeins).toHaveLength(3);
-  expect(s.yarn_price_100g).toBe(1000);
+  expect(yarnPrice(s)).toBe(1000);
   for (const [kind, qty] of [
     ["canvas", 40000],
     ["backing", 20000],
@@ -153,14 +153,13 @@ test("возврат: продажа остаётся в истории, ков�
   expect(sales()).toMatchObject([{ returned_on: null, return_comment: "" }]);
 });
 
-test("площадки: у каждой своя цена, нужна хотя бы одна, правка в продаже, отмена, новая прямо из окна", async () => {
+test("площадки: у каждой своя цена, правка в продаже, отмена, новая прямо из окна", async () => {
   let s = await get();
   const rug_id = s.rugs[0].id,
     where = () => s.listings.filter((x: any) => x.rug_id === rug_id).map((x: any) => [x.platform_id, x.price]);
   s = await act("rug.return", { rug_id, date: "2026-12-27" });
-  expect((await act("rug.list", { rug_id })).error).toBe("choose_platform");
-  expect((await act("rug.list", { rug_id, places: [] })).error).toBe("choose_platform");
-  expect((await act("rug.list", { rug_id, places: [{ platform_id: "olx" }] })).error).toBe("bad_input");
+  expect((await act("rug.list", { rug_id })).error).toBe("bad_input");
+  expect((await act("rug.list", { rug_id, places: at(-1, "olx") })).error).toBe("bad_input");
   s = await act("rug.list", { rug_id, places: [...at(100, "olx"), ...at(150, "allegro")] });
   expect(where()).toEqual([
     ["olx", 100],

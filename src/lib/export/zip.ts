@@ -1,8 +1,14 @@
 // ZIP без сжатия: файлы экспорта небольшие, а формат от этого остаётся простым.
 
+/** Начала трёх видов заголовков и многочлен контрольной суммы, по описанию формата ZIP. */
+const FILE_HEADER = 0x04034b50;
+const INDEX_HEADER = 0x02014b50;
+const END_HEADER = 0x06054b50;
+const CRC_POLYNOMIAL = 0xedb88320;
+
 const CRC_TABLE = Uint32Array.from({ length: 256 }, (_, n) => {
   let c = n;
-  for (let bit = 0; bit < 8; bit++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
+  for (let bit = 0; bit < 8; bit++) c = c & 1 ? (c >>> 1) ^ CRC_POLYNOMIAL : c >>> 1;
   return c;
 });
 export function crc32(data: Uint8Array): number {
@@ -51,13 +57,13 @@ export function zip(files: Record<string, string>): Uint8Array<ArrayBuffer> {
       [name.length, 2],
       [0, 2],
     ];
-    const local = [header([0x04034b50, 4], ...about), name, data];
+    const local = [header([FILE_HEADER, 4], ...about), name, data];
     body.push(...local);
-    index.push(header([0x02014b50, 4], [VERSION, 2], ...about, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]), name);
+    index.push(header([INDEX_HEADER, 4], [VERSION, 2], ...about, [0, 2], [0, 2], [0, 2], [0, 4], [offset, 4]), name);
     offset += local.reduce((n, p) => n + p.length, 0);
   }
   const count = Object.keys(files).length,
     indexSize = index.reduce((n, p) => n + p.length, 0);
-  const end = header([0x06054b50, 4], [0, 2], [0, 2], [count, 2], [count, 2], [indexSize, 4], [offset, 4], [0, 2]);
+  const end = header([END_HEADER, 4], [0, 2], [0, 2], [count, 2], [count, 2], [indexSize, 4], [offset, 4], [0, 2]);
   return join([...body, ...index, end]);
 }

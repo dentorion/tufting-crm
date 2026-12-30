@@ -1,20 +1,7 @@
 import { expect, test } from "vitest";
-import { act, app, buy, env, get, YARN } from "./testing";
+import { act, buy, get, YARN } from "./testing";
 
 const names = (list: { name: string }[]) => list.map((x) => x.name);
-
-test("тот же человек в другом регистре второй раз не заводится", async () => {
-  const add = (name: string) =>
-    app.request(
-      "/api/users",
-      { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ name }) },
-      env,
-    );
-  await add(" ТЕСТ ");
-  await add("Анна  Мария");
-  await add("анна мария");
-  expect(names((await get()).users)).toEqual(["Анна Мария", "Тест"]);
-});
 
 test("одинаковых магазинов нет, правка самого магазина проходит", async () => {
   const shop = { name: "Пряжа онлайн", platform: "offline", kinds: ["yarn"] };

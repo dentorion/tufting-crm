@@ -1,5 +1,6 @@
 import { BadgeCheck, PackageX, Pencil, Percent, Store, Truck } from "lucide-react";
 import { useState } from "react";
+import { isEntered } from "../../../shared/domain";
 import type { Platform, Sale } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -21,7 +22,7 @@ type SaleFieldsProps = {
   priceOn?: (platformId: string) => number | undefined;
 };
 /** Сколько, когда и где: одинаково для продажи и для её правки. */
-function SaleFields({ sale, price, platform: first, here, others, priceOn }: SaleFieldsProps) {
+export function SaleFields({ sale, price, platform: first, here, others, priceOn }: SaleFieldsProps) {
   const [platform, setPlatform] = useState(first),
     [text, setText] = useState(price === undefined ? "" : decimalZl(price)),
     [typed, setTyped] = useState(false);
@@ -88,7 +89,7 @@ const OptionalMoney = ({ value, ...field }: MoneyProps) => (
     defaultValue={value === null || value === undefined ? "" : decimalZl(value)}
   />
 );
-const saleBody = (f: Record<string, string>) => ({
+export const saleBody = (f: Record<string, string>) => ({
   price: grosz(f.price),
   date: f.date,
   platform: f.platform || null,
@@ -106,7 +107,7 @@ export function SellSheet({ rug, onClose }: RugSheetProps) {
     others = s.platforms.filter((p) => !p.removed && !here.includes(p));
   // Из нескольких площадок человек выбирает сам, единственная уже выбрана.
   const platform = here.length === 1 ? here[0].id : "",
-    priceOn = (id: string) => listings.find((x) => x.platform?.id === id)?.price;
+    priceOn = (id: string) => listings.find((x) => x.platform?.id === id)?.price ?? undefined;
   return (
     <Sheet
       icon={BadgeCheck}
@@ -119,12 +120,12 @@ export function SellSheet({ rug, onClose }: RugSheetProps) {
       <Note>{t("sale.hint")}</Note>
       <SaleFields
         platform={platform}
-        price={priceOn(platform) ?? (isOnePrice(listings) ? listings[0]?.price : undefined)}
+        price={priceOn(platform) ?? (isOnePrice(listings) ? (listings[0]?.price ?? undefined) : undefined)}
         here={here}
         others={others}
         priceOn={priceOn}
       />
-      {!rug.has_backing && <BackingQuestion no="back.sent" value={glued} onChange={setGlued} />}
+      {!isEntered(rug) && !rug.has_backing && <BackingQuestion no="back.sent" value={glued} onChange={setGlued} />}
       {glued && <BackingFields rug={rug} />}
     </Sheet>
   );

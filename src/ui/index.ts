@@ -5,6 +5,7 @@ export * from "./Logo";
 export * from "./Menu";
 export * from "./parts";
 export * from "./PeriodFilter";
+export * from "./RugAds";
 export * from "./RugStatus";
 export * from "./Sheet";
 export * from "./SkeinIcon";

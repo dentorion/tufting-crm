@@ -1,21 +1,25 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
-import { MAX_LENGTH, USER_ICONS } from "../shared/domain";
+import type { Refusal } from "../shared/errors";
 import { MAX_IMPORT_BYTES } from "../shared/exchange";
-import { sameName } from "../shared/names";
+import { isAction } from "../shared/events";
 import { actions } from "./actions";
 import { AppError, must } from "./errors";
 import { readExport } from "./export";
 import { homeOnly } from "./guard";
 import { addPurchases, checkImport, restore } from "./import";
-import { bad, type Input, oneOf, timeZone, title } from "./input";
+import { bad, type Input, int, moment, timeZone } from "./input";
 import { saveMockup } from "./mockup";
 import { readEvents, readState } from "./state";
 import { Tx } from "./tx";
 
-export type Bindings = { DB: D1Database; FILES: R2Bucket };
+type Bindings = { DB: D1Database; FILES: R2Bucket };
 type Env = { Bindings: Bindings };
 const MAX_FILE_BYTES = 10 * 1024 * 1024;
+const YEAR_S = 365 * 24 * 60 * 60;
+/** Отказ с понятной причиной и поломка сервера. */
+const HTTP_REFUSED = 400;
+const HTTP_FAILED = 500;
 /** Сколько раз пробуем записать, если нас опередил другой человек. */
 const WRITE_ATTEMPTS = 5;
 
@@ -31,42 +35,31 @@ async function fields(c: Context<Env>): Promise<Input> {
 
 app.get("/api/state", async (c) => c.json(await readState(c.env.DB)));
 
-/** История дальше последних событий: ?before=<номер самого старого из показанных>. */
+/** История частями. from и to: моменты по UTC, второй не входит. user: чьи действия. before: номер самого старого из показанных. */
 app.get("/api/events", async (c) => {
-  const before = Number(c.req.query("before"));
-  return Number.isInteger(before) ? c.json(await readEvents(c.env.DB, before)) : bad();
+  const { from, to, user, before } = c.req.query();
+  return c.json(
+    await readEvents(c.env.DB, {
+      from: from ? moment(from) : undefined,
+      to: to ? moment(to) : undefined,
+      user,
+      before: before ? int(Number(before), 0) : undefined,
+    }),
+  );
 });
 
 /** Все данные для экспорта: файл из них собирает экран. */
 app.get("/api/export", async (c) => c.json(await readExport(c.env.DB)));
 
-app.post("/api/users", async (c) => {
-  const name = title((await fields(c)).name, MAX_LENGTH.userName);
-  // «анна» и «Анна» один человек: второго не заводим, экран войдёт под первым.
-  const { results } = await c.env.DB.prepare("SELECT name FROM users").all<{ name: string }>();
-  if (!results.some((u) => sameName(u.name, name)))
-    await c.env.DB.prepare("INSERT OR IGNORE INTO users (id, name) VALUES (?, ?)")
-      .bind(crypto.randomUUID(), name)
-      .run();
-  return c.json(await readState(c.env.DB));
-});
-
-/** Личная настройка того, кто прислал запрос. В историю не попадает. */
-async function saveOwn(c: Context<Env>, column: "timezone" | "icon", value: string | null) {
-  const { meta } = await c.env.DB.prepare(`UPDATE users SET ${column} = ? WHERE id = ?`)
-    .bind(value, c.req.header("x-user") ?? "")
+/** Пояс того, кто прислал запрос. В историю не попадает. Пустое значение: как на устройстве. */
+app.post("/api/timezone", async (c) => {
+  const { timezone } = await fields(c);
+  const { meta } = await c.env.DB.prepare("UPDATE users SET timezone = ? WHERE id = ?")
+    .bind(timezone ? timeZone(timezone) : null, c.req.header("x-user") ?? "")
     .run();
   must(meta.changes, "no_user");
   return c.json(await readState(c.env.DB));
-}
-
-/** Пустое значение: как на устройстве. */
-app.post("/api/timezone", async (c) => {
-  const { timezone } = await fields(c);
-  return saveOwn(c, "timezone", timezone ? timeZone(timezone) : null);
 });
-
-app.post("/api/icon", async (c) => saveOwn(c, "icon", oneOf((await fields(c)).icon, USER_ICONS)));
 
 /** Кто прислал запрос. */
 async function sender(c: Context<Env>): Promise<string> {
@@ -99,7 +92,7 @@ app.post("/api/act/:type", async (c) => {
   const type = c.req.param("type"),
     p = await fields(c);
   if (type === "undo") return write(c, (tx) => tx.revertLast(p.seq));
-  must(Object.hasOwn(actions, type), "not_found");
+  must(isAction(type), "not_found");
   return write(c, async (tx) => tx.commit(type, await actions[type](tx, p)));
 });
 
@@ -140,17 +133,17 @@ app.get("/api/files/:key{[0-9a-f-]+\\.(jpg|png)}", async (c) => {
   return new Response(await file.arrayBuffer(), {
     headers: {
       "content-type": key.endsWith("png") ? "image/png" : "image/jpeg",
-      "cache-control": "private, max-age=31536000, immutable",
+      "cache-control": `private, max-age=${YEAR_S}, immutable`,
       "x-content-type-options": "nosniff",
     },
   });
 });
 
 app.onError((e, c) => {
-  if (e instanceof AppError) return c.json({ error: e.code, subject: e.subject }, 400);
-  if (e instanceof SyntaxError) return c.json({ error: "bad_input" }, 400);
+  if (e instanceof AppError) return c.json({ error: e.code, subject: e.subject } satisfies Refusal, HTTP_REFUSED);
+  if (e instanceof SyntaxError) return c.json({ error: "bad_input" } satisfies Refusal, HTTP_REFUSED);
   console.error(e);
-  return c.json({ error: "server" }, 500);
+  return c.json({ error: "server" } satisfies Refusal, HTTP_FAILED);
 });
 
 export default app;

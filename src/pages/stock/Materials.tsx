@@ -32,7 +32,8 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
   const { buttons, sheet } = useStockSheets(kind),
     [empty, setEmpty] = useState<Material | null>(null);
   const list = inStock(s, kind),
-    out = outOfStock(s, kind);
+    // Инструмент не расходуется: списали старый, значит, он просто больше не нужен.
+    out = kind === "tool" ? [] : outOfStock(s, kind);
   return (
     <>
       <Card>

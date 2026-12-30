@@ -5,6 +5,10 @@ CREATE TABLE IF NOT EXISTS users (
   id TEXT PRIMARY KEY, name TEXT NOT NULL UNIQUE, timezone TEXT, icon TEXT CHECK (icon IN ('man','woman'))
 );
 
+-- В мастерской двое, у каждого своя иконка. Человека без иконки в выборе нет, он остаётся только автором старых записей.
+INSERT INTO users (id, name, icon) SELECT value ->> 0, value ->> 1, value ->> 2
+FROM json_each('[["denis","Денис","man"],["nastya","Настя","woman"]]') WHERE NOT EXISTS (SELECT 1 FROM users);
+
 -- Списки из «Настроек». Удалённая площадка остаётся в базе: на неё ссылаются старые продажи.
 CREATE TABLE IF NOT EXISTS platforms (id TEXT PRIMARY KEY, name TEXT NOT NULL, removed INTEGER NOT NULL DEFAULT 0);
 INSERT OR IGNORE INTO platforms (id, name) VALUES
@@ -14,13 +18,13 @@ INSERT OR IGNORE INTO platforms (id, name) VALUES
 -- Остальные статусы уточняют свой этап.
 CREATE TABLE IF NOT EXISTS statuses (
   id TEXT PRIMARY KEY, name TEXT NOT NULL,
-  stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','listed','sold')),
+  stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','listed','sold','gifted')),
   system INTEGER NOT NULL DEFAULT 0, sort INTEGER NOT NULL DEFAULT 0 -- порядок своих статусов внутри этапа
 );
 INSERT OR IGNORE INTO statuses (id, name, stage, system) VALUES
   ('tufting','Набивается','tufting',1), ('tufted','Проклеен','tufted',1), ('wait_shear','Ждут стрижку','wait_shear',1),
   ('shearing','На стрижке','shearing',1), ('ready','Готовые','ready',1), ('listed','В продаже','listed',1),
-  ('sold','Проданные','sold',1);
+  ('sold','Проданные','sold',1), ('gifted','Подаренные','gifted',1);
 
 -- Справочник пряжи: подсказывает фирму и модель при закупке. Начальный список лежит в yarn.sql.
 CREATE TABLE IF NOT EXISTS brands (id TEXT PRIMARY KEY, name TEXT NOT NULL);
@@ -74,23 +78,27 @@ CREATE TABLE IF NOT EXISTS canvases (
 );
 
 CREATE TABLE IF NOT EXISTS rugs (
-  id TEXT PRIMARY KEY, canvas_id TEXT NOT NULL REFERENCES canvases(id), name TEXT NOT NULL,
-  width_cm INTEGER NOT NULL, length_cm INTEGER NOT NULL,
+  id TEXT PRIMARY KEY,
+  canvas_id TEXT REFERENCES canvases(id), -- пусто: ковёр внесли сразу на склад, без рамы и расхода
+  name TEXT NOT NULL,
+  width_cm INTEGER, length_cm INTEGER, -- пустыми бывают только у ковра без полотна, сразу оба
   -- tufted = набит и проклеен, но полотно ещё на раме.
-  stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','sold','scrapped')),
+  stage TEXT NOT NULL CHECK (stage IN ('tufting','tufted','wait_shear','shearing','ready','sold','gifted','scrapped')),
   -- Ткань могут приклеить после стрижки, перед продажей или уже после неё. listed = выставлен на площадках.
   has_backing INTEGER NOT NULL DEFAULT 0, scrap_backing INTEGER NOT NULL DEFAULT 0,
   backed_at TEXT, -- когда приклеили ткань
   listed INTEGER NOT NULL DEFAULT 0,
   list_price INTEGER, -- не используется, цены лежат в listings. Нужно, чтобы отменялись старые записи истории
-  status_id TEXT REFERENCES statuses(id) -- свой статус внутри этапа
+  status_id TEXT REFERENCES statuses(id), -- свой статус внутри этапа
+  gifted_on TEXT, gift_comment TEXT NOT NULL DEFAULT '', -- только у подаренного, дату могут и не помнить
+  CHECK (canvas_id IS NULL OR width_cm IS NOT NULL), CHECK ((width_cm IS NULL) = (length_cm IS NULL))
 );
 
 -- На каких площадках и за сколько выставлен ковёр. После снятия с продажи и возврата строки остаются: подставляем их в следующий раз.
--- platform_id пустой у ковров, которые выставили до того, как площадку стали спрашивать.
+-- Площадку и цену могут не указать. Нет ни того, ни другого: строки нет.
 CREATE TABLE IF NOT EXISTS listings (
   id TEXT PRIMARY KEY, rug_id TEXT NOT NULL REFERENCES rugs(id), platform_id TEXT REFERENCES platforms(id),
-  price INTEGER NOT NULL
+  price INTEGER
 );
 CREATE INDEX IF NOT EXISTS listings_rug ON listings(rug_id);
 
@@ -101,6 +109,17 @@ CREATE TABLE IF NOT EXISTS sales (
   returned_on TEXT, return_comment TEXT NOT NULL DEFAULT ''
 );
 CREATE UNIQUE INDEX IF NOT EXISTS sales_active ON sales(rug_id) WHERE returned_on IS NULL;
+
+-- Купленная реклама. rug_id пустой у общей рекламы и если ковра в приложении нет: не вносили или удалили. Тогда его название в rug_name.
+-- platform_id пустой у рекламы без площадки, например у визиток. days: сколько дней показывают.
+CREATE TABLE IF NOT EXISTS ads (
+  id TEXT PRIMARY KEY, rug_id TEXT REFERENCES rugs(id), rug_name TEXT NOT NULL DEFAULT '',
+  platform_id TEXT REFERENCES platforms(id),
+  type TEXT NOT NULL CHECK (type IN ('boost','highlight','paid','social','print','other')),
+  status TEXT NOT NULL CHECK (status IN ('planned','active','finished','cancelled')),
+  date TEXT NOT NULL, days INTEGER CHECK (days > 0), cost INTEGER NOT NULL CHECK (cost >= 0), comment TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS ads_rug ON ads(rug_id);
 
 -- Каждый моток отдельно: на полке, в наборе ковра или закончился.
 CREATE TABLE IF NOT EXISTS skeins (
@@ -141,6 +160,11 @@ CREATE INDEX IF NOT EXISTS glue_cans_item ON glue_cans(item_id);
 CREATE TABLE IF NOT EXISTS minimums (
   id TEXT PRIMARY KEY, yarn_id TEXT UNIQUE REFERENCES yarns(id), material_id TEXT UNIQUE REFERENCES materials(id),
   min_qty INTEGER NOT NULL, order_qty INTEGER, CHECK ((yarn_id IS NULL) <> (material_id IS NULL))
+);
+
+-- Примерный расход на один ковёр 80 × 80 см. id это вид материала, qty в единицах склада, пряжа и клей-основа в граммах. Нет строки: ещё не задано.
+CREATE TABLE IF NOT EXISTS rug_norms (
+  id TEXT PRIMARY KEY CHECK (id IN ('yarn','canvas','backing','glue','spray','stick')), qty INTEGER NOT NULL CHECK (qty >= 0)
 );
 
 -- undo хранит, как вернуть всё назад. Номер seq заодно не даёт двум людям записать одновременно.

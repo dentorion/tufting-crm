@@ -9,7 +9,7 @@ import { catalogued, mergeYarn, mustBeNewColor, mustDiffer, twinOf } from "../ca
 import { addCan } from "../glue";
 import { addSkein, recost, share, stockOut, untouched, yarnCost } from "../stock";
 import type { Tx } from "../tx";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 const MAX_SKEINS = 500;
 const MAX_SKEIN_G = 10_000;
@@ -249,7 +249,7 @@ async function editMaterial(tx: Tx, item: PurchaseItem, p: Input, bought: Amount
   return name;
 }
 
-export const purchaseActions: Actions = {
+export const purchaseActions = {
   /** Записывает товар в закупку. Закупка создаётся вместе с первым товаром. */
   async "item.add"(tx, p) {
     const purchase = await saveHeader(tx, p),
@@ -300,4 +300,4 @@ export const purchaseActions: Actions = {
     await saveHeader(tx, p);
     return { date: p.date };
   },
-};
+} satisfies ActionGroup;

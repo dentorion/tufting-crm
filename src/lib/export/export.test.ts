@@ -13,9 +13,10 @@ const item = (id: string, link: object, qty: number, total: number, more = {}) =
   ...more,
 });
 const rug = (id: string, stage: string, listed = 0) => ({ id, canvas_id: "k", name: id, stage, listed, yarn_g: 0 });
-const LISTS = "shops platforms statuses brands models frames sales listings minimums writeoffs glue_cans users".split(
-  " ",
-);
+const LISTS =
+  "shops platforms statuses brands models frames sales ads listings minimums rug_norms writeoffs glue_cans users".split(
+    " ",
+  );
 const state = {
   ...Object.fromEntries(LISTS.map((k) => [k, []])),
   shops: [

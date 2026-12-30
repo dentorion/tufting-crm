@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { act, buy, d, env, get, recount, reweigh, YARN } from "./testing";
+import { act, buy, d, env, get, recount, reweigh, YARN, yarnPrice } from "./testing";
 
 const off = (body: object) => act("stock.writeoff", { date: d, reason: "scraps", ...body });
 
@@ -187,9 +187,9 @@ test("пересчёт пряжи: открытый моток, пропажа �
   expect((await recount({ yarn_id }, { added: [101] })).error).toBe("unit_too_heavy");
   s = await recount({ yarn_id }, { whole: whole(3, 5) });
   expect([mine().length, log()]).toEqual([6, [40]]);
-  const price = s.yarn_price_100g;
+  const price = yarnPrice(s);
   s = await act("undo", { seq: s.events[0].seq });
-  expect([weights(), s.yarn_price_100g]).toEqual([[100, 100, 100, 60], price]);
+  expect([weights(), yarnPrice(s)]).toEqual([[100, 100, 100, 60], price]);
   const open = mine().find((k: any) => k.weight_g === 60);
   s = await recount({ yarn_id }, { whole: whole(3, 0), open: [{ id: open.id, was: 60, now: 0 }] });
   expect([weights(), log()]).toEqual([[], [360, 40]]);

@@ -54,7 +54,6 @@ export function Import() {
     setChecked(null);
     setDone(check.scope === "all" ? t("import.doneAll") : t("import.doneAdded", { n: check.added }));
   };
-  const check = checked?.check;
   return (
     <Card className="space-y-5 md:max-w-2xl">
       <Muted>{t("import.hint")}</Muted>
@@ -87,45 +86,16 @@ export function Import() {
           </a>
         </div>
       )}
-      {checked && check && (
+      {checked && (
         <div className="space-y-5 border-t border-line pt-5">
           <div className="min-w-0">
             <div className="break-words font-semibold">{checked.name}</div>
-            <Muted>{t("import.from", { d: dateTime(check.exportedAt) })}</Muted>
+            <Muted>{t("import.from", { d: dateTime(checked.check.exportedAt) })}</Muted>
           </div>
-          {check.scope === "all" ? (
-            <>
-              <Compare check={check} />
-              <Muted>{t(check.lostMockups ? "import.lostMockups" : "import.mockups", { n: check.lostMockups })}</Muted>
-              <Button
-                danger
-                icon={DatabaseBackup}
-                disabled={busy}
-                className="w-full sm:w-auto"
-                onClick={() => setAsking(true)}
-              >
-                {t("import.replace")}
-              </Button>
-            </>
+          {checked.check.scope === "all" ? (
+            <AllPreview check={checked.check} busy={busy} onReplace={() => setAsking(true)} />
           ) : (
-            <>
-              <p>
-                {check.added > 0 && t("import.adds", { n: check.added, sum: zl(check.total) })}{" "}
-                {check.known > 0 && t(check.added ? "import.known" : "import.allKnown", { n: check.known })}
-              </p>
-              {check.offStock > 0 && <Note>{t("import.offStock", { n: check.offStock })}</Note>}
-              {check.added > 0 && (
-                <Button
-                  primary
-                  icon={Plus}
-                  disabled={busy}
-                  className="w-full sm:w-auto"
-                  onClick={() => run(() => load(checked))}
-                >
-                  {t("import.add", { n: check.added })}
-                </Button>
-              )}
-            </>
+            <PurchasesPreview check={checked.check} busy={busy} onAdd={() => run(() => load(checked))} />
           )}
         </div>
       )}
@@ -145,8 +115,44 @@ export function Import() {
   );
 }
 
+type CheckOf<S extends ImportCheck["scope"]> = Extract<ImportCheck, { scope: S }>;
+/** Файл «Всё» заменит данные: сравнение и кнопка. */
+const AllPreview = ({ check, busy, onReplace }: { check: CheckOf<"all">; busy: boolean; onReplace: () => void }) => (
+  <>
+    <Compare check={check} />
+    <Muted>{t(check.lostMockups ? "import.lostMockups" : "import.mockups", { n: check.lostMockups })}</Muted>
+    <Button danger icon={DatabaseBackup} disabled={busy} className="w-full sm:w-auto" onClick={onReplace}>
+      {t("import.replace")}
+    </Button>
+  </>
+);
+
+/** Файл «Закупки» добавит недостающие: сколько их и кнопка. */
+const PurchasesPreview = ({
+  check,
+  busy,
+  onAdd,
+}: {
+  check: CheckOf<"purchases">;
+  busy: boolean;
+  onAdd: () => void;
+}) => (
+  <>
+    <p>
+      {check.added > 0 && t("import.adds", { n: check.added, sum: zl(check.total) })}{" "}
+      {check.known > 0 && t(check.added ? "import.known" : "import.allKnown", { n: check.known })}
+    </p>
+    {check.offStock > 0 && <Note>{t("import.offStock", { n: check.offStock })}</Note>}
+    {check.added > 0 && (
+      <Button primary icon={Plus} disabled={busy} className="w-full sm:w-auto" onClick={onAdd}>
+        {t("import.add", { n: check.added })}
+      </Button>
+    )}
+  </>
+);
+
 /** Сколько чего в файле и сколько сейчас. */
-const Compare = ({ check }: { check: Extract<ImportCheck, { scope: "all" }> }) => (
+const Compare = ({ check }: { check: CheckOf<"all"> }) => (
   <dl className="grid grid-cols-[1fr_auto_auto] gap-x-5 gap-y-2 sm:max-w-md">
     <dt />
     <dd className="text-right text-sm text-muted">{t("import.now")}</dd>

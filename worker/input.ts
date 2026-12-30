@@ -34,6 +34,12 @@ export function date(v: unknown): string {
   return !Number.isNaN(d.getTime()) && d.toISOString().startsWith(v) ? v : bad();
 }
 
+/** Момент по UTC в том виде, в каком его хранит история: 2026-12-24T23:00:00.000Z. */
+export function moment(v: string): string {
+  const d = new Date(v);
+  return !Number.isNaN(d.getTime()) && d.toISOString() === v ? v : bad();
+}
+
 export const oneOf = <T extends string>(v: unknown, allowed: readonly T[]): T =>
   allowed.includes(v as T) ? (v as T) : bad();
 

@@ -14,15 +14,16 @@ const SHOT_WIDTHS = (process.env.SHOT_WIDTHS ?? "360,740,1040,1280,1600").split(
 
 const HOME = "main > div:last-child > div";
 const HOME_GRIDS = { главная: HOME, рамы: `${HOME} > :first-child`, этапы: `${HOME} > section[aria-label="Ковры"]` };
-const PAGES = ["stock/canvas", "stock/yarn", "stock/rugs", "stock/sold", "stock/plan", "stock/writeoffs"].concat([
-  "frame",
-  "buy",
-  "more",
-  "more/yarn",
-  "more/history",
-  "more/export",
-  "more/import",
-]);
+const PAGES = [
+  "stock/canvas",
+  "stock/yarn",
+  "stock/rugs",
+  "stock/listed",
+  "stock/sold",
+  "stock/gifted",
+  "stock/plan",
+  "stock/writeoffs",
+].concat(["frame", "buy", "more", "more/yarn", "more/history", "more/norms", "more/ads", "more/export", "more/import"]);
 
 let browser: Browser, site: Awaited<ReturnType<typeof serve>>;
 beforeAll(async () => {

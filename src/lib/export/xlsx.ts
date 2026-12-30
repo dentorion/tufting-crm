@@ -1,4 +1,5 @@
 // Книга Excel из готовых таблиц. Её же открывают Google Таблицы и LibreOffice.
+import { DAY_MS } from "../format";
 import { zip } from "./zip";
 
 /** date: «2026-12-24». time: местное время «2026-12-24T21:05:00». Они станут настоящими датами. */
@@ -28,14 +29,14 @@ const ESCAPES: Record<string, string> = { "&": "&amp;", "<": "&lt;", ">": "&gt;"
 const escape = (s: string) =>
   s.replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, "").replace(/[&<>"]/g, (c) => ESCAPES[c]);
 
+const LETTERS = "ABCDEFGHIJKLMNOPQRSTUVWXYZ";
 /** 0 → A, 26 → AA. */
 export const columnName = (i: number): string =>
-  (i >= 26 ? columnName(Math.floor(i / 26) - 1) : "") + String.fromCharCode(65 + (i % 26));
+  (i >= LETTERS.length ? columnName(Math.floor(i / LETTERS.length) - 1) : "") + LETTERS[i % LETTERS.length];
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 /** Excel считает дни от 30 декабря 1899 года. */
-const excelDay = (local: string) =>
-  (Date.parse(local.includes("T") ? `${local}Z` : local) - Date.UTC(1899, 11, 30)) / DAY_MS;
+const EXCEL_START = Date.UTC(1899, 11, 30);
+const excelDay = (local: string) => (Date.parse(local.includes("T") ? `${local}Z` : local) - EXCEL_START) / DAY_MS;
 
 /** Текст всегда остаётся текстом: «=1+1» в названии не станет формулой. */
 const textCell = (ref: string, text: string, style: number) =>

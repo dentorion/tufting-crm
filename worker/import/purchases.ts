@@ -1,5 +1,5 @@
 // Файл «Закупки»: добавляются закупки, которых ещё нет. Имеющиеся не меняются.
-import { KINDS, MATERIAL_KINDS, MAX_LENGTH, SHOP_PLATFORMS } from "../../shared/domain";
+import { isWeighed, KINDS, MATERIAL_KINDS, MAX_LENGTH, SHOP_PLATFORMS } from "../../shared/domain";
 import { fromPacks, fromZloty, TABLES } from "../../shared/exchange";
 import { sameName } from "../../shared/names";
 import type { MaterialRow, PurchaseItem, PurchaseRow, Shop, Yarn } from "../../shared/types";
@@ -74,7 +74,7 @@ export function readPurchases(doc: Input) {
           material_id = link(i.materialId, materials, TABLES.materials),
           kind = yarn_id ? "yarn" : materials.find((m) => m.id === material_id)?.kind;
         if (!kind || (yarn_id && material_id)) return broken("товар не указан");
-        const pack = kind === "yarn" || kind === "glue" ? int(i.packGrams, 1) : null;
+        const pack = isWeighed(kind) ? int(i.packGrams, 1) : null;
         return {
           ...{ id: id(i.id), purchase_id, yarn_id, material_id },
           qty: int(fromPacks(kind, Number(i.quantity)), 1),

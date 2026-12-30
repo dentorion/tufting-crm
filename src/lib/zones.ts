@@ -9,7 +9,7 @@ export const timeIn = (zone: string, now = new Date()) =>
   now.toLocaleTimeString("ru", { timeZone: zone, hour: "2-digit", minute: "2-digit" });
 
 /** Сдвиг от UTC в минутах на этот момент, с учётом летнего времени. */
-export function offsetIn(zone: string, now = new Date()): number {
+function offsetIn(zone: string, now = new Date()): number {
   const name = new Intl.DateTimeFormat("en", { timeZone: zone, timeZoneName: "longOffset" })
     .formatToParts(now)
     .find((p) => p.type === "timeZoneName")!.value;

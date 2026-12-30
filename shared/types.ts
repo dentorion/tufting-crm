@@ -1,6 +1,7 @@
 // Строки таблиц из schema.sql и ответ сервера. Менять вместе со схемой.
 import type {
   CanvasStage,
+  EntryStep,
   Kind,
   MaterialKind,
   RugStage,
@@ -8,7 +9,11 @@ import type {
   ShopPlatform,
   WriteOffReason,
   UserIcon,
+  RugKind,
+  SkeinState,
 } from "./domain";
+import type { AdStatus, AdType } from "./ads";
+import type { EventType, SpendEvent } from "./events";
 import type { TableRows } from "./exchange";
 
 export type User = { id: string; name: string; timezone: string | null; icon: UserIcon | null };
@@ -67,15 +72,20 @@ export type CanvasRow = Size & {
   mockup: string | null;
 };
 /** Чем закончилась работа на полотне: сняли с рамы, порвалось или списали вместе с рамой. */
-export type CanvasEnd = { type: "canvas.unframe" | "canvas.tear" | "frame.remove"; at: string; user: string };
+export type CanvasEnd = {
+  type: Extract<EventType, "canvas.unframe" | "canvas.tear" | "frame.remove">;
+  at: string;
+  user: string;
+};
 /** glue_g: сколько клея-основы уже записано на полотно. ended: пусто, пока полотно на раме. */
 export type Canvas = CanvasRow & { glue_g: number; ended: CanvasEnd | null };
 export type RugRow = {
   id: string;
-  canvas_id: string;
+  /** null: ковёр внесли сразу на склад. Только у такого размер может быть пустым. */
+  canvas_id: string | null;
   name: string;
-  width_cm: number;
-  length_cm: number;
+  width_cm: number | null;
+  length_cm: number | null;
   stage: RugStage;
   has_backing: number;
   scrap_backing: number;
@@ -83,9 +93,11 @@ export type RugRow = {
   backed_at: string | null;
   listed: number;
   status_id: string | null;
+  gifted_on: string | null;
+  gift_comment: string;
 };
-/** Ковёр выставлен на площадке за эту цену. Действует, пока у ковра стоит listed. platform_id = null: площадку не указали. */
-export type Listing = { id: string; rug_id: string; platform_id: string | null; price: number };
+/** Ковёр выставлен на площадке за эту цену. Действует, пока у ковра стоит listed. null: площадку или цену не указали. */
+export type Listing = { id: string; rug_id: string; platform_id: string | null; price: number | null };
 export type Sale = {
   id: string;
   rug_id: string;
@@ -98,12 +110,26 @@ export type Sale = {
   returned_on: string | null;
   return_comment: string;
 };
+/** Купленная реклама. rug_id пустой: общая или ковра в приложении нет (не вносили, удалили), тогда его название в rug_name.
+ *  У привязанной rug_name хранит то, что было вписано раньше: оно вернётся, если ковёр отвязать. */
+export type Ad = {
+  id: string;
+  rug_id: string | null;
+  rug_name: string;
+  platform_id: string | null;
+  type: AdType;
+  status: AdStatus;
+  date: string;
+  days: number | null;
+  cost: number;
+  comment: string;
+};
 export type Skein = {
   id: string;
   yarn_id: string;
   full_g: number;
   weight_g: number;
-  state: "shelf" | "rug" | "used";
+  state: SkeinState;
   rug_id: string | null;
 };
 export type SkeinRow = Skein & { item_id: string | null; cost: number };
@@ -141,6 +167,8 @@ export type Minimum = {
   min_qty: number;
   order_qty: number | null;
 };
+/** Примерный расход на ковёр 80 × 80 см. id: вид материала. qty в единицах склада, пряжа и клей-основа в граммах. */
+export type RugNorm = { id: RugKind; qty: number };
 
 export type Material = MaterialRow & { qty: number };
 export type Rug = RugRow & { sold_price: number | null; sold_on: string | null; yarn_g: number; cost: number };
@@ -150,11 +178,13 @@ export type HistoryEvent = {
   seq: number;
   at: string;
   user: string;
-  type: string;
+  type: EventType;
   data: EventData;
   undone: number;
   can_undo: number;
 };
+/** Часть истории, новые сверху. total: сколько всего подходит под отбор. */
+export type EventsPage = { events: HistoryEvent[]; total: number };
 /** Что исправили в продаже. Площадка названием, null: не указано. */
 export type SaleChange = {
   field: "price" | "sold_on" | "platform" | "fee" | "shipping" | "comment";
@@ -162,7 +192,7 @@ export type SaleChange = {
   to: string | number | null;
 };
 export type EventData = Partial<{
-  type: string;
+  type: EventType;
   kind: Kind;
   qty: number;
   price: number;
@@ -170,8 +200,13 @@ export type EventData = Partial<{
   number: number;
   has_backing: boolean;
   /** Разные цены на площадках. */
-  prices: { name: string; price: number }[];
+  prices: { name: string; price: number | null }[];
+  /** Каким внесли ковёр. */
+  step: EntryStep;
   changes: SaleChange[];
+  ad_status: { from: AdStatus; to: AdStatus };
+  /** Изменённый расход на ковёр. null: очистили. */
+  norms: { kind: Kind; qty: number | null }[];
 }> &
   Record<string, unknown>;
 /** Строка журнала списаний. type — действие, которым списали. Пряжа и клей-основа в граммах. date и reason есть только у ручных. */
@@ -180,7 +215,7 @@ export type WriteOff = {
   seq: number;
   at: string;
   user: string;
-  type: string;
+  type: SpendEvent;
   date: string | null;
   reason: WriteOffReason | null;
   comment: string;
@@ -193,7 +228,6 @@ export type WriteOff = {
 
 /** Всё, что нужно экранам. Сервер отдаёт это целиком после каждого действия. */
 export type State = {
-  yarn_price_100g: number | null;
   users: User[];
   platforms: Platform[];
   statuses: Status[];
@@ -210,7 +244,9 @@ export type State = {
   rugs: Rug[];
   listings: Listing[];
   sales: Sale[];
+  ads: Ad[];
   minimums: Minimum[];
+  rug_norms: RugNorm[];
   writeoffs: WriteOff[];
   /** Последние события. Старые отдаёт /api/events. */
   events: HistoryEvent[];

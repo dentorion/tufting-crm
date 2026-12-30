@@ -1,7 +1,16 @@
 // Файл «Всё»: база заменяется целиком. Сначала проверяем файл, потом пишем одним пакетом: целиком или никак.
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { RUG_STEPS } from "../../shared/domain";
-import { type Counts, type TableName, type TableRow, type TableRows, TABLE_NAMES, TABLES } from "../../shared/exchange";
+import {
+  ADDED_STATUS,
+  ADDED_TABLES,
+  type Counts,
+  type TableName,
+  type TableRow,
+  type TableRows,
+  TABLE_NAMES,
+  TABLES,
+} from "../../shared/exchange";
 import { sameName } from "../../shared/names";
 import { AppError, must } from "../errors";
 import { readTables } from "../export";
@@ -63,7 +72,7 @@ export function checkTables(schema: Schema, input: unknown): TableRows {
     keys = {} as Record<TableName, Set<unknown>>;
   const at = (t: TableName, i: number, field = "") => `«${TABLES[t]}», запись ${i + 1}${field && `, поле ${field}`}`;
   for (const t of TABLE_NAMES) {
-    const rows = input[t],
+    const rows = input[t] ?? (ADDED_TABLES.includes(t) ? [] : undefined),
       { columns } = schema[t],
       key = columns.find((c) => c.pk)!.name;
     if (!Array.isArray(rows)) return broken(`«${TABLES[t]}»`);
@@ -100,6 +109,12 @@ export function checkTables(schema: Schema, input: unknown): TableRows {
   tables.shops.forEach((s, i) => {
     if (s.url && !isWebLink(String(s.url))) broken(at("shops", i, "url"));
   });
+  if (!keys.statuses.has(ADDED_STATUS.id)) {
+    const last = tables.statuses.reduce((n, x) => Math.max(n, Number(x.rowid)), 0),
+      isNumbered = tables.statuses.some((x) => x.rowid !== undefined);
+    tables.statuses.push({ ...(isNumbered && { rowid: last + 1 }), ...ADDED_STATUS });
+    keys.statuses.add(ADDED_STATUS.id);
+  }
   // На основных этапах держится учёт: без любого из них экраны не откроются.
   for (const step of RUG_STEPS) if (!keys.statuses.has(step)) broken(`«${TABLES.statuses}», ${step}`);
   return tables;
@@ -130,19 +145,20 @@ export async function withFoundMockups(files: R2Bucket, canvases: TableRow[]) {
   return { rows, lost };
 }
 
-/** Никого из людей не удаляем: на телефонах уже выбрано, кто работает. Тот же человек узнаётся по имени. */
+/** Никого из людей не удаляем: на телефонах уже выбрано, кто работает. Тот же человек узнаётся по номеру, имени или иконке: имя могли сменить после выгрузки. */
 function mergeUsers(now: TableRow[], fromFile: TableRow[]) {
   const ids = new Map<unknown, string | number | null>(),
     users = now.map((u) => ({ ...u }));
   for (const u of fromFile) {
-    const known = users.find((x) => sameName(String(x.name), String(u.name)));
+    const known =
+      users.find((x) => x.id === u.id) ??
+      users.find((x) => sameName(String(x.name), String(u.name))) ??
+      users.find((x) => u.icon && x.icon === u.icon);
     ids.set(u.id, (known ?? u).id);
     if (known) {
       known.timezone ??= u.timezone;
       known.icon ??= u.icon;
-    } else if (users.some((x) => x.id === u.id)) {
-      broken(`«${TABLES.users}», ${u.name}`);
-    } else users.push(u);
+    } else users.push({ ...u });
   }
   return { users, ids };
 }

@@ -1,5 +1,5 @@
 // Формат файла «Экспорта», общий для выгрузки и загрузки.
-import { GRAMS_PER_KG, GROSZ_PER_ZLOTY, isCloth, type Kind, UNIT } from "./domain";
+import { GRAMS_PER_KG, GROSZ_PER_ZLOTY, isCloth, isWeighed, type Kind, UNIT } from "./domain";
 
 export const FORMAT = "tufting-crm-export";
 /** Увеличить, если меняется имя или смысл поля. Более новый файл «Импорт» не примет. */
@@ -26,15 +26,21 @@ export const TABLES = {
   rugs: "Ковры",
   listings: "Цены на площадках",
   sales: "Продажи",
+  ads: "Реклама",
   skeins: "Мотки",
   events: "История",
   yarn_usage: "Расход пряжи",
   moves: "Движение материалов",
   glue_cans: "Банки клея",
   minimums: "План закупки",
+  rug_norms: "Расход на ковёр",
 };
 export type TableName = keyof typeof TABLES;
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
+/** Появились позже первых файлов. Нет в файле: таблица пустая. */
+export const ADDED_TABLES: TableName[] = ["rug_norms", "ads"];
+/** Этап появился позже первых файлов. Нет в файле: добавляем его при загрузке. */
+export const ADDED_STATUS = { id: "gifted", name: "Подаренные", stage: "gifted", system: 1, sort: 0 } as const;
 export type TableRow = Record<string, string | number | null>;
 /** Строки таблиц как в базе, во внутренних единицах. Есть только в файле «Всё». */
 export type TableRows = Record<TableName, TableRow[]>;
@@ -53,7 +59,7 @@ export function amount(kind: Kind, n: number): Amount {
 }
 /** Количество в закупке и в плане: пряжа мотками, клей-основа банками. */
 export const packs = (kind: Kind, n: number): Amount =>
-  kind === "yarn" || kind === "glue" ? { quantity: n, unit: kind === "yarn" ? "skein" : "can" } : amount(kind, n);
+  isWeighed(kind) ? { quantity: n, unit: kind === "yarn" ? "skein" : "can" } : amount(kind, n);
 /** Обратно к packs: единицы базы. */
 export const fromPacks = (kind: Kind, quantity: number) => Math.round(quantity * UNIT[kind]);
 

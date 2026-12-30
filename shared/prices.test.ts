@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { priceHistory } from "./prices";
+import { averagePrice, priceHistory } from "./prices";
 import type { Material, Purchase, Yarn } from "./types";
 
 const yarns = [
@@ -66,4 +66,21 @@ test("ткань считается за м², клей за кг: разные 
     average: 1133,
     change: -12,
   });
+});
+
+test("средняя цена: все фирмы пряжи вместе, период с границами, без покупок null", () => {
+  const purchases = [
+    on("2024-05-01", row("n1", 1, 1000), row("p", 3, 6000)),
+    on("2025-06-10", row("m", 2, 1000, 50), row("n2", 1, 0)),
+    on("2026-06-10", { material_id: "c", qty: 20_000, total: 3000 }),
+    on("2026-06-11", row("p", 1, 9000)),
+  ];
+  const average = (kind: "yarn" | "canvas" | "glue", from?: string, to?: string) =>
+    averagePrice({ purchases, materials }, kind, { from, to });
+  // 8000 грошей за 500 г, подарок не в счёт.
+  expect(average("yarn", undefined, "2026-06-10")).toBe(1600);
+  expect(average("yarn", "2025-06-10", "2026-06-10")).toBe(1000);
+  expect(average("yarn", "2025-06-11", "2026-06-10")).toBeNull();
+  expect(average("canvas")).toBe(1500);
+  expect(average("glue")).toBeNull();
 });

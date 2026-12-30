@@ -36,10 +36,13 @@ function groupBy<T>(list: T[], keyOf: (x: T) => string): Map<string, T[]> {
 const sum = (items: PurchaseItem[], of: (i: PurchaseItem) => number) => items.reduce((n, i) => n + of(i), 0);
 /** Граммы или см²: вес мотка или банки, умноженный на их число, либо сама площадь. */
 const size = (i: PurchaseItem) => i.qty * (i.skein_g ?? i.can_g ?? 1);
+/** За сколько считается цена вида. Чего нет в PRICE_PER, то за штуку. */
+export const pricePer = (kind: Kind): number => (isPriced(kind) ? PRICE_PER[kind] : UNIT[kind]);
+/** Нулевая цена у подаренного и у того, что уже лежало на складе. Среднюю оно не занижает. */
+const isPaid = (i: PurchaseItem) => i.total > 0;
 /** Средняя цена с учётом размера: маленькая покупка по другой цене не перевешивает остальные. */
-const priceOf = (kind: Kind, items: PurchaseItem[]) =>
-  (sum(items, (i) => i.total) * (isPriced(kind) ? PRICE_PER[kind] : UNIT[kind])) / sum(items, size);
-/** То же в целых грошах. Чего нет в PRICE_PER, то за штуку. */
+const priceOf = (kind: Kind, items: PurchaseItem[]) => (sum(items, (i) => i.total) * pricePer(kind)) / sum(items, size);
+/** То же в целых грошах. */
 export const unitPrice = (kind: Kind, items: PurchaseItem[]) => Math.round(priceOf(kind, items));
 
 type Goods = { yarns: Yarn[]; materials: Material[] };
@@ -51,14 +54,29 @@ const lineNames = ({ yarns, materials }: Goods, kind: PricedKind) =>
       : materials.filter((m) => m.kind === kind).map((m) => [m.id, kind]),
   );
 
-/** Линии цен вида, по порядку первой покупки. Подаренное и купленное за ноль не считаем. */
+/** Средняя цена вида за pricePer, все фирмы и марки вместе. Гроши не округлены: цену ещё умножают на расход.
+ *  from и to: первый и последний день, без них за всё время. null: покупок не было. */
+export function averagePrice(
+  { purchases, materials }: { purchases: Purchase[]; materials: Material[] },
+  kind: Kind,
+  { from = "", to }: { from?: string; to?: string } = {},
+): number | null {
+  const kindOf = new Map(materials.map((m) => [m.id, m.kind]));
+  const items = purchases
+    .filter((p) => p.bought_on >= from && (!to || p.bought_on <= to))
+    .flatMap((p) => p.items)
+    .filter((i) => isPaid(i) && (i.yarn_id ? "yarn" : kindOf.get(i.material_id!)) === kind);
+  return items.length ? priceOf(kind, items) : null;
+}
+
+/** Линии цен вида, по порядку первой покупки. */
 export function priceHistory(purchases: Purchase[], goods: Goods, kind: PricedKind): PriceLine[] {
   const names = lineNames(goods, kind);
   const bought = purchases
     .flatMap((p) =>
       p.items.map((item) => ({ date: p.bought_on, item, name: names.get(item.yarn_id ?? item.material_id ?? "") })),
     )
-    .filter((x) => x.name !== undefined && x.item.total > 0)
+    .filter((x) => x.name !== undefined && isPaid(x.item))
     .sort((a, b) => a.date.localeCompare(b.date) || a.name!.localeCompare(b.name!));
 
   return [...groupBy(bought, (x) => x.name!)].map(([name, rows]) => {

@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { size } from "../../lib/format";
 import { skeinsAt, stepName, totalGrams } from "../../lib/stock";
-import { Button, Card, Muted, RugStatus, SkeinButton } from "../../ui";
+import { Button, Card, Muted, RugAds, RugStatus, SkeinButton } from "../../ui";
 import { RugMenu } from "./RugMenu";
 
 /** Больше мотков на карточке не рисуем: остальные видно числом. */
@@ -43,6 +43,7 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
         </div>
       </div>
       <div className="empty:hidden">
+        <RugAds rug={r} />
         <RugStatus rug={r} />
       </div>
       {taken.length > 0 && (

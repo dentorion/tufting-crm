@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, today, zl } from "../../lib/format";
 import { links } from "../../lib/links";
-import { salesSum, soldRugs } from "../../lib/stock";
+import { goneRugs, salesSum } from "../../lib/stock";
 import { Money, Muted, Row, Title } from "../../ui";
 import { LinkArrow, LinkCard } from "./LinkCard";
 
@@ -11,7 +11,7 @@ const RECENT_SALES = 5;
 
 /** Итог за месяц и последние продажи. */
 export function Sales() {
-  const sold = soldRugs(useApp().s);
+  const sold = goneRugs(useApp().s, "sold");
   const thisMonth = today().slice(0, "2026-12".length);
   const month = sold.filter((r) => r.sold_on!.startsWith(thisMonth));
   return (

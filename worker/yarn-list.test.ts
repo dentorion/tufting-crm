@@ -1,6 +1,6 @@
 // Известная пряжа: начальный список из yarn.sql, закупки и правка списка.
 import { beforeAll, expect, test } from "vitest";
-import { act, buy, get, runSql, YARN } from "./testing";
+import { act, buy, get, runSql, YARN, yarnPrice } from "./testing";
 
 const fillList = () => runSql("yarn.sql");
 beforeAll(fillList);
@@ -13,7 +13,7 @@ test("в новой базе 64 цвета и ни одного мотка, по
   const s = await get();
   expect(s.yarns).toHaveLength(64);
   expect([s.brands.length, s.models.length]).toEqual([4, 5]);
-  expect([s.skeins, s.purchases, s.minimums, s.yarn_price_100g]).toEqual([[], [], [], null]);
+  expect([s.skeins, s.purchases, s.minimums, yarnPrice(s)]).toEqual([[], [], [], null]);
   expect(find(s, "08217")).toMatchObject({ brand: "Red Heart", model: "Soft", color_name: "желтый яркий" });
   expect(["033", "000"].every((c) => find(s, c))).toBe(true);
 });

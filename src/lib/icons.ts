@@ -1,14 +1,17 @@
 import {
   BadgeCheck,
   BellPlus,
+  Calculator,
   ClipboardCheck,
   Cylinder,
   Factory,
   Frame,
+  Gift,
   Grid2x2,
   Hourglass,
   Image as ImageIcon,
   Layers,
+  Link,
   ListChecks,
   type LucideIcon,
   Megaphone,
@@ -24,6 +27,7 @@ import {
   ShoppingCart,
   Spool,
   SprayCan,
+  Unlink,
   Unlink2,
   Store,
   Tag,
@@ -33,7 +37,8 @@ import {
   Palette,
   DatabaseBackup,
 } from "lucide-react";
-import type { Kind } from "../../shared/domain";
+import type { Kind, RugStep } from "../../shared/domain";
+import type { EventType } from "../../shared/events";
 
 // Один смысл — одна иконка на всех экранах.
 export const kindIcon: Record<Kind, LucideIcon> = {
@@ -54,9 +59,11 @@ export const stageIcon = {
   ready: Package,
   listed: Store,
   sold: BadgeCheck,
-} satisfies Record<string, LucideIcon>;
+  gifted: Gift,
+} satisfies Record<RugStep, LucideIcon>;
 
-const events: Record<string, LucideIcon> = {
+/** Правки и всё, чего здесь нет, с карандашом. */
+const events: Partial<Record<EventType, LucideIcon>> = {
   "item.add": ShoppingCart,
   "item.edit": Pencil,
   "item.remove": Trash2,
@@ -75,6 +82,7 @@ const events: Record<string, LucideIcon> = {
   "plan.add": BellPlus,
   "plan.edit": Pencil,
   "plan.remove": Trash2,
+  "norms.save": Calculator,
 
   "frame.add": Plus,
   "frame.edit": Pencil,
@@ -99,8 +107,16 @@ const events: Record<string, LucideIcon> = {
   "rug.sell": BadgeCheck,
   "sale.edit": Pencil,
   "rug.return": PackageX,
+  "rug.enter": Plus,
+  "rug.gift": Gift,
+  "gift.edit": Pencil,
 
   "rug.status": Tag,
+  "ad.add": Megaphone,
+  "ad.status": Megaphone,
+  "ad.link": Link,
+  "ad.unlink": Unlink,
+  "ad.remove": Trash2,
   "platform.add": Megaphone,
   "platform.remove": Trash2,
   "status.add": ListChecks,
@@ -118,4 +134,4 @@ const events: Record<string, LucideIcon> = {
 
   undo: Undo2,
 };
-export const eventIcon = (type: string): LucideIcon => events[type] ?? Pencil;
+export const eventIcon = (type: EventType): LucideIcon => events[type] ?? Pencil;

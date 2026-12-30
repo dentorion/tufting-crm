@@ -1,28 +1,15 @@
-import { Check, Package, PackagePlus, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
+import { Check, PackagePlus, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { type Kind, KINDS } from "../../../shared/domain";
+import { type Kind } from "../../../shared/domain";
 import { itemsTotal } from "../../../shared/purchases";
 import type { PurchaseItem, Purchase, Yarn } from "../../../shared/types";
 import { t } from "../../i18n";
 import { newId, useActWithConsent, useApp } from "../../lib/api";
 import { day, qty, today, zl } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
 import { knownYarns, productOf, productsOf } from "../../lib/stock";
-import {
-  Button,
-  Checkbox,
-  Confirm,
-  Field,
-  IconButton,
-  KindOptions,
-  Muted,
-  Note,
-  Options,
-  Select,
-  Sheet,
-  YarnSelect,
-} from "../../ui";
+import { Button, Checkbox, Confirm, Field, IconButton, Muted, Note, Options, Select, Sheet } from "../../ui";
 import { ItemLine } from "./ItemLine";
+import { ProductSelect } from "./ProductSelect";
 import { ItemFields, readItemFields } from "./ItemFields";
 
 /** Одно окно и для новой закупки, и для правки. Каждый товар записывается сразу. */
@@ -111,7 +98,7 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
     // После новой пряжи снова предлагаем новую: обычно в закупке несколько цветов.
     setPicked({ ...picked, [kind]: id });
     reset();
-    if (button === "item") return "stay";
+    return button === "item" ? "stay" : undefined;
   };
 
   return (
@@ -167,36 +154,18 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
             )}
             {t(editing ? "buy.editItem" : "buy.newItem")}
           </h3>
-          <Select
-            label={t("f.what")}
-            icon={kindIcon[kind]}
-            value={kind}
-            onChange={(e) => setKind(e.target.value as Kind)}
-          >
-            <KindOptions kinds={KINDS} />
-          </Select>
-          {isYarn && yarns.length > 0 && (
-            <YarnSelect
-              yarns={yarns}
-              value={id}
-              onPick={(yarnId) => setPicked({ ...picked, yarn: yarnId })}
-              onNew={(from) => {
-                setLike(from);
-                setPicked({ ...picked, yarn: "" });
-              }}
-            />
-          )}
-          {materials.length > 0 && (
-            <Select
-              label={t("f.material")}
-              icon={Package}
-              value={id}
-              onChange={(e) => setPicked({ ...picked, [kind]: e.target.value })}
-            >
-              <Options items={materials} />
-              <option value="">+ {t("f.newMaterial")}</option>
-            </Select>
-          )}
+          <ProductSelect
+            kind={kind}
+            onKind={setKind}
+            yarns={yarns}
+            materials={materials}
+            id={id}
+            onPick={(picking) => setPicked({ ...picked, [kind]: picking })}
+            onNewYarn={(from) => {
+              setLike(from);
+              setPicked({ ...picked, yarn: "" });
+            }}
+          />
           <ItemFields
             key={`${round} ${kind} ${same}`}
             kind={kind}

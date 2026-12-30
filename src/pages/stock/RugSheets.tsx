@@ -46,8 +46,8 @@ export function BackingFields({ rug }: { rug: Rug }) {
             <MaterialOptions materials={inStock(s, "backing")} />
           </Select>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={rug.width_cm} />
-            <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={rug.length_cm} />
+            <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={rug.width_cm ?? undefined} />
+            <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={rug.length_cm ?? undefined} />
           </div>
         </>
       )}

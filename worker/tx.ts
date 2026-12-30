@@ -1,5 +1,6 @@
 import type { D1Database, D1PreparedStatement } from "@cloudflare/workers-types";
 import type {
+  Ad,
   Brand,
   CanvasRow,
   Frame,
@@ -11,6 +12,7 @@ import type {
   Platform,
   PurchaseItem,
   PurchaseRow,
+  RugNorm,
   RugRow,
   Sale,
   Shop,
@@ -20,10 +22,11 @@ import type {
   YarnModel,
   YarnUsage,
 } from "../shared/types";
+import type { EventType } from "../shared/events";
 import { AppError } from "./errors";
 
 /** Таблицы, которые меняют действия. */
-export type Tables = {
+type Tables = {
   frames: Frame;
   yarns: Yarn;
   materials: MaterialRow;
@@ -38,7 +41,9 @@ export type Tables = {
   glue_cans: GlueCan;
   listings: Listing;
   sales: Sale;
+  ads: Ad;
   minimums: Minimum;
+  rug_norms: RugNorm;
   platforms: Platform;
   statuses: Status;
   brands: Brand;
@@ -135,7 +140,7 @@ export class Tx {
     this.undo.push({ t, id: row.id, before });
   }
 
-  async commit(type: string, data: object, canUndo = true) {
+  async commit(type: EventType, data: object, canUndo = true) {
     const event = this.db
       .prepare("INSERT INTO events (seq, at, user_id, type, data, undo) VALUES (?,?,?,?,?,?)")
       .bind(

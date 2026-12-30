@@ -28,10 +28,10 @@ function NavLink({ page, icon: Icon, current }: { page: Page; icon: LucideIcon; 
   );
 }
 
-/** Иконка того, кто работает: ведёт к её выбору. */
+/** Иконка того, кто работает: ведёт туда, где переключают человека. */
 const MyIcon = ({ me }: { me: User }) => (
   <a
-    href={links.userIcon}
+    href={links.who}
     aria-label={t("home.myIcon", { name: me.name })}
     title={me.name}
     className="rounded-full transition hover:brightness-110 active:scale-95"

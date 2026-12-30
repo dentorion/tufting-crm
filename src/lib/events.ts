@@ -1,5 +1,5 @@
 import type { HistoryEvent, SaleChange } from "../../shared/types";
-import { type Key, t } from "../i18n";
+import { t } from "../i18n";
 import { day, grams, qty, usedQty, zl } from "./format";
 
 /** «цена 350,00 zł → 300,00 zł». */
@@ -34,8 +34,24 @@ export function eventText(e: HistoryEvent): string {
     // Снято с рамы после записанной проклейки: вес уже есть в прошлой строке истории.
     words.note = data.no_weight || (e.type === "canvas.glue" && !glue) ? t("ev.noGlueNote") : glue;
   }
+  if (data.step)
+    words.note =
+      data.step === "sold" ? t("ev.enter.sold", { p: zl(data.price!) }) : t(`enter.${data.step}`).toLowerCase();
   if (data.price !== undefined) words.price = zl(data.price);
-  if (data.prices) words.price = data.prices.map((x) => `${zl(x.price)} (${x.name})`).join(", ");
+  if (data.prices)
+    words.price = data.prices.map((x) => `${x.price === null ? t("rug.noPrice") : zl(x.price)} (${x.name})`).join(", ");
+  if (data.norms)
+    words.note = data.norms
+      .map((n) => `${t(`kind.${n.kind}`)} ${n.qty === null ? t("ev.sale.empty") : usedQty(n.kind, n.qty)}`)
+      .join(", ");
+  if (e.type.startsWith("ad.")) {
+    words.note = data.rug ? t("ev.ad.rug", words) : "";
+    words.platform ??= t("ad.noPlatform").toLowerCase();
+  }
+  if (data.ad_status) {
+    words.from = t(`ad.status.${data.ad_status.from}`).toLowerCase();
+    words.to = t(`ad.status.${data.ad_status.to}`).toLowerCase();
+  }
   if (data.changes)
     words.note = data.changes
       .map(changeText)
@@ -45,7 +61,8 @@ export function eventText(e: HistoryEvent): string {
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 
   if (e.type === "rug.edit" && data.from !== data.rug) return t("ev.rug.rename", words);
+  if ((e.type === "rug.list" || e.type === "rug.relist") && !words.price) return t("ev.rug.list_free", words);
   if (e.type === "frame.remove" && data.number) return t("ev.frame.remove_busy", words);
   if (e.type === "canvas.glue" && data.more) return t("ev.canvas.glue_more", words);
-  return t(`ev.${e.type}` as Key, words);
+  return t(`ev.${e.type}`, words);
 }

@@ -1,12 +1,12 @@
-import { isOnFrame, isShearing, MAX_LENGTH, stepOf } from "../../shared/domain";
+import { isEntered, isOnFrame, isShearing, MAX_LENGTH, stepOf } from "../../shared/domain";
 import { settle } from "../../shared/returns";
 import type { CanvasRow, RugRow, SkeinRow } from "../../shared/types";
 import { must } from "../errors";
-import { bad, type Input, int, optionalText, title, uniqueList, uniqueRecords } from "../input";
+import { bad, type Input, int, optionalInt, optionalText, title, uniqueList, uniqueRecords } from "../input";
 import { consume, useYarn } from "../stock";
 import type { Tx } from "../tx";
-import { hasRugYarnOut, isGlued, isRugUsed, moveRug } from "../workshop";
-import type { Actions } from "./types";
+import { hasRugYarnOut, isGlued, isRugUsed, moveRug, mustAnswerBacking } from "../workshop";
+import type { ActionGroup } from "./types";
 
 const MAX_SKEINS_AT_ONCE = 200;
 const MAX_BACKING_W_CM = 2_000;
@@ -14,7 +14,7 @@ const MAX_BACKING_L_CM = 5_000;
 
 /** Приклейка антискользящей ткани: сама ткань (или бесплатный обрезок) и палочки.
  *  Спрей по коврам не делим: он списывается банкой, когда закончится. */
-export async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
+async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
   const link = { rug_id: rug.id },
     scrap = p.scrap === true;
   if (!scrap) {
@@ -23,6 +23,13 @@ export async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partia
   }
   if (p.stick_id) await consume(tx, "stick", p.stick_id, int(p.stick_qty, 1), link);
   return { has_backing: 1, scrap_backing: scrap ? 1 : 0, backed_at: new Date().toISOString() };
+}
+
+/** Вопрос о ткани, когда ковёр уходит: продан или подарен. */
+export async function lastBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
+  if (!mustAnswerBacking(rug)) return {};
+  must(typeof p.has_backing === "boolean", "choose_backing");
+  return p.has_backing ? glueBacking(tx, p, rug) : {};
 }
 
 /** Остаток мотка можно сразу передать другому ковру на том же полотне. */
@@ -50,6 +57,13 @@ function giveBack(tx: Tx, rug: RugRow, s: SkeinRow, left: number, to: string | n
 const leftovers = (v: unknown): number[] =>
   Array.isArray(v) && v.length <= MAX_SKEINS_AT_ONCE ? v.map((grams) => int(grams, 1)) : bad();
 
+/** Название и габариты ковра без полотна. Размер могут и не помнить. */
+export function enteredInput(p: Input) {
+  const size = { width_cm: optionalInt(p.width_cm, 1), length_cm: optionalInt(p.length_cm, 1) };
+  must((size.width_cm === null) === (size.length_cm === null), "half_size");
+  return { name: title(p.name, MAX_LENGTH.name), ...size };
+}
+
 /** Название и габариты с экрана. Пока ковёр на раме, он обязан помещаться в рабочую зону, хоть бы и повёрнутым. */
 function rugInput(p: Input, canvas: CanvasRow) {
   const name = title(p.name, MAX_LENGTH.name),
@@ -60,7 +74,7 @@ function rugInput(p: Input, canvas: CanvasRow) {
   return { name, width_cm, length_cm };
 }
 
-export const rugActions: Actions = {
+export const rugActions = {
   /** Свой статус внутри текущего этапа. Пустой status_id возвращает основной. */
   async "rug.status"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id),
@@ -83,16 +97,22 @@ export const rugActions: Actions = {
   /** Уже списанные материалы правка не пересчитывает. */
   async "rug.edit"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id),
-      row = rugInput(p, await tx.get("canvases", rug.canvas_id));
+      row = isEntered(rug) ? enteredInput(p) : rugInput(p, await tx.get("canvases", rug.canvas_id));
     tx.update("rugs", rug, row);
     return { rug: row.name, from: rug.name, w: row.width_cm, l: row.length_cm };
   },
 
-  /** Удалить можно ковёр, который вписали и ещё не начали: иначе расход остался бы без ковра. */
+  /** Удалить можно ковёр, который вписали и ещё не начали: иначе расход остался бы без ковра.
+   *  У внесённого без полотна расхода нет, он удаляется всегда, вместе с ценами и продажами. */
   async "rug.remove"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    must(rug.stage === "tufting" && !(await isRugUsed(tx, rug)), "rug_used");
+    must((isEntered(rug) || rug.stage === "tufting") && !(await isRugUsed(tx, rug)), "rug_used");
     must(!(await hasRugYarnOut(tx, rug)), "rug_has_yarn");
+    // Деньги за рекламу уже заплачены: запись остаётся, вместо ковра в ней его название.
+    for (const ad of await tx.all("ads", { rug_id: rug.id }))
+      tx.update("ads", ad, { rug_id: null, rug_name: rug.name });
+    for (const x of await tx.all("listings", { rug_id: rug.id })) await tx.remove("listings", x.id);
+    for (const x of await tx.all("sales", { rug_id: rug.id })) await tx.remove("sales", x.id);
     await tx.remove("rugs", rug.id);
     return { rug: rug.name };
   },
@@ -174,8 +194,8 @@ export const rugActions: Actions = {
   /** Приклеить ткань позже: на складе или в продаже. */
   async "rug.back"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    must(rug.stage === "ready" && !rug.has_backing, "wrong_stage");
+    must(rug.stage === "ready" && mustAnswerBacking(rug), "wrong_stage");
     tx.update("rugs", rug, await glueBacking(tx, p, rug));
     return { rug: rug.name };
   },
-};
+} satisfies ActionGroup;

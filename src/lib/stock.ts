@@ -3,6 +3,7 @@ import { isNewCan } from "../../shared/glue";
 import { compareNames } from "../../shared/names";
 import { yarnName, yarnTitle } from "../../shared/yarn";
 import {
+  isEntered,
   isOnFrame,
   type Kind,
   KINDS,
@@ -12,7 +13,20 @@ import {
   stepOf,
   UNIT,
 } from "../../shared/domain";
-import type { Canvas, Frame, GlueCan, Material, Minimum, Rug, Skein, State, WriteOff, Yarn } from "../../shared/types";
+import type {
+  Canvas,
+  Frame,
+  GlueCan,
+  Material,
+  Minimum,
+  Platform,
+  Rug,
+  Skein,
+  State,
+  WriteOff,
+  Yarn,
+} from "../../shared/types";
+import { t } from "../i18n";
 import { today } from "./format";
 
 /** Что расходуется, в порядке пунктов на складе. Инструменты лежат отдельно. */
@@ -128,7 +142,7 @@ export const isGlued = (rugs: Rug[]) => rugs.some((r) => r.stage === "tufted");
 export const isYarnOut = (s: State, rug: Rug) => skeinsAt(s, rug).length > 0;
 export const withYarnOut = (s: State, rugs: Rug[]) => rugs.filter((r) => isYarnOut(s, r));
 /** На ковёр уже ушли материалы: пряжа, а после проклейки и клей. Удалить такой ковёр нельзя. */
-export const isRugUsed = (rug: Rug) => rug.stage !== "tufting" || rug.yarn_g > 0;
+export const isRugUsed = (rug: Rug) => !isEntered(rug) && (rug.stage !== "tufting" || rug.yarn_g > 0);
 /** Что с пряжей у ковров полотна. inWork: сколько мотков ещё у ковров. untouched: на сколько ковров её не брали. */
 export const yarnProgress = (s: State, rugs: Rug[]) => ({
   inWork: s.skeins.filter((k) => rugs.some((r) => r.id === k.rug_id)).length,
@@ -138,22 +152,40 @@ export const rugsOf = (s: State, canvas?: Canvas) => s.rugs.filter((r) => r.canv
 
 /** Ковры на этих этапах. По нему считает главная и показывает списки склад. */
 export const rugsAt = (s: State, ...steps: RugStep[]) => s.rugs.filter((r) => steps.some((step) => step === stepOf(r)));
-/** Проданные ковры: последние продажи сверху. */
-export const soldRugs = (s: State) => rugsAt(s, "sold").sort((a, b) => b.sold_on!.localeCompare(a.sold_on!));
+/** День, когда ковёр продали или подарили. Когда подарили, могут и не помнить. */
+export const goneOn = (rug: Rug) => (rug.stage === "gifted" ? rug.gifted_on : rug.sold_on) ?? "";
+const lastGone = (a: Rug, b: Rug) => goneOn(b).localeCompare(goneOn(a));
+/** Проданные или подаренные: последние сверху, без даты в конце. */
+export const goneRugs = (s: State, step: "sold" | "gifted") => rugsAt(s, step).sort(lastGone);
 /** Действующая продажа. После возврата её нет. */
 export const activeSale = (s: State, rug: Rug) => s.sales.find((x) => x.rug_id === rug.id && !x.returned_on);
 
-/** Где и за сколько ковёр выставлен сейчас или был в последний раз. Без platform: площадку не указали. */
+/** Где и за сколько ковёр выставлен сейчас или был в последний раз. Без platform: площадку не указали. price = null: не указали цену. */
 export const listingsOf = (s: State, rug: Rug) =>
   s.listings
     .filter((x) => x.rug_id === rug.id)
     .map(({ id, platform_id, price }) => ({ id, price, platform: s.platforms.find((p) => p.id === platform_id) }));
-export const isOnePrice = (list: { price: number }[]) => list.every((x) => x.price === list[0].price);
-/** Дороже всего ковёр могут и не купить, поэтому в суммах участвует наименьшая цена. */
-export const lowestPrice = (s: State, rug: Rug) => Math.min(...listingsOf(s, rug).map((x) => x.price));
+export const isOnePrice = (list: { price: number | null }[]) => list.every((x) => x.price === list[0].price);
+/** Дороже всего ковёр могут и не купить, поэтому в суммах участвует наименьшая цена. null: цену не указали. */
+export function lowestPrice(s: State, rug: Rug): number | null {
+  const prices = listingsOf(s, rug).flatMap((x) => x.price ?? []);
+  return prices.length ? Math.min(...prices) : null;
+}
+/** За сколько выставлены все ковры. isExact: у каждого одна цена. grosz = null: цен нет ни у одного. */
+export function listedSum(s: State) {
+  const listed = rugsAt(s, "listed"),
+    known = listed.flatMap((r) => lowestPrice(s, r) ?? []);
+  return {
+    isExact: known.length === listed.length && listed.every((r) => isOnePrice(listingsOf(s, r))),
+    grosz: known.length || !listed.length ? known.reduce((sum, price) => sum + price, 0) : null,
+  };
+}
 /** Сколько ковров выставлено на каждой площадке. Без названия: площадку не указали. */
 export function platformCounts(s: State): { name?: string; n: number }[] {
-  const places = rugsAt(s, "listed").flatMap((r) => listingsOf(s, r)),
+  const places = rugsAt(s, "listed").flatMap((r): { platform?: Platform }[] => {
+      const list = listingsOf(s, r);
+      return list.length ? list : [{}];
+    }),
     count = (id?: string) => places.filter((x) => x.platform?.id === id).length;
   return [...s.platforms.map((p) => ({ name: p.name, n: count(p.id) })), { n: count() }].filter((x) => x.n);
 }
@@ -162,6 +194,12 @@ export const salesSum = (sold: Rug[]) => sold.reduce((sum, r) => sum + r.sold_pr
 
 /** Название основного этапа: его можно поменять в «Ещё → Статусы ковра». */
 export const stepName = (s: State, step: RugStep) => s.statuses.find((x) => x.id === step)!.name;
+/** Этап ковра словами: свой статус, если он есть. */
+export function rugStepName(s: State, rug: Rug): string {
+  const step = stepOf(rug),
+    own = s.statuses.find((x) => x.id === rug.status_id)?.name;
+  return own ?? (step === "scrapped" ? t("archive.scrapped") : stepName(s, step));
+}
 /** Свои статусы этапа. */
 export const ownStatuses = (s: State, step: RugStep) => s.statuses.filter((x) => x.stage === step && !x.system);
 

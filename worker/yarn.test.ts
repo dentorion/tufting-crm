@@ -1,5 +1,5 @@
 import { beforeAll, beforeEach, expect, test } from "vitest";
-import { act, buy, d, env, get, reweigh, stretched, YARN } from "./testing";
+import { act, buy, d, env, get, reweigh, stretched, YARN, yarnPrice } from "./testing";
 
 const NORWAY = { ...YARN, brand: "YarnArt", model: "Norway", color: "30", hex: "#111111" };
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
@@ -54,7 +54,7 @@ test("правка старой закупки: вес меняется толь
   const edit = { ...NORWAY, purchase_id, item_id, yarn_id, date: d, qty: 2 };
   s = await act("item.edit", { ...edit, total: 2400 });
   expect(s.yarns[0].skein_g).toBe(50);
-  expect(s.yarn_price_100g).toBe(1160);
+  expect(yarnPrice(s)).toBe(1160);
   s = await act("item.edit", { ...edit, skein_g: 200, total: 2400 });
   expect(weights(s, yarn_id)).toEqual([200, 200, 50]);
   // Ввели ту же пряжу как новую: она остаётся.

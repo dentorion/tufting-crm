@@ -6,7 +6,7 @@ import { type Input, date, int } from "../input";
 import { consume } from "../stock";
 import type { Tx } from "../tx";
 import { activeFrame, canvasOnFrame, hasYarnOut, isGlued, isGlueWeighed, moveRug, rugsOf } from "../workshop";
-import type { Actions } from "./types";
+import type { ActionGroup } from "./types";
 
 const MAX_CANVAS_NUMBER = 1_000_000;
 
@@ -26,7 +26,7 @@ async function glueWeight(tx: Tx, p: Input, canvas: CanvasRow): Promise<number> 
   return 0;
 }
 
-export const canvasActions: Actions = {
+export const canvasActions = {
   async "canvas.stretch"(tx, p) {
     must(p.frame_id, "no_frame");
     const frame = await activeFrame(tx, p.frame_id);
@@ -94,4 +94,4 @@ export const canvasActions: Actions = {
     for (const r of rugs) moveRug(tx, r, { stage: "scrapped" });
     return { number: canvas.number, count: rugs.length };
   },
-};
+} satisfies ActionGroup;

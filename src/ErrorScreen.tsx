@@ -6,10 +6,10 @@ import { Button } from "./ui";
 /** Экран сломался: вместо белой страницы говорим об этом и даём выход. Если не открылась сама программа, сообщение
  *  показывает index.html. */
 export class ErrorScreen extends Component<{ children: ReactNode }, { error?: Error }> {
-  state: { error?: Error } = {};
+  override state: { error?: Error } = {};
   static getDerivedStateFromError = (error: Error) => ({ error });
 
-  render() {
+  override render() {
     const { error } = this.state;
     if (!error) return this.props.children;
     const goHome = () => {

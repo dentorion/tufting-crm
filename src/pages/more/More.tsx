@@ -1,5 +1,7 @@
 import {
   Archive as ArchiveIcon,
+  BadgePercent,
+  Calculator,
   ChartColumn,
   ChevronLeft,
   ChevronRight,
@@ -12,19 +14,23 @@ import {
   Spool,
   Store,
   Upload,
-  UserRound,
 } from "lucide-react";
 import type { ComponentType } from "react";
+import { spentOnAds } from "../../../shared/ads";
 import type { State } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
+import { zl } from "../../lib/format";
 import { links, rugView } from "../../lib/links";
-import { Button, Card, IconTile, Muted, PageTitle, UserIcon } from "../../ui";
+import { peopleOf } from "../../lib/people";
+import { Card, IconTile, Muted, PageTitle } from "../../ui";
+import { UserPicker } from "../UserPicker";
+import { Ads } from "./ads/Ads";
 import { Archive } from "./Archive";
 import { Export } from "./Export";
 import { History } from "./History";
 import { Import } from "./Import";
-import { IconPicker } from "./IconPicker";
+import { Norms } from "./Norms";
 import { PalettePicker } from "./PalettePicker";
 import { Platforms } from "./lists/Platforms";
 import { Shops } from "./lists/Shops";
@@ -44,20 +50,29 @@ type Section = {
   backTo?: (s: State, path: string[]) => string | undefined;
   /** Внутренние экраны рисуют стрелку назад сами. Верхняя ссылка тогда всегда ведёт в «Ещё». */
   ownBack?: boolean;
+  /** Подпись на кнопке, если она зависит от данных. Пусто: обычная из словаря. */
+  hint?: (s: State) => string | undefined;
 };
-/** В архив пришли от ковра на складе: назад в его список. */
-function toRugList(s: State, [, rugId]: string[]) {
-  const rug = s.rugs.find((r) => r.id === rugId),
+/** В архив или в рекламу пришли от ковра на складе: назад в его список. Ковёр в адресе последний. */
+function toRugList(s: State, path: string[]) {
+  const rug = s.rugs.find((r) => r.id === path.at(-1)),
     view = rug && rugView(rug);
   return view && links.rugs(view, rug.id);
 }
+
+const adsHint = ({ ads }: State) =>
+  ads.length ? `${t("ad.count", { n: ads.length })} · ${zl(spentOnAds(ads))}` : undefined;
 
 /** Подразделы по группам. Новый подраздел: строка здесь и две надписи more.* в словаре. */
 const groups = {
   records: {
     history: { icon: HistoryIcon, Page: History },
     archive: { icon: ArchiveIcon, Page: Archive, backTo: toRugList },
+    norms: { icon: Calculator, Page: Norms, card: true, note: "norms.note" },
     reports: { icon: ChartColumn, Page: Reports },
+  },
+  promo: {
+    ads: { icon: BadgePercent, Page: Ads, backTo: toRugList, hint: adsHint },
   },
   lists: {
     shops: { icon: Store, Page: Shops, card: true },
@@ -72,18 +87,18 @@ const groups = {
   },
 } satisfies Record<string, Record<string, Section>>;
 type Group = keyof typeof groups;
-const sections = { ...groups.records, ...groups.lists, ...groups.data };
+const sections = { ...groups.records, ...groups.promo, ...groups.lists, ...groups.data };
 type Name = keyof typeof sections;
 export const isMoreSection = (name = ""): name is Name => Object.hasOwn(sections, name);
 
 /** Раздел «Ещё»: кто работает и подразделы. Подраздел открывается по адресу #more/<имя>.
  *  path: остаток адреса, по нему подраздел открывает свои экраны. */
-type MoreProps = { section?: string; path: string[]; onChangeUser: () => void };
-export function More({ section, path, onChangeUser }: MoreProps) {
+type MoreProps = { section?: string; path: string[] };
+export function More({ section, path }: MoreProps) {
   if (isMoreSection(section)) return <SectionPage name={section} path={path} />;
   return (
     <div className="space-y-6">
-      <Me onChangeUser={onChangeUser} />
+      <Me />
       <PalettePicker />
       {(Object.keys(groups) as Group[]).map((group) => (
         <GroupLinks key={group} group={group} />
@@ -92,55 +107,54 @@ export function More({ section, path, onChangeUser }: MoreProps) {
   );
 }
 
-/** Кто работает и его иконка. */
-function Me({ onChangeUser }: { onChangeUser: () => void }) {
-  const { me } = useApp();
+/** Кто работает: две кнопки, нажатие переключает. */
+function Me() {
+  const { s, me, setMe } = useApp();
   return (
-    <Card className="flex flex-wrap items-center gap-x-6 gap-y-4">
-      <div className="flex min-w-0 flex-1 basis-60 items-center gap-4">
-        <UserIcon icon={me.icon} className="size-14" />
-        <div className="min-w-0">
-          <Muted>{t("more.user")}</Muted>
-          <div className="break-words text-lg font-semibold leading-tight">{me.name}</div>
-        </div>
+    <Card className="flex flex-wrap items-center gap-x-6 gap-y-3">
+      <div className="min-w-0 flex-1 basis-48">
+        <h2 className="font-semibold">{t("more.user")}</h2>
+        <Muted>{t("who.hint")}</Muted>
       </div>
       <div className="max-sm:w-full">
-        <IconPicker />
+        <UserPicker people={peopleOf(s)} chosen={me.id} onPick={setMe} />
       </div>
-      <Button icon={UserRound} className="max-sm:w-full" onClick={onChangeUser}>
-        {t("who.change")}
-      </Button>
     </Card>
   );
 }
 
 /** Число колонок подобрано под число подразделов, чтобы в ряду не оставалось пустого места. */
 const columns: Record<number, string> = {
+  1: "",
   3: "@half:grid-cols-3",
   4: "@half:grid-cols-2 @wide:grid-cols-4",
 };
 function GroupLinks({ group }: { group: Group }) {
+  const { s } = useApp();
   const names = Object.keys(groups[group]) as Name[];
   return (
     <nav aria-label={t(`more.group.${group}`)}>
       <h2 className="mb-3 px-1 text-[21px] font-medium leading-tight text-muted">{t(`more.group.${group}`)}</h2>
       <div className={`grid gap-3 ${columns[names.length]}`}>
-        {names.map((name) => (
-          <a
-            key={name}
-            href={`#more/${name}`}
-            className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:border-muted active:scale-[.98] @half:items-start @half:gap-3"
-          >
-            <IconTile icon={sections[name].icon} tone="accent" />
-            <span className="min-w-0 flex-1">
-              <span className="block font-semibold leading-tight @half:flex @half:min-h-9 @half:items-center">
-                {t(`more.${name}`)}
+        {names.map((name) => {
+          const { icon, hint }: Section = sections[name];
+          return (
+            <a
+              key={name}
+              href={`#more/${name}`}
+              className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:border-muted active:scale-[.98] @half:items-start @half:gap-3"
+            >
+              <IconTile icon={icon} tone="accent" />
+              <span className="min-w-0 flex-1">
+                <span className="block font-semibold leading-tight @half:flex @half:min-h-9 @half:items-center">
+                  {t(`more.${name}`)}
+                </span>
+                <span className="block text-sm text-muted">{hint?.(s) ?? t(`more.${name}.hint`)}</span>
               </span>
-              <span className="block text-sm text-muted">{t(`more.${name}.hint`)}</span>
-            </span>
-            <ChevronRight aria-hidden className="size-5 shrink-0 text-muted @half:hidden" />
-          </a>
-        ))}
+              <ChevronRight aria-hidden className="size-5 shrink-0 text-muted @half:hidden" />
+            </a>
+          );
+        })}
       </div>
     </nav>
   );
