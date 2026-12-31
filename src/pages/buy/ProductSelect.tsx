@@ -2,8 +2,7 @@ import { Package } from "lucide-react";
 import { type Kind, KINDS } from "../../../shared/domain";
 import type { Yarn } from "../../../shared/types";
 import { t } from "../../i18n";
-import { kindIcon } from "../../lib/icons";
-import { KindOptions, Options, Select, YarnSelect } from "../../ui";
+import { KindIcon, KindOptions, Options, Select, YarnSelect } from "../../ui";
 
 type Props = {
   kind: Kind;
@@ -19,7 +18,12 @@ type Props = {
 /** Что покупаем: вид, а потом товар из списка или новый. */
 export const ProductSelect = ({ kind, onKind, yarns, materials, id, onPick, onNewYarn }: Props) => (
   <>
-    <Select label={t("f.what")} icon={kindIcon[kind]} value={kind} onChange={(e) => onKind(e.target.value as Kind)}>
+    <Select
+      label={t("f.what")}
+      icon={<KindIcon kind={kind} />}
+      value={kind}
+      onChange={(e) => onKind(e.target.value as Kind)}
+    >
       <KindOptions kinds={KINDS} />
     </Select>
     {kind === "yarn" && yarns.length > 0 && <YarnSelect yarns={yarns} value={id} onPick={onPick} onNew={onNewYarn} />}

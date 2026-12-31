@@ -3,7 +3,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { eventText } from "../../lib/events";
 import { dateTime } from "../../lib/format";
-import { eventIcon } from "../../lib/icons";
+import { blockColor, eventIcon } from "../../lib/icons";
 import { links } from "../../lib/links";
 import { IconTile, Muted, Row, Title } from "../../ui";
 import { LinkArrow, LinkCard } from "./LinkCard";
@@ -17,7 +17,7 @@ export function RecentEvents({ className }: { className: string }) {
   const recent = s.events.filter((e) => !e.undone && e.type !== "undo").slice(0, RECENT_EVENTS_WIDE);
   return (
     <LinkCard href={links.history} className={className}>
-      <Title icon={History} right={<LinkArrow />}>
+      <Title icon={History} color={blockColor.events} right={<LinkArrow />}>
         {t("home.recent")}
       </Title>
       {!recent.length && (

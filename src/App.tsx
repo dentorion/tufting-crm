@@ -1,3 +1,4 @@
+import { flushSync } from "react-dom";
 import { type ReactNode, useEffect, useState } from "react";
 import type { State } from "../shared/types";
 import { t } from "./i18n";
@@ -10,15 +11,18 @@ import { Home } from "./pages/home/Home";
 import { More } from "./pages/more/More";
 import { Stock } from "./pages/stock/Stock";
 import { Who } from "./pages/Who";
+import { readVisit, type Visit } from "./lib/links";
 import { peopleOf } from "./lib/people";
+import { watchRoute } from "./lib/route";
 import { Button } from "./ui";
 
 const USER_KEY = "user";
 
-/** Адрес #more/yarn/<фирма> → раздел more, подраздел yarn, дальше path: ["<фирма>"]. */
-function readRoute(): { page: Page; section?: string; path: string[] } {
-  const [name, section, ...path] = location.hash.slice(1).split("/");
-  return isPage(name) ? { page: name, section, path } : { page: "home", path: [] };
+/** Адрес #more/yarn/<фирма> → раздел more, подраздел yarn, дальше path: ["<фирма>"]. После «?»: из какого рапорта пришли. */
+function readRoute(): { page: Page; section?: string; path: string[]; visit?: Visit } {
+  const [address, query] = location.hash.slice(1).split("?"),
+    [name, section, ...path] = address.split("/");
+  return isPage(name) ? { page: name, section, path, visit: readVisit(query) } : { page: "home", path: [] };
 }
 
 /** Данные, кто работает и какой раздел открыт. */
@@ -26,7 +30,7 @@ export function Root() {
   const [s, setS] = useState<State | null>(null),
     [error, setError] = useState("");
   const [userId, setUserId] = useState(localStorage.getItem(USER_KEY) ?? ""),
-    [{ page, section, path }, setRoute] = useState(readRoute);
+    [{ page, section, path, visit }, setRoute] = useState(readRoute);
 
   const load = async () => {
     try {
@@ -38,18 +42,25 @@ export function Root() {
   };
   useEffect(() => {
     load();
-    const onHash = () => {
-      setRoute(readRoute());
-      window.scrollTo(0, 0);
-    };
+    const onReplace = () => setRoute(readRoute());
+    let shown = readRoute().page,
+      homeTop = 0;
+    const unwatch = watchRoute((isBack) => {
+      if (shown === "home") homeTop = window.scrollY;
+      shown = readRoute().page;
+      // «Назад» на «Главную»: на то же место. Страницу рисуем сразу, иначе прокручивать ещё нечего.
+      const isHomeAgain = isBack && shown === "home";
+      if (isHomeAgain) flushSync(onReplace);
+      else onReplace();
+      window.scrollTo(0, isHomeAgain ? homeTop : 0);
+    }, onReplace);
     // Вернулись к вкладке: за это время данные мог изменить другой человек.
     const onVisible = () => {
       if (!document.hidden) load();
     };
-    addEventListener("hashchange", onHash);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
-      removeEventListener("hashchange", onHash);
+      unwatch();
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
@@ -92,17 +103,18 @@ export function Root() {
   const upload = async (path: string, file: Blob) => setS(await request(path, file, me.id));
   const importFile = async (doc: object) => setS(await request("import", doc, me.id));
   const setZone = async (timezone: string | null) => setS(await request("timezone", { timezone }, me.id));
+  const opened = `${section} ${visit?.period}`;
   const content: Record<Page, ReactNode> = {
     home: <Home />,
     // key: переход из меню после ссылки на часть раздела открывает раздел с начала.
-    stock: <Stock key={section} link={section} rugId={path[0]} />,
+    stock: <Stock key={opened} link={section} rugId={path[0]} period={visit?.period} />,
     frame: <FramePage />,
-    buy: <Buy key={section} link={section} />,
-    more: <More section={section} path={path} />,
+    buy: <Buy key={opened} link={section} firstPeriod={visit?.period} />,
+    more: <More section={section} path={path} visit={visit} />,
   };
   return (
     <AppContext value={{ s, me, act, upload, importFile, setZone, setMe: pick }}>
-      <Layout page={page} section={section} me={me}>
+      <Layout page={page} section={section} me={me} back={visit?.back}>
         {content[page]}
       </Layout>
     </AppContext>

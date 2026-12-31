@@ -3,9 +3,8 @@ import { useState } from "react";
 import type { Shop } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
-import { kindIcon } from "../../../lib/icons";
 import { parseKinds } from "../../../lib/stock";
-import { Button, Row } from "../../../ui";
+import { Button, KindIcon, Row } from "../../../ui";
 import { ShopSheet } from "./ShopSheet";
 
 /** Где покупаем материалы. Магазин выбирают в закупке. */
@@ -46,15 +45,12 @@ function ShopRow({ shop, onEdit }: { shop: Shop; onEdit: () => void }) {
           <span className="rounded-md bg-raised px-2 py-0.5 text-xs text-muted">{t(`platform.${shop.platform}`)}</span>
         </div>
         <div className="flex flex-wrap gap-x-3 gap-y-1 text-sm text-muted">
-          {parseKinds(shop.kinds).map((k) => {
-            const Icon = kindIcon[k];
-            return (
-              <span key={k} className="inline-flex items-center gap-1.5">
-                <Icon aria-hidden className="size-4" />
-                {t(`kind.${k}`)}
-              </span>
-            );
-          })}
+          {parseKinds(shop.kinds).map((k) => (
+            <span key={k} className="inline-flex items-center gap-1.5">
+              <KindIcon kind={k} />
+              {t(`kind.${k}`)}
+            </span>
+          ))}
         </div>
         {shop.comment && <div className="break-words text-sm">{shop.comment}</div>}
       </div>

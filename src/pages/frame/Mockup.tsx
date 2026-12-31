@@ -1,10 +1,10 @@
 import { FlipVertical2, Image as ImageIcon, ImageUp, Trash2 } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import type { Canvas } from "../../../shared/types";
 import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
-import { prepareImage } from "../../lib/image";
-import { Button, Confirm, Note, Sheet } from "../../ui";
+import { IMAGE_SIDE, prepareImage } from "../../lib/image";
+import { Button, Confirm, Note, Sheet, useFileUrl } from "../../ui";
 
 // В этом наборе «лево ↔ право» рисует именно FlipVertical2, а FlipHorizontal2 показывает «верх ↔ низ».
 const MirrorIcon = FlipVertical2;
@@ -70,19 +70,16 @@ const Picture = ({ src, mirrored }: { src: string; mirrored: boolean }) => (
 /** Перед сохранением решают, отразить ли картинку. Предпросмотр показывает то, что запишется. */
 function UploadSheet({ canvas, file, onClose }: { canvas: Canvas; file: File; onClose: () => void }) {
   const { upload } = useApp();
-  const [src, setSrc] = useState(""),
+  const src = useFileUrl(file),
     [mirrored, setMirrored] = useState(false);
-  useEffect(() => {
-    const url = URL.createObjectURL(file);
-    setSrc(url);
-    return () => URL.revokeObjectURL(url);
-  }, [file]);
   return (
     <Sheet
       icon={ImageUp}
       title={`${t("mockup.title")}: ${t("home.canvas", { n: canvas.number })}`}
       onClose={onClose}
-      onSubmit={async () => upload(`canvases/${canvas.id}/mockup`, await prepareImage(file, mirrored))}
+      onSubmit={async () =>
+        upload(`canvases/${canvas.id}/mockup`, await prepareImage(file, IMAGE_SIDE.mockup, mirrored))
+      }
     >
       {src && <Picture src={src} mirrored={mirrored} />}
       <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-raised px-3.5 font-medium">

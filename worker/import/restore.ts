@@ -5,6 +5,7 @@ import {
   ADDED_STATUS,
   ADDED_TABLES,
   type Counts,
+  type LostImages,
   type TableName,
   type TableRow,
   type TableRows,
@@ -132,17 +133,20 @@ export const count = (tables: TableRows): Counts => ({
   events: tables.events.length,
 });
 
-/** Картинок в файле нет. Полотно, чьей картинки нет и в хранилище, останется без макета. */
-export async function withFoundMockups(files: R2Bucket, canvases: TableRow[]) {
-  let lost = 0;
-  const rows = await Promise.all(
-    canvases.map(async (c) => {
-      if (c.mockup == null || (await files.head(String(c.mockup)))) return c;
-      lost++;
-      return { ...c, mockup: null };
-    }),
-  );
-  return { rows, lost };
+/** Картинок в файле нет. Если её нет и в хранилище, полотно останется без макета, а ковёр без фото. */
+export async function withFoundImages(files: R2Bucket, { canvases, rug_photos }: TableRows) {
+  const isFound = async (file: TableRow[string]) => file == null || !!(await files.head(String(file)));
+  const mockups = await Promise.all(canvases.map((c) => isFound(c.mockup))),
+    photos = await Promise.all(rug_photos.map((p) => isFound(p.file)));
+  const lost: LostImages = {
+    mockups: mockups.filter((found) => !found).length,
+    photos: photos.filter((found) => !found).length,
+  };
+  return {
+    canvases: canvases.map((c, i) => (mockups[i] ? c : { ...c, mockup: null })),
+    rug_photos: rug_photos.filter((_, i) => photos[i]),
+    lost,
+  };
 }
 
 /** Никого из людей не удаляем: на телефонах уже выбрано, кто работает. Тот же человек узнаётся по номеру, имени или иконке: имя могли сменить после выгрузки. */
@@ -192,11 +196,12 @@ export async function restore(db: D1Database, files: R2Bucket, doc: Input, userI
   const tables = checkTables(await readSchema(db), doc.restore),
     now = await readTables(db, ["users"]),
     { users, ids } = mergeUsers(now.users, tables.users),
-    { rows: canvases } = await withFoundMockups(files, tables.canvases);
+    { canvases, rug_photos } = await withFoundImages(files, tables);
   const data = {
     ...tables,
     users,
     canvases,
+    rug_photos,
     events: tables.events.map((e): TableRow => ({ ...e, user_id: ids.get(e.user_id)! })),
   };
   const seq = data.events.reduce((n, e) => Math.max(n, Number(e.seq)), 0) + 1;

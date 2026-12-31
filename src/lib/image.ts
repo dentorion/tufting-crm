@@ -1,18 +1,18 @@
 import { t } from "../i18n";
 
-const MAX_SIDE_PX = 2000;
+/** Большая сторона в пикселях. Макет рассматривают вблизи, фото ковра смотрят целиком. */
+export const IMAGE_SIDE = { mockup: 2000, photo: 1600 };
 const JPEG_QUALITY = 0.85;
 
-/** Готовит картинку к сохранению: уменьшает до MAX_SIDE_PX по большей стороне, если нужно, отражает
- *  по горизонтали и сжимает в JPEG. Прозрачный фон становится белым. */
-export async function prepareImage(file: File, mirrored: boolean): Promise<Blob> {
+/** Готовит картинку к сохранению: уменьшает до maxSide по большей стороне, если нужно, отражает по горизонтали и
+ *  сжимает в JPEG. Прозрачный фон становится белым, а сведения о месте и времени съёмки пропадают. */
+export async function prepareImage(file: File, maxSide: number, mirrored = false): Promise<Blob> {
   const badImage = () => new Error(t("err.bad_image"));
-  if (file.type !== "image/jpeg" && file.type !== "image/png") throw badImage();
   // from-image: снимки с телефона поворачиваем так, как их видно на экране.
   const img = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
     throw badImage();
   });
-  const k = Math.min(1, MAX_SIDE_PX / Math.max(img.width, img.height));
+  const k = Math.min(1, maxSide / Math.max(img.width, img.height));
   const canvas = document.createElement("canvas");
   canvas.width = Math.max(1, Math.round(img.width * k));
   canvas.height = Math.max(1, Math.round(img.height * k));

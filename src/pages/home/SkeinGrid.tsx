@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from "react";
+import { type KeyboardEvent, useLayoutEffect, useRef, useState } from "react";
 import type { Skein, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
@@ -54,7 +54,9 @@ export function SkeinGrid({ list, moreHref }: SkeinGridProps) {
   const box = useRef<HTMLDivElement>(null);
   const [boxWidth, setBoxWidth] = useState(0),
     [activeId, setActiveId] = useState("");
-  useEffect(() => {
+  // Первый замер до показа: иначе блок вырастает уже на экране, и «Назад» возвращает не на то место.
+  useLayoutEffect(() => {
+    setBoxWidth(box.current!.getBoundingClientRect().width);
     const observer = new ResizeObserver(([entry]) => setBoxWidth(entry.contentRect.width));
     observer.observe(box.current!);
     return () => observer.disconnect();

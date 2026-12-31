@@ -1,5 +1,5 @@
 // Наполнение для проверки вида: много записей, длинные названия и большие суммы. Всё через настоящие действия.
-import { act, d, get } from "../worker/testing";
+import { act, app, d, env, get, user } from "../worker/testing";
 
 const MOCK_KINDS = [
   { kind: "canvas", name: "Полотно", qty: 1_000_000, total: 990_000 },
@@ -19,6 +19,15 @@ async function make(type: string, body: object) {
 const buy = (item: object) => make("item.add", { purchase_id: crypto.randomUUID(), date: d, ...item });
 const addFrame = (name: string) =>
   make("frame.add", { name, width_cm: 200, length_cm: 200, work_w_cm: 180, work_l_cm: 180 });
+
+/** Самая маленькая картинка PNG: одна точка. */
+const DOT = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+const photograph = (rugId: string) =>
+  app.request(
+    `/api/rugs/${rugId}/photo`,
+    { method: "POST", headers: { "x-user": user }, body: Buffer.from(DOT, "base64") },
+    env,
+  );
 
 export const oneFrame = () => addFrame("Рама 1");
 
@@ -74,6 +83,8 @@ export async function fill() {
 
   await stretch(2, 1, ["Кот", LONG + " в раме"]);
   await stretch(3, 2, []);
+  // Часть ковров с фото, остальные с кнопкой «Добавить фото».
+  for (const name of [LONG, "Лиса", "Кот"]) await photograph(rug(name).id);
   const size = { width_cm: 80, length_cm: 80 };
   s = await make("rug.enter", { step: "gifted", name: "Без даты и размера", comment: "другу" });
   s = await make("rug.enter", { step: "gifted", name: "Очень длинное название подаренного ковра", ...size, date: d });
@@ -81,6 +92,9 @@ export async function fill() {
   s = await make("rug.unlist", { rug_id: rug(`${LONG} дома`).id });
   s = await make("rug.home", { rug_id: rug(`${LONG} дома`).id, date: d, comment: LONG });
   s = await make("rug.enter", { step: "listed", name: "Без цены", places: [] });
+  const usage = s.yarns.slice(0, 5).map((y: any) => ({ yarn_id: y.id, grams: 12_345 }));
+  s = await make("usage.save", { rug_id: rug("Без цены").id, yarns: usage, backing: 6400, stick: 12, date: d });
+  s = await make("usage.save", { rug_id: rug(`${LONG} дома`).id, own_cost: 1_234_500 });
   s = await make("skein.take", { rug_id: rug("Кот").id, skein_ids: s.skeins.slice(0, 4).map((k: any) => k.id) });
 
   s = await make("norms.save", { yarn: 12_500, canvas: 10_000, backing: 6400, glue: 1333, spray: 100, stick: 0 });

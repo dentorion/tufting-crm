@@ -23,7 +23,21 @@ const PAGES = [
   "stock/gifted",
   "stock/plan",
   "stock/writeoffs",
-].concat(["frame", "buy", "more", "more/yarn", "more/history", "more/norms", "more/ads", "more/export", "more/import"]);
+].concat([
+  "frame",
+  "buy",
+  "more",
+  "more/yarn",
+  "more/history",
+  "more/norms",
+  "more/ads",
+  "more/reports",
+  "more/reports/all",
+  "more/reports/all/materials",
+  "more/reports/all/stock",
+  "more/export",
+  "more/import",
+]);
 
 let browser: Browser, site: Awaited<ReturnType<typeof serve>>;
 beforeAll(async () => {
@@ -100,7 +114,7 @@ test("остальные страницы: без прокрутки вбок и
   const found: string[] = [],
     everyOther = WIDTHS.filter((_, i) => i % 2 === 0);
   for (const page of PAGES) {
-    const seen = await sweep(page, page.replace("/", "-"), {}, everyOther);
+    const seen = await sweep(page, page.replaceAll("/", "-"), {}, everyOther);
     found.push(...readable(seen).map((x) => `${page} ${x}`));
   }
   // Диаграмма цен и её таблица: блок раскрыт.
@@ -112,4 +126,46 @@ test("остальные страницы: без прокрутки вбок и
     found.push(...readable(seen).map((x) => `${name} ${x}`));
   }
   expect(found).toEqual([]);
+});
+
+test("рапорты: другой период и вид не сдвигают страницу, а другой раздел открывается сверху", async () => {
+  await fill();
+  await browser.setWidth(400);
+  await browser.open(`${site.url}/#more/reports/2026/stock`);
+  const after = (action: string) =>
+    browser.run<[number, string]>(`${action}
+      await new Promise((r) => setTimeout(r, 100));
+      return [Math.round(scrollY), location.hash];`);
+  const press = (label: string) =>
+    `[...document.querySelectorAll("main button")].find((b) => (b.ariaLabel ?? b.innerText.trim()) === "${label}").click();`;
+  const [bottom] = await after("scrollTo(0, 600);");
+  expect(bottom).toBe(600);
+  expect(await after(press("Квартал"))).toEqual([600, "#more/reports/2026-q4/stock"]);
+  expect(await after(press("Предыдущий период"))).toEqual([600, "#more/reports/2026-q3/stock"]);
+  expect(await after(`location.hash = "#stock/rugs";`)).toEqual([0, "#stock/rugs"]);
+});
+
+test("«Главная»: из «Продаж» к самому ковру и за месяц, «Назад» возвращает на то же место", async () => {
+  await fill();
+  await browser.setWidth(400);
+  await browser.open(`${site.url}/#home`);
+  /** Нажимает ссылку «Главной», потом «Назад». Отдаёт адрес, текст страницы и на сколько сместилась «Главная». */
+  const visit = (link: string) =>
+    browser.run<[string, string, number]>(`const wait = () => new Promise((r) => setTimeout(r, 300));
+      const a = document.querySelector('main a[href^="${link}"]');
+      a.scrollIntoView({ block: "center" });
+      await wait();
+      const top = scrollY;
+      a.click();
+      await wait();
+      const [hash, text] = [location.hash, (document.querySelector(".arrived h3") ?? document.querySelector("main")).innerText];
+      history.back();
+      await wait();
+      return [hash, text, Math.round(scrollY - top)];`);
+  const [rug, name, moved] = await visit("#stock/sold/");
+  expect(rug).toMatch(/^#stock\/sold\/.+/);
+  expect([name.includes("\n"), moved]).toEqual([false, 0]);
+  const [month, page, movedAgain] = await visit("#stock/sold?period=");
+  expect(month).toMatch(/period=\d{4}-\d\d$/);
+  expect([page.includes("Какой месяц"), movedAgain]).toEqual([true, 0]);
 });

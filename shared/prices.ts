@@ -1,6 +1,10 @@
 // Как менялись цены материалов: одна точка это все покупки товара за один день.
 import { GRAMS_PER_KG, type Kind, UNIT } from "./domain";
+import { kindFinder } from "./kinds";
+import { itemsTotal } from "./purchases";
+import { sumOf } from "./sum";
 import type { Material, Purchase, PurchaseItem, Yarn } from "./types";
+import { sameModel } from "./yarn";
 
 /** Фирма пряжи, цены которой показываем в «Закупках». */
 export const PRICED_BRAND = "YarnArt";
@@ -33,15 +37,19 @@ function groupBy<T>(list: T[], keyOf: (x: T) => string): Map<string, T[]> {
   return groups;
 }
 
-const sum = (items: PurchaseItem[], of: (i: PurchaseItem) => number) => items.reduce((n, i) => n + of(i), 0);
 /** Граммы или см²: вес мотка или банки, умноженный на их число, либо сама площадь. */
 const size = (i: PurchaseItem) => i.qty * (i.skein_g ?? i.can_g ?? 1);
+/** Сколько купили по весу или площади, а не мотками и банками. */
+export const amountOf = (items: PurchaseItem[]) => sumOf(items, size);
+/** На сколько процентов новое больше старого. null: сравнивать не с чем. */
+export const percentChange = (now: number | null, before: number | null) =>
+  now === null || !before ? null : Math.round((now / before - 1) * 100);
 /** За сколько считается цена вида. Чего нет в PRICE_PER, то за штуку. */
 export const pricePer = (kind: Kind): number => (isPriced(kind) ? PRICE_PER[kind] : UNIT[kind]);
 /** Нулевая цена у подаренного и у того, что уже лежало на складе. Среднюю оно не занижает. */
 const isPaid = (i: PurchaseItem) => i.total > 0;
 /** Средняя цена с учётом размера: маленькая покупка по другой цене не перевешивает остальные. */
-const priceOf = (kind: Kind, items: PurchaseItem[]) => (sum(items, (i) => i.total) * pricePer(kind)) / sum(items, size);
+const priceOf = (kind: Kind, items: PurchaseItem[]) => (itemsTotal(items) * pricePer(kind)) / amountOf(items);
 /** То же в целых грошах. */
 export const unitPrice = (kind: Kind, items: PurchaseItem[]) => Math.round(priceOf(kind, items));
 
@@ -54,19 +62,41 @@ const lineNames = ({ yarns, materials }: Goods, kind: PricedKind) =>
       : materials.filter((m) => m.kind === kind).map((m) => [m.id, kind]),
   );
 
-/** Средняя цена вида за pricePer, все фирмы и марки вместе. Гроши не округлены: цену ещё умножают на расход.
- *  from и to: первый и последний день, без них за всё время. null: покупок не было. */
-export function averagePrice(
-  { purchases, materials }: { purchases: Purchase[]; materials: Material[] },
+/** Первый и последний день, без них за всё время. */
+type Period = { from?: string; to?: string };
+/** Средняя цена за pricePer по покупкам, которые выбрал isOurs. Гроши не округлены: цену ещё умножают на расход.
+ *  null: покупок не было. */
+function averageOf(
+  purchases: Purchase[],
   kind: Kind,
-  { from = "", to }: { from?: string; to?: string } = {},
+  { from = "", to }: Period,
+  isOurs: (i: PurchaseItem) => boolean,
 ): number | null {
-  const kindOf = new Map(materials.map((m) => [m.id, m.kind]));
   const items = purchases
     .filter((p) => p.bought_on >= from && (!to || p.bought_on <= to))
     .flatMap((p) => p.items)
-    .filter((i) => isPaid(i) && (i.yarn_id ? "yarn" : kindOf.get(i.material_id!)) === kind);
+    .filter((i) => isPaid(i) && isOurs(i));
   return items.length ? priceOf(kind, items) : null;
+}
+
+/** Средняя цена вида, все фирмы и марки вместе. */
+export function averagePrice(
+  { purchases, materials }: { purchases: Purchase[]; materials: Pick<Material, "id" | "kind">[] },
+  kind: Kind,
+  period: Period = {},
+): number | null {
+  const kindOf = kindFinder(materials);
+  return averageOf(purchases, kind, period, (i) => kindOf(i) === kind);
+}
+
+/** Средняя цена модели пряжи, все цвета вместе. */
+export function modelPrice(
+  { purchases, yarns }: { purchases: Purchase[]; yarns: Yarn[] },
+  yarn: Yarn,
+  period: Period = {},
+): number | null {
+  const ids = new Set(yarns.filter((y) => sameModel(y, yarn)).map((y) => y.id));
+  return averageOf(purchases, "yarn", period, (i) => i.yarn_id !== null && ids.has(i.yarn_id));
 }
 
 /** Линии цен вида, по порядку первой покупки. */
@@ -85,8 +115,8 @@ export function priceHistory(purchases: Purchase[], goods: Goods, kind: PricedKi
       return {
         date,
         price: unitPrice(kind, items),
-        amount: sum(items, kind === "yarn" ? (i) => i.qty : size),
-        total: sum(items, (i) => i.total),
+        amount: sumOf(items, kind === "yarn" ? (i) => i.qty : size),
+        total: sumOf(items, (i) => i.total),
       };
     });
     const average = priceOf(
@@ -101,7 +131,7 @@ export function priceHistory(purchases: Purchase[], goods: Goods, kind: PricedKi
       last,
       min: points.reduce((a, b) => (b.price <= a.price ? b : a)),
       max: points.reduce((a, b) => (b.price >= a.price ? b : a)),
-      change: points.length > 1 ? Math.round((last.price / average - 1) * 100) : null,
+      change: points.length > 1 ? percentChange(last.price, average) : null,
     };
   });
 }

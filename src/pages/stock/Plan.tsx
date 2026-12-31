@@ -1,21 +1,21 @@
 import { BellPlus, Hash, Package, Pencil, Plus, ShoppingCart, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { type Kind, PLAN_SCRAP_G, UNIT } from "../../../shared/domain";
+import { type Kind, PLAN_SCRAP_G, RUG_KINDS, UNIT } from "../../../shared/domain";
 import type { Minimum, State } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, exact, optExact, qty } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
-import { knownYarns, materialUnits, type PlanLine, planLine, planSkeins, STOCK_KINDS } from "../../lib/stock";
+import { knownYarns, materialUnits, type PlanLine, planLine, planSkeins } from "../../lib/stock";
 import {
   Button,
   Card,
   Confirm,
   Field,
   IconButton,
-  IconTile,
+  KindIcon,
   KindOptions,
+  KindTile,
   Muted,
   Note,
   Options,
@@ -101,7 +101,7 @@ type PlanRowProps = { line: PlanLine; onBuy: () => void; onEdit: () => void; onR
 function PlanRow({ line: l, onBuy, onEdit, onRemove }: PlanRowProps) {
   return (
     <Row>
-      <IconTile icon={kindIcon[l.kind]} tone={l.low ? "accent" : undefined} />
+      <KindTile kind={l.kind} />
       <div className="min-w-0 flex-1 sm:flex sm:items-center sm:gap-3">
         <div className="min-w-0 flex-1">
           <ProductName name={l.name} yarn={l.yarn} />
@@ -188,7 +188,7 @@ function withoutRule(s: State, kind: Kind) {
 
 function AddSheet({ onClose }: { onClose: () => void }) {
   const { s, act } = useApp();
-  const [kind, setKind] = useState<Kind>(() => STOCK_KINDS.find((k) => withoutRule(s, k).length) ?? "yarn"),
+  const [kind, setKind] = useState<Kind>(() => RUG_KINDS.find((k) => withoutRule(s, k).length) ?? "yarn"),
     // Список мог пополнить другой человек. Предложенный материал от этого меняться не должен.
     [picked, setPicked] = useState(() => withoutRule(s, kind)[0]?.id);
   const options = withoutRule(s, kind),
@@ -200,7 +200,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
     <Sheet icon={BellPlus} title={t("plan.add")} onClose={onClose} onSubmit={item ? save : undefined}>
       <Select
         label={t("f.material")}
-        icon={kindIcon[kind]}
+        icon={<KindIcon kind={kind} />}
         value={kind}
         onChange={(e) => {
           const next = e.target.value as Kind;
@@ -208,7 +208,7 @@ function AddSheet({ onClose }: { onClose: () => void }) {
           setPicked(withoutRule(s, next)[0]?.id);
         }}
       >
-        <KindOptions kinds={STOCK_KINDS} />
+        <KindOptions kinds={RUG_KINDS} />
       </Select>
       {item ? (
         <>

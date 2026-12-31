@@ -14,6 +14,7 @@ import type {
   PurchaseRow,
   RugNorm,
   RugRow,
+  RugUsage,
   Sale,
   Shop,
   SkeinRow,
@@ -44,6 +45,7 @@ type Tables = {
   ads: Ad;
   minimums: Minimum;
   rug_norms: RugNorm;
+  rug_usage: RugUsage;
   platforms: Platform;
   statuses: Status;
   brands: Brand;
@@ -58,6 +60,8 @@ type Undo = { t: Table; id: string; before: Row | null; gone?: true };
 export class Tx {
   private stmts: D1PreparedStatement[] = [];
   private undo: Undo[] = [];
+  /** Файлы, которые станут не нужны. Удалять их можно только после записи: до неё на них ещё ссылаются. */
+  readonly droppedFiles: string[] = [];
   constructor(
     public db: D1Database,
     readonly seq: number,
@@ -140,7 +144,27 @@ export class Tx {
     this.undo.push({ t, id: row.id, before });
   }
 
-  async commit(type: EventType, data: object, canUndo = true) {
+  /** Ставит или убирает фото ковра. Прежний файл удаляется, поэтому для отмены ничего не запоминаем. Отдаёт, было ли фото. */
+  async setPhoto(rugId: string, file: string | null): Promise<boolean> {
+    const old = await this.db
+      .prepare("SELECT file FROM rug_photos WHERE rug_id = ?")
+      .bind(rugId)
+      .first<{ file: string }>();
+    if (old) this.droppedFiles.push(old.file);
+    this.stmts.push(
+      file
+        ? this.db
+            .prepare(
+              "INSERT INTO rug_photos (rug_id, file) VALUES (?,?) ON CONFLICT (rug_id) DO UPDATE SET file = excluded.file",
+            )
+            .bind(rugId, file)
+        : this.db.prepare("DELETE FROM rug_photos WHERE rug_id = ?").bind(rugId),
+    );
+    return !!old;
+  }
+
+  /** Если вернуть назад нечего, отмены у действия не будет. */
+  async commit(type: EventType, data: object) {
     const event = this.db
       .prepare("INSERT INTO events (seq, at, user_id, type, data, undo) VALUES (?,?,?,?,?,?)")
       .bind(
@@ -149,7 +173,7 @@ export class Tx {
         this.userId,
         type,
         JSON.stringify(data),
-        canUndo ? JSON.stringify(this.undo) : null,
+        this.undo.length ? JSON.stringify(this.undo) : null,
       );
     const request = this.requestId
       ? [this.db.prepare("INSERT INTO requests (id) VALUES (?)").bind(this.requestId)]
@@ -168,9 +192,13 @@ export class Tx {
     for (const u of (JSON.parse(ev.undo) as Undo[]).reverse()) {
       if (u.gone) this.put(u.t, u.before!);
       else if (u.before) this.set(u.t, u.id, u.before);
-      else this.stmts.push(this.db.prepare(`DELETE FROM ${u.t} WHERE id = ?`).bind(u.id));
+      else {
+        // Ковёр могли успеть сфотографировать.
+        if (u.t === "rugs") await this.setPhoto(u.id, null);
+        this.stmts.push(this.db.prepare(`DELETE FROM ${u.t} WHERE id = ?`).bind(u.id));
+      }
     }
     this.stmts.push(this.db.prepare("UPDATE events SET undone = 1 WHERE seq = ?").bind(ev.seq));
-    await this.commit("undo", { type: ev.type, ...JSON.parse(ev.data) }, false);
+    await this.commit("undo", { type: ev.type, ...JSON.parse(ev.data) });
   }
 }

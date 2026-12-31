@@ -43,7 +43,8 @@ export function Prices({ purchases, period, kind }: Props) {
   );
 }
 
-function KindPrices({ purchases, period, kind }: Props) {
+/** Сами цены: диаграмма или таблица и показатели. Покупка одна: сравнивать не с чем, хватит показателей. */
+export function KindPrices({ purchases, period, kind }: Props) {
   const { s } = useApp();
   const [asTable, setAsTable] = useState(false);
   const lines = priceHistory(purchases, s, kind);
@@ -62,17 +63,20 @@ function KindPrices({ purchases, period, kind }: Props) {
           )
           .map((m) => m.name)
       : [];
+  const isSingle = new Set(lines.flatMap((l) => l.points.map((p) => p.date))).size < 2;
   if (!lines.length)
     return <Muted>{t(kind === "yarn" ? "prices.noneOf" : "prices.none", { period, brand: PRICED_BRAND })}</Muted>;
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
         <Muted>{t("prices.hint", { u: t(`prices.per.${kind}`) })}</Muted>
-        <Button icon={asTable ? ChartLine : Table} onClick={() => setAsTable(!asTable)}>
-          {t(asTable ? "prices.asChart" : "prices.asTable")}
-        </Button>
+        {!isSingle && (
+          <Button icon={asTable ? ChartLine : Table} onClick={() => setAsTable(!asTable)}>
+            {t(asTable ? "prices.asChart" : "prices.asTable")}
+          </Button>
+        )}
       </div>
-      {asTable ? (
+      {isSingle ? null : asTable ? (
         <PriceTable kind={kind} lines={lines} nameOf={nameOf} />
       ) : (
         <PriceChart kind={kind} lines={lines} colorOf={colorOf} brandsOn={brandsOn} />

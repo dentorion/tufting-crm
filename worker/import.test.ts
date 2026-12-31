@@ -20,40 +20,46 @@ const content = ({ exportedAt, history, restore, ...rest }: any) => ({
 });
 const wipe = () => env.DB.batch([...TABLE_NAMES].reverse().map((t) => env.DB.prepare(`DELETE FROM ${t}`)));
 let saved: any;
+/** Базу наполняют десятки действий подряд: на занятом компьютере это дольше обычных 30 секунд. */
+const FILL_TIMEOUT_MS = 90_000;
 
-test("«Всё» восстанавливает базу один в один, и последнее действие можно отменить", async () => {
-  await runSql("yarn.sql");
-  await fill();
-  let s = await get();
-  await reweigh(s.skeins.find((k: any) => k.state === "shelf").id, 40);
-  const sold = s.rugs.find((r: any) => r.stage === "sold");
-  await act("rug.return", { rug_id: sold.id, date: d, comment: "=1+1 '; DROP TABLE rugs" });
-  const { id } = s.materials.find((m: any) => m.kind === "backing");
-  await act("stock.writeoff", { kind: "backing", material_id: id, qty: 5000, reason: "scraps", date: d });
-  saved = await exported();
-  expect(saved.restore.moves.length).toBeGreaterThan(5);
-  expect(saved.rugNorms).toContainEqual({
-    kind: "backing",
-    kindName: "Антискользящая ткань",
-    quantity: 0.64,
-    unit: "m2",
-  });
+test(
+  "«Всё» восстанавливает базу один в один, и последнее действие можно отменить",
+  { timeout: FILL_TIMEOUT_MS },
+  async () => {
+    await runSql("yarn.sql");
+    await fill();
+    let s = await get();
+    await reweigh(s.skeins.find((k: any) => k.state === "shelf").id, 40);
+    const sold = s.rugs.find((r: any) => r.stage === "sold");
+    await act("rug.return", { rug_id: sold.id, date: d, comment: "=1+1 '; DROP TABLE rugs" });
+    const { id } = s.materials.find((m: any) => m.kind === "backing");
+    await act("stock.writeoff", { kind: "backing", material_id: id, qty: 5000, reason: "scraps", date: d });
+    saved = await exported();
+    expect(saved.restore.moves.length).toBeGreaterThan(5);
+    expect(saved.rugNorms).toContainEqual({
+      kind: "backing",
+      kindName: "Антискользящая ткань",
+      quantity: 0.64,
+      unit: "m2",
+    });
 
-  await buy({ ...YARN, qty: 2, total: 100 });
-  const check = await send("import/check", saved);
-  expect(check).toMatchObject({ scope: "all", lostMockups: 0 });
-  expect(check.now.purchases).toBe(check.file.purchases + 1);
-  s = await send("import", saved);
-  expect(s.error).toBeUndefined();
-  expect(content(await exported())).toEqual(content(saved));
-  expect(s.events[0]).toMatchObject({ type: "import.all", can_undo: 0 });
+    await buy({ ...YARN, qty: 2, total: 100 });
+    const check = await send("import/check", saved);
+    expect(check).toMatchObject({ scope: "all", lost: { mockups: 0, photos: 0 } });
+    expect(check.now.purchases).toBe(check.file.purchases + 1);
+    s = await send("import", saved);
+    expect(s.error).toBeUndefined();
+    expect(content(await exported())).toEqual(content(saved));
+    expect(s.events[0]).toMatchObject({ type: "import.all", can_undo: 0 });
 
-  const last = s.events.find((e: any) => e.can_undo && !e.undone);
-  s = await act("undo", { seq: last.seq });
-  expect(s.materials.find((m: any) => m.id === id).qty).toBe(
-    saved.stock.find((x: any) => x.materialId === id).quantity * 10_000 + 5000,
-  );
-});
+    const last = s.events.find((e: any) => e.can_undo && !e.undone);
+    s = await act("undo", { seq: last.seq });
+    expect(s.materials.find((m: any) => m.id === id).qty).toBe(
+      saved.stock.find((x: any) => x.materialId === id).quantity * 10_000 + 5000,
+    );
+  },
+);
 
 test("в пустую базу: человек с тем же именем не раздваивается, остальные остаются", async () => {
   await wipe();

@@ -104,8 +104,21 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["giftComment", (r) => r.giftComment],
       ["homeOn", (r) => r.homeOn, "date"],
       ["homeComment", (r) => r.homeComment],
+      ["ownCost", (r) => r.ownCost, "money"],
+      ["usageCost", (r) => r.usageCost, "money"],
       ["mockup", (r) => yesNo(r.hasMockup)],
+      ["photo", (r) => yesNo(r.hasPhoto)],
     ]);
+  const usageList = () => {
+    const rows = doc.rugs!.flatMap((r) => r.usage.map((x) => ({ ...x, rug: r.name })));
+    return table("sheet.usage", rows, [
+      ["rug", (x) => x.rug],
+      ...product,
+      ...amount,
+      ["cost", (x) => x.cost, "money"],
+      ["pricedOn", (x) => x.pricedOn, "date"],
+    ]);
+  };
   const canvasList = (name: Key, isOnFrame: boolean) => {
     const rugsOn = (id: string) => doc.rugs!.filter((r) => r.canvasId === id);
     return table(
@@ -199,6 +212,7 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["unit", (x) => unitName(x.minimum.unit)],
     ]),
     table("sheet.norms", doc.rugNorms!, [["kind", (x) => x.kindName], ...amount]),
+    usageList(),
     table("sheet.yarns", doc.yarns!, [
       ["brand", (y) => y.brand],
       ["model", (y) => y.model],

@@ -79,7 +79,7 @@ export function Export() {
           {t(busy ? "export.busy" : "export.do")}
         </Button>
         <ErrorText>{error}</ErrorText>
-        {scope !== "purchases" && <Muted>{t("export.noMockups")}</Muted>}
+        {scope !== "purchases" && <Muted>{t("export.noImages")}</Muted>}
         <Muted>{t("export.forImport")}</Muted>
       </div>
     </Card>

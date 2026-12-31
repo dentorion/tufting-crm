@@ -3,7 +3,6 @@ import {
   BadgePercent,
   Calculator,
   ChartColumn,
-  ChevronLeft,
   ChevronRight,
   Clock,
   Download,
@@ -21,9 +20,9 @@ import type { State } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { zl } from "../../lib/format";
-import { links, rugView } from "../../lib/links";
+import { links, rugView, type Visit } from "../../lib/links";
 import { peopleOf } from "../../lib/people";
-import { Card, IconTile, Muted, PageTitle } from "../../ui";
+import { BackLink, Card, IconTile, Muted, PageTitle } from "../../ui";
 import { UserPicker } from "../UserPicker";
 import { Ads } from "./ads/Ads";
 import { Archive } from "./Archive";
@@ -36,12 +35,12 @@ import { Platforms } from "./lists/Platforms";
 import { Shops } from "./lists/Shops";
 import { Statuses } from "./lists/Statuses";
 import { YarnCatalog } from "./lists/YarnCatalog";
-import { Reports } from "./Reports";
+import { Reports } from "./reports/Reports";
 import { Zone } from "./Zone";
 
 type Section = {
   icon: LucideIcon;
-  Page: ComponentType<{ path: string[] }>;
+  Page: ComponentType<{ path: string[]; period?: string }>;
   /** Рисовать на одной карточке: у подразделов со списком своих карточек нет. */
   card?: boolean;
   /** Подсказка над списком в карточке. */
@@ -69,7 +68,7 @@ const groups = {
     history: { icon: HistoryIcon, Page: History },
     archive: { icon: ArchiveIcon, Page: Archive, backTo: toRugList },
     norms: { icon: Calculator, Page: Norms, card: true, note: "norms.note" },
-    reports: { icon: ChartColumn, Page: Reports },
+    reports: { icon: ChartColumn, Page: Reports, ownBack: true },
   },
   promo: {
     ads: { icon: BadgePercent, Page: Ads, backTo: toRugList, hint: adsHint },
@@ -93,9 +92,9 @@ export const isMoreSection = (name = ""): name is Name => Object.hasOwn(sections
 
 /** Раздел «Ещё»: кто работает и подразделы. Подраздел открывается по адресу #more/<имя>.
  *  path: остаток адреса, по нему подраздел открывает свои экраны. */
-type MoreProps = { section?: string; path: string[] };
-export function More({ section, path }: MoreProps) {
-  if (isMoreSection(section)) return <SectionPage name={section} path={path} />;
+type MoreProps = { section?: string; path: string[]; visit?: Visit };
+export function More({ section, path, visit }: MoreProps) {
+  if (isMoreSection(section)) return <SectionPage name={section} path={path} visit={visit} />;
   return (
     <div className="space-y-6">
       <Me />
@@ -123,19 +122,15 @@ function Me() {
   );
 }
 
-/** Число колонок подобрано под число подразделов, чтобы в ряду не оставалось пустого места. */
-const columns: Record<number, string> = {
-  1: "",
-  3: "@half:grid-cols-3",
-  4: "@half:grid-cols-2 @wide:grid-cols-4",
-};
+/** Колонки у всех групп одни: карточка везде одной ширины, даже если она в группе одна. */
+const COLUMNS = "@half:grid-cols-2 @wide:grid-cols-4";
 function GroupLinks({ group }: { group: Group }) {
   const { s } = useApp();
   const names = Object.keys(groups[group]) as Name[];
   return (
     <nav aria-label={t(`more.group.${group}`)}>
       <h2 className="mb-3 px-1 text-[21px] font-medium leading-tight text-muted">{t(`more.group.${group}`)}</h2>
-      <div className={`grid gap-3 ${columns[names.length]}`}>
+      <div className={`grid gap-3 ${COLUMNS}`}>
         {names.map((name) => {
           const { icon, hint }: Section = sections[name];
           return (
@@ -160,13 +155,15 @@ function GroupLinks({ group }: { group: Group }) {
   );
 }
 
-function SectionPage({ name, path }: { name: Name; path: string[] }) {
+function SectionPage({ name, path, visit }: { name: Name; path: string[]; visit?: Visit }) {
   const { s } = useApp();
   const { icon, Page, card, note, backTo, ownBack }: Section = sections[name];
   const back = backTo?.(s, path);
   return (
     <div className="space-y-4">
-      {back ? <BackLink href={back} label={t("back")} /> : <SectionBack name={name} path={ownBack ? [] : path} />}
+      {/* Пришли из рапорта: ссылку к нему уже нарисовал Layout. */}
+      {!visit?.back &&
+        (back ? <BackLink href={back} label={t("back")} /> : <SectionBack name={name} path={ownBack ? [] : path} />)}
       <PageTitle icon={icon}>{t(`more.${name}`)}</PageTitle>
       {card ? (
         <Card className="max-w-3xl">
@@ -175,10 +172,10 @@ function SectionPage({ name, path }: { name: Name; path: string[] }) {
               <Muted>{t(note)}</Muted>
             </div>
           )}
-          <Page path={path} />
+          <Page path={path} period={visit?.period} />
         </Card>
       ) : (
-        <Page path={path} />
+        <Page path={path} period={visit?.period} />
       )}
     </div>
   );
@@ -199,13 +196,3 @@ function SectionBack({ name, path }: { name: Name; path: string[] }) {
     </>
   );
 }
-
-const BackLink = ({ href, label, className = "" }: { href: string; label: string; className?: string }) => (
-  <a
-    href={href}
-    className={`-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-medium text-accent ${className}`}
-  >
-    <ChevronLeft aria-hidden className="size-5" />
-    {label}
-  </a>
-);

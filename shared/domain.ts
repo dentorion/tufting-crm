@@ -1,13 +1,16 @@
 // Справочники, единицы и ограничения, общие для сервера и экранов.
 
-export const MATERIAL_KINDS = ["canvas", "backing", "glue", "spray", "stick", "tool"] as const;
+export const MATERIAL_KINDS = ["canvas", "glue", "spray", "stick", "backing", "tool"] as const;
 export type MaterialKind = (typeof MATERIAL_KINDS)[number];
-/** Всё, что бывает на складе. Пряжа учитывается мотками, остальное движениями. */
-export const KINDS = ["yarn", ...MATERIAL_KINDS] as const;
+/** Всё, что бывает на складе, в том порядке, в котором это везде показано. Пряжа учитывается мотками, остальное движениями. */
+export const KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing", "tool"] as const;
 export type Kind = (typeof KINDS)[number];
 /** Из чего делают ковёр. На них задают расход, из них складывается себестоимость. */
-export const RUG_KINDS = ["yarn", "canvas", "backing", "glue", "spray", "stick"] as const satisfies Kind[];
+export const RUG_KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing"] as const satisfies Kind[];
 export type RugKind = (typeof RUG_KINDS)[number];
+/** Что, кроме пряжи, можно указать в расходе готового ковра. Полотно и клей общие на всю раму. */
+export const USAGE_KINDS = ["backing", "stick"] as const satisfies RugKind[];
+export type UsageKind = (typeof USAGE_KINDS)[number];
 
 export const SHOP_PLATFORMS = ["allegro", "aliexpress", "site", "offline", "other"] as const;
 export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
@@ -56,6 +59,8 @@ export const isGone = (rug: { stage: RugStage }) => ["sold", "gifted", "scrapped
 
 /** Ковёр готов или уже ушёл: продан, подарен. */
 export const isFinished = (rug: { stage: RugStage }) => ["ready", "sold", "gifted"].includes(rug.stage);
+/** Ковёр доделан, где бы он сейчас ни был. Испорченный сюда не входит. */
+export const isMade = (rug: { stage: RugStage; home_on: string | null }) => isFinished(rug) || rug.home_on !== null;
 
 /** Каким вносят ковёр, который сделали до приложения или мимо него. */
 export const ENTRY_STEPS = ["listed", "sold", "gifted"] as const satisfies RugStep[];

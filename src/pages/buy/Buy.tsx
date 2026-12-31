@@ -1,27 +1,26 @@
-import { FilterX, LayoutGrid, type LucideIcon, Pencil, Plus, Receipt } from "lucide-react";
-import { useState } from "react";
-import type { Kind } from "../../../shared/domain";
+import { FilterX, LayoutGrid, Pencil, Plus } from "lucide-react";
+import { type ReactElement, useState } from "react";
+import { type Kind, KINDS } from "../../../shared/domain";
 import { isPriced } from "../../../shared/prices";
 import { itemsTotal, spentOn } from "../../../shared/purchases";
 import type { PurchaseItem, Purchase } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, zl } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
 import { purchaseKind } from "../../lib/links";
 import { isInPeriod, periodName } from "../../lib/period";
-import { BUY_KINDS, productOf, purchasesWith } from "../../lib/stock";
-import { Button, Card, Chips, Muted, PeriodFilter, Title, useParts } from "../../ui";
+import { kindName, productOf, purchasesWith } from "../../lib/stock";
+import { Button, Card, Chips, KindIcon, Muted, PeriodFilter, useParts } from "../../ui";
 import { BuySheet } from "./BuySheet";
 import { ItemLine } from "./ItemLine";
 import { Prices } from "./Prices";
 
-/** Раздел «Закупки». Магазины лежат в «Ещё». link: вид из адреса, например #buy/yarn. */
-export function Buy({ link }: { link?: string }) {
+/** Раздел «Закупки». Магазины лежат в «Ещё». link: вид из адреса, например #buy/yarn. firstPeriod: какой период показать сначала. */
+export function Buy({ link, firstPeriod = "" }: { link?: string; firstPeriod?: string }) {
   const { s } = useApp();
   const [open, setOpen] = useState<Purchase | "new" | null>(null),
     [kind, setKind] = useState<Kind | undefined>(() => purchaseKind(link)),
-    [period, setPeriod] = useState("");
+    [period, setPeriod] = useState(firstPeriod);
   const addPurchase = () => setOpen("new");
   const found = purchasesWith(s, kind).filter((p) => isInPeriod(p.bought_on, period));
   const { shown, more } = useParts(found, { resetOn: `${kind} ${period}` });
@@ -32,15 +31,12 @@ export function Buy({ link }: { link?: string }) {
         {t("buy.add")}
       </Button>
       <Card>
-        <div className="mb-4">
-          <Title icon={Receipt}>{t("buy.list")}</Title>
-        </div>
         <Chips
           spaced
           label={t("buy.filter")}
           value={kind ?? "all"}
           onChange={(k) => setKind(k === "all" ? undefined : k)}
-          items={[["all", t("buy.all"), LayoutGrid], ...BUY_KINDS.map(kindChip)]}
+          items={[["all", t("buy.all"), LayoutGrid], ...KINDS.map(kindChip)]}
         />
         <div className="mt-4 md:max-w-md">
           <PeriodFilter days={s.purchases.map((p) => p.bought_on)} value={period} onChange={setPeriod} />
@@ -97,8 +93,7 @@ export function Buy({ link }: { link?: string }) {
   );
 }
 
-const kindName = (k: Kind) => t(k === "tool" ? "stock.tools" : `kind.${k}`);
-const kindChip = (k: Kind): [Kind, string, LucideIcon] => [k, kindName(k), kindIcon[k]];
+const kindChip = (k: Kind): [Kind, string, ReactElement] => [k, kindName(k), <KindIcon kind={k} />];
 
 /** Закупка целиком. Фон чередуется, чтобы соседние закупки не сливались. kind: выбранный вид, товары других видов приглушены. */
 function PurchaseCard({ purchase: p, kind, onEdit }: { purchase: Purchase; kind?: Kind; onEdit: () => void }) {

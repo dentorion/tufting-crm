@@ -93,8 +93,12 @@ CREATE TABLE IF NOT EXISTS rugs (
   gifted_on TEXT, gift_comment TEXT NOT NULL DEFAULT '', -- только у подаренного, дату могут и не помнить
   -- Ковёр оставили себе: этап scrapped и день, когда забрали. У испорченного дня нет.
   home_on TEXT, home_comment TEXT NOT NULL DEFAULT '',
+  own_cost INTEGER, -- себестоимость по памяти, когда расход не известен. Тогда строк в rug_usage нет
   CHECK (canvas_id IS NULL OR width_cm IS NOT NULL), CHECK ((width_cm IS NULL) = (length_cm IS NULL))
 );
+
+-- Фото ковра, не больше одного. file: имя файла в хранилище FILES. Прежний файл при замене удаляется, поэтому отмены у этих действий нет.
+CREATE TABLE IF NOT EXISTS rug_photos (rug_id TEXT PRIMARY KEY REFERENCES rugs(id), file TEXT NOT NULL);
 
 -- На каких площадках и за сколько выставлен ковёр. После снятия с продажи и возврата строки остаются: подставляем их в следующий раз.
 -- Площадку и цену могут не указать. Нет ни того, ни другого: строки нет.
@@ -140,6 +144,18 @@ CREATE TABLE IF NOT EXISTS yarn_usage (
 );
 CREATE INDEX IF NOT EXISTS yarn_usage_rug ON yarn_usage(rug_id);
 CREATE INDEX IF NOT EXISTS yarn_usage_skein ON yarn_usage(skein_id);
+
+-- Что ушло на готовый ковёр, без списания со склада: так записывают сделанное до приложения. Либо пряжа, либо материал.
+-- qty: пряжа в граммах, ткань в см², палочки в штуках.
+-- cost: стоимость в грошах по средней цене на день priced_on. Новые закупки её не меняют. Пусто: цены тогда не было.
+CREATE TABLE IF NOT EXISTS rug_usage (
+  id TEXT PRIMARY KEY, rug_id TEXT NOT NULL REFERENCES rugs(id), yarn_id TEXT REFERENCES yarns(id),
+  kind TEXT CHECK (kind IN ('backing','stick')), qty INTEGER NOT NULL CHECK (qty > 0),
+  cost INTEGER, priced_on TEXT,
+  CHECK ((yarn_id IS NULL) <> (kind IS NULL))
+);
+CREATE INDEX IF NOT EXISTS rug_usage_rug ON rug_usage(rug_id);
+CREATE INDEX IF NOT EXISTS rug_usage_yarn ON rug_usage(yarn_id);
 
 -- Остаток материала = сумма движений. Приход с плюсом (item_id = товар закупки), расход с минусом (seq = событие, которым списали).
 CREATE TABLE IF NOT EXISTS moves (

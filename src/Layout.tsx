@@ -1,13 +1,13 @@
-import { Frame as FrameIcon, House, type LucideIcon, Menu, ShoppingCart, Warehouse } from "lucide-react";
+import { Frame as FrameIcon, House, LayoutGrid, type LucideIcon, ShoppingCart, Warehouse } from "lucide-react";
 import type { ReactNode } from "react";
 import { APP } from "../shared/app";
 import type { User } from "../shared/types";
 import { t } from "./i18n";
 import { links } from "./lib/links";
 import { isMoreSection } from "./pages/more/More";
-import { Logo, PageTitle, ToTop, UserIcon } from "./ui";
+import { BackLink, Logo, PageTitle, ToTop, UserIcon } from "./ui";
 
-const pages = { home: House, stock: Warehouse, frame: FrameIcon, buy: ShoppingCart, more: Menu };
+const pages = { home: House, stock: Warehouse, frame: FrameIcon, buy: ShoppingCart, more: LayoutGrid };
 export type Page = keyof typeof pages;
 export const isPage = (name: string): name is Page => Object.hasOwn(pages, name);
 
@@ -40,9 +40,10 @@ const MyIcon = ({ me }: { me: User }) => (
   </a>
 );
 
-/** Меню (внизу на телефоне, слева на компьютере) и заголовок раздела. «Рама» и подразделы «Ещё» рисуют заголовок сами. */
-type LayoutProps = { page: Page; section?: string; me: User; children: ReactNode };
-export function Layout({ page, section, me, children }: LayoutProps) {
+/** Меню (внизу на телефоне, слева на компьютере) и заголовок раздела. «Рама» и подразделы «Ещё» рисуют заголовок сами.
+ *  back: рапорт, из которого пришли. */
+type LayoutProps = { page: Page; section?: string; me: User; back?: string; children: ReactNode };
+export function Layout({ page, section, me, back, children }: LayoutProps) {
   const ownTitle = page === "frame" || (page === "more" && isMoreSection(section));
   return (
     <div className="lg:flex">
@@ -61,6 +62,7 @@ export function Layout({ page, section, me, children }: LayoutProps) {
       {/* Меню слева отнимает у экрана ширину. До него содержимое держим не шире, чем оно будет рядом с меню:
           иначе у порога окно становится шире, а страница уже, и раскладка скачет туда и обратно. */}
       <main className="mx-auto w-full max-w-[49rem] p-4 pb-32 lg:max-w-6xl lg:p-8">
+        {back && <BackLink href={back} label={t("more.reports")} />}
         {!ownTitle && (
           <div className="mb-5">
             <PageTitle icon={pages[page]} right={page === "home" && <MyIcon me={me} />}>

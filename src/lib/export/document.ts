@@ -1,7 +1,7 @@
 // Экспорт одним понятным документом: JSON это он сам, а таблицы Excel строятся из него в sheets.ts.
 // Наружу идут злотые, м², кг и штуки, а не внутренние единицы базы. Пустое всегда null.
 import { isAdPaid } from "../../../shared/ads";
-import { isEntered, isGone, isOnFrame, type Kind, stepOf, UNIT } from "../../../shared/domain";
+import { isEntered, isGone, isOnFrame, type Kind, MATERIAL_KINDS, stepOf, UNIT } from "../../../shared/domain";
 import { amount, type Amount, FORMAT, FORMAT_VERSION, packs, type Scope, zloty } from "../../../shared/exchange";
 import { isPriced, PRICE_PER, unitPrice } from "../../../shared/prices";
 import { itemsTotal } from "../../../shared/purchases";
@@ -27,11 +27,11 @@ import {
   productOf,
   scrappedName,
   shelfSkeins,
-  STOCK_KINDS,
   stepName,
   totalGrams,
   writeOffDay,
 } from "../stock";
+import { ownUsage } from "../usage";
 import { causeText, isManual } from "../writeoffs";
 
 const optZloty = (grosz: number | null) => (grosz === null ? null : zloty(grosz));
@@ -96,7 +96,7 @@ export function stock(s: State) {
         minimum: minimum(s, "yarn", y.id),
       };
     });
-  const materials = [...STOCK_KINDS.filter((k) => k !== "yarn"), "tool" as const].flatMap((kind) =>
+  const materials = MATERIAL_KINDS.flatMap((kind) =>
     inStock(s, kind).map((m) => {
       const cans = kind === "glue" ? cansOf(s, m.id) : null,
         open = cans && openCans(cans).length;
@@ -134,7 +134,8 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
   return list.map((r) => {
     const canvas = s.canvases.find((c) => c.id === r.canvas_id),
       stage = stepOf(r);
-    const backing = s.writeoffs.filter((w) => w.rug_id === r.id && w.material_id && productOf(s, w).kind === "backing");
+    const usage = ownUsage(s, r),
+      backing = s.writeoffs.filter((w) => w.rug_id === r.id && w.material_id && productOf(s, w).kind === "backing");
     return {
       id: r.id,
       /** Пусто: ковёр внесли без полотна, расход на него не записан. */
@@ -161,11 +162,26 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
       isBackingFromScraps: !!r.scrap_backing,
       backedAt: r.backed_at,
       hasMockup: !!canvas?.mockup,
+      hasPhoto: !!r.photo,
       giftedOn: r.gifted_on,
       giftComment: text(r.gift_comment),
       /** День есть, если ковёр списали для домашнего использования. */
       homeOn: r.home_on,
       homeComment: text(r.home_comment),
+      /** Себестоимость, которую назвали по памяти. */
+      ownCost: optZloty(r.own_cost),
+      /** Что указали без списания со склада. Цены закреплены в день записи. */
+      usageCost: usage.lines.length ? optZloty(usage.total) : null,
+      usage: usage.lines.map((x) => ({
+        id: x.id,
+        kind: x.use,
+        kindName: t(`kind.${x.use}`),
+        name: x.name,
+        yarnId: x.yarn_id,
+        ...amount(x.use, x.qty),
+        cost: optZloty(x.cost),
+        pricedOn: x.priced_on,
+      })),
       /** Площадки и цены. Действуют на этапе listed, в остальное время это прошлые. */
       listings: s.listings
         .filter((x) => x.rug_id === r.id)

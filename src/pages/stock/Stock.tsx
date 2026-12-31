@@ -9,8 +9,9 @@ import { WriteOffs } from "./WriteOffs";
 /** На телефоне вкладки идут в два ряда: три и две. */
 const FIRST_ROW = 3;
 
-/** Раздел «Склад». link: что открыть, часть адреса после #stock/. rugId: ковёр, к которому вернулись. */
-export function Stock({ link, rugId }: { link?: string; rugId?: string }) {
+/** Раздел «Склад». link: что открыть, часть адреса после #stock/. rugId: ковёр, который показать. period: за какой период. */
+type Props = { link?: string; rugId?: string; period?: string };
+export function Stock({ link, rugId, period }: Props) {
   // Выбор внутри вкладок держим здесь, чтобы он не сбрасывался при переходе между ними.
   const place = stockPlace(link);
   const [tab, setTab] = useState(place.tab),
@@ -32,10 +33,10 @@ export function Stock({ link, rugId }: { link?: string; rugId?: string }) {
         ))}
       </div>
       {tab === "materials" && <Materials kind={kind} onKind={setKind} />}
-      {tab === "rugs" && <Rugs view={view} onView={setView} rugId={rugId} />}
+      {tab === "rugs" && <Rugs view={view} onView={setView} rugId={rugId} firstPeriod={period} />}
       {tab === "tools" && <MaterialList kind="tool" />}
       {tab === "plan" && <Plan />}
-      {tab === "writeoffs" && <WriteOffs />}
+      {tab === "writeoffs" && <WriteOffs link={rugId} firstPeriod={period} />}
     </div>
   );
 }

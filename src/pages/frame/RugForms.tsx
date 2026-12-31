@@ -79,6 +79,7 @@ export function RemoveRugSheet({ rug, onClose }: RugSheetProps) {
   return (
     <Confirm title={title} onClose={onClose} onConfirm={() => act("rug.remove", { rug_id: rug.id })}>
       <Note>{t(isEntered(rug) ? "rug.removeEntered" : "rug.removeHint")}</Note>
+      {rug.photo && <Note danger>{t("rug.removePhoto")}</Note>}
     </Confirm>
   );
 }

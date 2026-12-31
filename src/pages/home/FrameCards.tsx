@@ -3,6 +3,7 @@ import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
 import { day } from "../../lib/format";
+import { stageColor } from "../../lib/icons";
 import { links } from "../../lib/links";
 import { activeFrames, canvasOf, isGlued, rugsOf } from "../../lib/stock";
 
@@ -26,7 +27,7 @@ export function FrameCards({ className }: { className: string }) {
           href={links.frames}
           className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5"
         >
-          <FrameIcon aria-hidden className="size-5 shrink-0 text-muted" />
+          <FrameIcon aria-hidden className={`size-5 shrink-0 ${stageColor.tufting}`} />
           <span className="flex-1">{t("frames.add")}</span>
           <ArrowRight aria-hidden className="size-6 shrink-0" />
         </a>
@@ -60,7 +61,7 @@ function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
       ) : (
         <span
           aria-hidden
-          className={`grid size-20 shrink-0 place-items-center rounded-xl ${canvas ? "bg-on-brand/10" : "bg-raised text-muted"}`}
+          className={`grid size-20 shrink-0 place-items-center rounded-xl ${canvas ? "bg-on-brand/10" : `bg-raised ${stageColor.tufting}`}`}
         >
           <Placeholder className="size-7" />
         </span>

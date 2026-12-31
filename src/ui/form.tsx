@@ -3,7 +3,6 @@ import {
   Check,
   ChevronDown,
   Coins,
-  Cylinder,
   Factory,
   Frame as FrameIcon,
   Grid2x2,
@@ -20,7 +19,6 @@ import {
   Plus,
   Ruler,
   Scale,
-  Spool,
   Store,
   Tag,
 } from "lucide-react";
@@ -36,9 +34,10 @@ import { MAX_LENGTH } from "../../shared/domain";
 import type { Material } from "../../shared/types";
 import { type Key, t } from "../i18n";
 import { qty } from "../lib/format";
+import { KindIcon } from "./KindIcon";
 
 // Иконка поля выбирается по его имени, поэтому одинаковые поля везде выглядят одинаково.
-const fieldIcon: Partial<Record<string, LucideIcon>> = {
+const fieldIcon: Partial<Record<string, Glyph>> = {
   date: Calendar,
   total: Coins,
   price: Coins,
@@ -59,13 +58,21 @@ const fieldIcon: Partial<Record<string, LucideIcon>> = {
   work_l: MoveVertical,
   url: Link,
   comment: MessageSquareText,
-  stick_qty: Cylinder,
+  stick_qty: <KindIcon kind="stick" />,
   can: Scale,
   material: Package,
-  backing: Grid2x2,
-  yarn: Spool,
+  backing: <KindIcon kind="backing" />,
+  yarn: <KindIcon kind="yarn" />,
   frame: FrameIcon,
 };
+
+/** Значок цветом текста вокруг или готовый рисунок со своим цветом. */
+type Glyph = LucideIcon | ReactElement;
+function drawn(glyph: Glyph): ReactElement {
+  if (isValidElement(glyph)) return glyph;
+  const Icon = glyph as LucideIcon;
+  return <Icon aria-hidden className="size-4 shrink-0" />;
+}
 
 /** Подпись, иконка слева и общий вид поля. Само поле рисует children, получая готовые классы. */
 function Control({
@@ -77,23 +84,22 @@ function Control({
 }: {
   label: string;
   name?: string;
-  icon?: LucideIcon;
+  icon?: Glyph;
   chevron?: boolean;
   children: (className: string) => ReactNode;
 }) {
-  const Icon = icon ?? fieldIcon[name ?? ""];
+  const glyph = icon ?? fieldIcon[name ?? ""];
   return (
     <label className="block text-sm text-muted">
       {label}
       <span className="relative mt-1.5 block">
-        {Icon && (
-          <Icon
-            aria-hidden
-            className="pointer-events-none absolute left-3.5 top-1/2 size-[18px] -translate-y-1/2 text-muted"
-          />
+        {glyph && (
+          <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-muted *:size-[18px]">
+            {drawn(glyph)}
+          </span>
         )}
         {children(
-          `block min-h-12 w-full rounded-xl border border-field bg-input text-base font-medium text-ink transition placeholder:font-normal hover:border-muted focus:border-accent ${Icon ? "pl-11" : "pl-3.5"} ${chevron ? "appearance-none truncate pr-10" : "pr-3.5"}`,
+          `block min-h-12 w-full rounded-xl border border-field bg-input text-base font-medium text-ink transition placeholder:font-normal hover:border-muted focus:border-accent ${glyph ? "pl-11" : "pl-3.5"} ${chevron ? "appearance-none truncate pr-10" : "pr-3.5"}`,
         )}
         {chevron && (
           <ChevronDown
@@ -106,7 +112,7 @@ function Control({
   );
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; icon?: LucideIcon };
+type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; icon?: Glyph };
 export const Field = ({ label, icon, ...p }: FieldProps) => (
   <Control label={label} name={p.name} icon={icon}>
     {(cls) => <input required {...p} className={`${cls} ${p.type === "color" ? "h-12 py-1.5" : ""}`} />}
@@ -134,7 +140,7 @@ export const Checkbox = ({ className = "gap-3", children, ...p }: CheckboxProps)
   </label>
 );
 
-type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; icon?: LucideIcon };
+type SelectProps = SelectHTMLAttributes<HTMLSelectElement> & { label: string; icon?: Glyph };
 export const Select = ({ label, icon, children, ...p }: SelectProps) => (
   <Control label={label} name={p.name} icon={icon} chevron>
     {(cls) => (
@@ -262,16 +268,18 @@ export function Chips<T extends string>({
   items,
   label,
   spaced,
+  strong,
   columns = 2,
 }: {
   value: T;
   onChange: (v: T) => void;
-  /** Значок: иконка или готовый рисунок. */
-  items: [T, string, (LucideIcon | ReactElement)?][];
+  items: [T, string, Glyph?][];
   /** Что выбирают: для экранного диктора. */
   label?: string;
   /** Кнопки чуть дальше друг от друга. */
   spaced?: boolean;
+  /** Полужирные подписи: переключает разделы страницы, а не отбор. */
+  strong?: boolean;
   /** Сколько в ряд на телефоне. */
   columns?: keyof typeof CHIP_COLUMNS;
 }) {
@@ -281,15 +289,15 @@ export function Chips<T extends string>({
       aria-label={label}
       className={`grid ${CHIP_COLUMNS[columns]} md:flex md:flex-wrap ${spaced ? "gap-3" : "gap-2"}`}
     >
-      {items.map(([k, label, Icon]) => (
+      {items.map(([k, label, icon]) => (
         <button
           type="button"
           key={k}
           aria-pressed={k === value}
           onClick={() => onChange(k)}
-          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value ? "border-accent bg-tint font-semibold text-accent" : "border-line bg-surface"}`}
+          className={`flex min-h-11 items-center justify-center gap-1.5 rounded-xl border px-2 text-sm sm:gap-2 sm:px-3 ${k === value || strong ? "font-semibold" : ""} ${k === value ? "border-accent bg-tint text-accent" : "border-line bg-surface"}`}
         >
-          {isValidElement(Icon) ? Icon : Icon && <Icon aria-hidden className="size-4 shrink-0" />}
+          {icon && drawn(icon)}
           <span className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">{label}</span>
         </button>
       ))}
@@ -346,7 +354,7 @@ export function MultiSelect<T extends string>({
 }: {
   label: string;
   none: string;
-  items: [T, string, LucideIcon][];
+  items: [T, string, Glyph][];
   value: T[];
   onChange: (v: T[]) => void;
 }) {
@@ -366,14 +374,14 @@ export function MultiSelect<T extends string>({
           <ChevronDown aria-hidden className="size-[18px] shrink-0 text-muted transition group-open:rotate-180" />
         </summary>
         <div className="border-t border-line p-1">
-          {items.map(([k, text, Icon]) => (
+          {items.map(([k, text, icon]) => (
             <Checkbox
               key={k}
               className="gap-3 rounded-lg px-2 hover:bg-surface"
               checked={value.includes(k)}
               onChange={(e) => onChange(e.target.checked ? [...value, k] : value.filter((x) => x !== k))}
             >
-              <Icon aria-hidden className="size-4 text-muted" />
+              <span className="text-muted">{drawn(icon)}</span>
               {text}
             </Checkbox>
           ))}

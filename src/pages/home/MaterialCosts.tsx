@@ -5,10 +5,10 @@ import { averagePrice } from "../../../shared/prices";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { today, zl } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
+import { blockColor } from "../../lib/icons";
 import { links } from "../../lib/links";
 import { yearBefore } from "../../lib/period";
-import { Card, Muted, NotCounted, Title } from "../../ui";
+import { Card, KindIcon, Muted, NotCounted, Title } from "../../ui";
 import { LinkArrow } from "./LinkCard";
 
 /** Обычный прочерк: считаем, но покупок за это время не было. */
@@ -22,7 +22,9 @@ export function MaterialCosts({ className }: { className: string }) {
     rug = rugCost(s, to);
   return (
     <Card className={className}>
-      <Title icon={Calculator}>{t("home.cost")}</Title>
+      <Title icon={Calculator} color={blockColor.costs}>
+        {t("home.cost")}
+      </Title>
       <div className="@container mt-3">
         {/* В узкой карточке название встаёт над своими числами: в одну строку они не помещаются. */}
         <table className="w-full text-[13px] @max-[20rem]:block @max-[20rem]:*:block sm:text-sm">
@@ -37,8 +39,7 @@ export function MaterialCosts({ className }: { className: string }) {
           </thead>
           <tbody>
             {RUG_KINDS.map((kind) => {
-              const Icon = kindIcon[kind],
-                cost = rug.of[kind];
+              const cost = rug.of[kind];
               return (
                 <tr key={kind} className={`${ROW} group relative border-t border-line text-right hover:bg-raised`}>
                   <th className={`py-1.5 text-left font-medium leading-tight ${NAME}`}>
@@ -47,7 +48,7 @@ export function MaterialCosts({ className }: { className: string }) {
                       href={links.purchases(kind)}
                       className="flex items-center gap-2.5 outline-none! after:absolute after:inset-0 after:rounded-lg focus-visible:after:outline-2 focus-visible:after:outline-accent"
                     >
-                      <Icon aria-hidden className="hidden size-4 shrink-0 text-muted @md:block" />
+                      <KindIcon kind={kind} className="hidden size-4 @md:block" />
                       <span>
                         {t(`kind.${kind}`)}
                         <span className="block text-xs font-normal text-muted">

@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { byName, cleanName, isAlikeName, isSimilarName, sameName } from "./names";
+import { hasWords, byName, cleanName, isAlikeName, isSimilarName, sameName } from "./names";
 
 test("одно и то же название: регистр, пробелы, «ё», тире и запись букв не важны", () => {
   for (const [a, b] of [
@@ -52,4 +52,10 @@ test("похожие названия не одинаковые, но о них 
 test("списки идут по алфавиту: строчные рядом с заглавными, номера по величине", () => {
   const list = ["яркая", "Рама 10", "ёлка", "Рама 2", "Большая", "Жёлтая"].map((name) => ({ name }));
   expect(list.sort(byName).map((x) => x.name)).toEqual(["Большая", "ёлка", "Жёлтая", "Рама 2", "Рама 10", "яркая"]);
+});
+
+test("поиск по словам: порядок, регистр и «ё» не важны, пустой подходит всему", () => {
+  expect(hasWords("Зелёный Кот, для отзывов", "отзыв ЗЕЛЕН")).toBe(true);
+  expect(hasWords("Зелёный кот", "кот лис")).toBe(false);
+  expect(hasWords("Зелёный кот", "  ")).toBe(true);
 });

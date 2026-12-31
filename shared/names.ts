@@ -15,6 +15,13 @@ export const plainName = (s: string) =>
     .toLowerCase()
     .replaceAll("ё", "е")
     .replace(/[\u2010-\u2015\u2212]/g, "-");
+/** Есть ли в тексте все слова из поиска, в любом порядке. Пустой поиск подходит всему. */
+export function hasWords(text: string, query: string): boolean {
+  const plain = plainName(text);
+  return plainName(query)
+    .split(" ")
+    .every((word) => plain.includes(word));
+}
 /** Для человека это одно и то же название. */
 export const sameName = (a: string, b: string) => plainName(a) === plainName(b);
 

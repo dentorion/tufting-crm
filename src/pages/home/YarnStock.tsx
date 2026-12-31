@@ -1,10 +1,10 @@
-import { Spool } from "lucide-react";
 import { useState } from "react";
 import type { Skein } from "../../../shared/types";
 import { lang, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { pieces } from "../../lib/format";
 import { isWhole, lightFirst, totalGrams } from "../../lib/stock";
+import { kindColor, kindIcon } from "../../lib/icons";
 import { links } from "../../lib/links";
 import { Card, Muted, Title } from "../../ui";
 import { LinkArrow } from "./LinkCard";
@@ -36,7 +36,8 @@ export function YarnStock() {
     <Card className="flex flex-col">
       {/* Ссылка только стрелка: в блоке свои кнопки. */}
       <Title
-        icon={Spool}
+        icon={kindIcon.yarn}
+        color={kindColor.yarn}
         right={
           <a
             href={links.materials("yarn")}

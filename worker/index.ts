@@ -1,5 +1,6 @@
 import type { D1Database, R2Bucket } from "@cloudflare/workers-types";
 import { type Context, Hono } from "hono";
+import { isOnFrame } from "../shared/domain";
 import type { Refusal } from "../shared/errors";
 import { MAX_IMPORT_BYTES } from "../shared/exchange";
 import { isAction } from "../shared/events";
@@ -9,7 +10,7 @@ import { readExport } from "./export";
 import { homeOnly } from "./guard";
 import { addPurchases, checkImport, restore } from "./import";
 import { bad, type Input, int, moment, timeZone } from "./input";
-import { saveMockup } from "./mockup";
+import { storeImage } from "./images";
 import { readEvents, readState } from "./state";
 import { Tx } from "./tx";
 
@@ -79,6 +80,7 @@ async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
     try {
       const tx = await Tx.open(c.env.DB, user, requestId);
       if (!(await tx.isRepeat())) await work(tx);
+      if (tx.droppedFiles.length) await c.env.FILES.delete(tx.droppedFiles).catch(console.error);
       return c.json(await readState(c.env.DB));
     } catch (e) {
       const taken = e instanceof Error && /UNIQUE constraint failed: events\.seq/.test(e.message);
@@ -116,15 +118,45 @@ app.post("/api/import", async (c) => {
   return c.json(await readState(c.env.DB));
 });
 
-app.post("/api/canvases/:id/mockup", async (c) => {
+async function imageBody(c: Context<Env>): Promise<ArrayBuffer> {
   must(Number(c.req.header("content-length") ?? 0) <= MAX_FILE_BYTES, "file_too_big");
   const body = await c.req.arrayBuffer();
   must(body.byteLength <= MAX_FILE_BYTES, "file_too_big");
-  return write(c, async (tx) => {
-    const { data } = await saveMockup(tx, c.env.FILES, c.req.param("id"), body);
-    await tx.commit("canvas.mockup", data);
-  });
-});
+  return body;
+}
+
+/** Сохраняет картинку и записывает её имя. Не записалось или это повтор запроса: новый файл не нужен, прежний на месте. */
+async function writeImage(c: Context<Env>, work: (tx: Tx, key: string) => Promise<void>) {
+  const key = await storeImage(c.env.FILES, await imageBody(c));
+  let isUsed = false;
+  try {
+    return await write(c, async (tx) => {
+      await work(tx, key);
+      isUsed = true;
+    });
+  } finally {
+    if (!isUsed) await c.env.FILES.delete(key);
+  }
+}
+
+/** Макет полотна. Старый файл не удаляем, чтобы работала отмена. */
+app.post("/api/canvases/:id/mockup", (c) =>
+  writeImage(c, async (tx, key) => {
+    const canvas = await tx.get("canvases", c.req.param("id"));
+    must(isOnFrame(canvas), "wrong_stage");
+    tx.update("canvases", canvas, { mockup: key });
+    await tx.commit("canvas.mockup", { number: canvas.number });
+  }),
+);
+
+/** Фото ковра на любом этапе. Прежнее удаляется. */
+app.post("/api/rugs/:id/photo", (c) =>
+  writeImage(c, async (tx, key) => {
+    const rug = await tx.get("rugs", c.req.param("id")),
+      isReplaced = await tx.setPhoto(rug.id, key);
+    await tx.commit(isReplaced ? "rug.photo_replace" : "rug.photo_add", { rug: rug.name });
+  }),
+);
 
 app.get("/api/files/:key{[0-9a-f-]+\\.(jpg|png)}", async (c) => {
   const key = c.req.param("key"),

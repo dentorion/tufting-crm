@@ -10,6 +10,7 @@ import { settingsActions } from "./settings";
 import { shopActions } from "./shops";
 import { stockActions } from "./stock";
 import type { Actions } from "./types";
+import { usageActions } from "./usage";
 
 /** Все действия приложения. Имя действия — это и адрес запроса, и тип события в истории. */
 export const actions: Actions = {
@@ -23,5 +24,6 @@ export const actions: Actions = {
   ...adActions,
   ...planActions,
   ...normActions,
+  ...usageActions,
   ...settingsActions,
 };

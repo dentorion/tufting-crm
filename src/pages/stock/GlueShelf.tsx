@@ -2,7 +2,6 @@ import type { GlueCan } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { grams, pieces, weight } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
 import { cansOf, inStock, newCanGroups, openCans, outOfStock } from "../../lib/stock";
 import { Card, Muted } from "../../ui";
 import { OutOfStock } from "./OutOfStock";
@@ -22,7 +21,7 @@ export function GlueShelf() {
         {list.map((m) => {
           const cans = cansOf(s, m.id);
           return (
-            <StockRow key={m.id} icon={kindIcon.glue} title={m.name} buttons={buttons(m)}>
+            <StockRow key={m.id} kind="glue" title={m.name} buttons={buttons(m)}>
               <div className="text-lg font-bold">{t("glue.stock", { n: pieces(cans.length), g: grams(m.qty) })}</div>
               <CanList cans={cans} />
             </StockRow>

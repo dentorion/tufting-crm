@@ -25,7 +25,7 @@ test("предлагаются только годы и месяцы с запи
   const days = ["2026-12-01", "2025-01-31", "2026-09-30", "2026-12-24"];
   expect(yearsOf(days)).toEqual(["2026", "2025"]);
   expect(monthsOf(days, "2026")).toEqual(["2026-09", "2026-12"]);
-  expect(monthsOf(days, "")).toEqual([]);
+  expect(monthsOf(days)).toEqual([...new Set(days.map((d) => d.slice(0, 7)))].sort());
   expect(monthName("2026-12")).toBe("Декабрь");
   expect(["", "2026", "2026-12"].map(periodName)).toEqual(["весь период", "2026 год", "декабрь 2026"]);
   expect(isInPeriod("2025-01-31", "")).toBe(true);

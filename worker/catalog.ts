@@ -1,6 +1,7 @@
 // Справочник фирм и моделей пряжи. У самой пряжи записаны названия, справочник только подсказывает их.
 import { isSimilarName, sameName } from "../shared/names";
 import type { Yarn } from "../shared/types";
+import { joinLines } from "../shared/usage";
 import { sameYarn, yarnName } from "../shared/yarn";
 import { must } from "./errors";
 import type { Tx } from "./tx";
@@ -50,13 +51,20 @@ export function twinOf(yarns: Yarn[], changed: Yarn, isConfirmed: boolean): Yarn
   return twin;
 }
 
-/** Переносит мотки, закупки и минимум с from на to и убирает from. Списания идут следом за мотками.
+/** Переносит мотки, закупки, минимум и расход ковров с from на to и убирает from. Списания идут следом за мотками.
  *  Вызывать последним: отмена идёт с конца, и пряжа должна вернуться раньше того, что на неё ссылается. */
 export async function mergeYarn(tx: Tx, from: Yarn, to: Yarn) {
   const mine = { yarn_id: from.id },
     moved = { yarn_id: to.id };
   for (const s of await tx.all("skeins", mine)) tx.update("skeins", s, moved);
   for (const i of await tx.all("purchase_items", mine)) tx.update("purchase_items", i, moved);
+  for (const u of await tx.all("rug_usage", mine)) {
+    const [same] = await tx.all("rug_usage", { ...moved, rug_id: u.rug_id });
+    if (same) {
+      tx.update("rug_usage", same, joinLines(same, u));
+      await tx.remove("rug_usage", u.id);
+    } else tx.update("rug_usage", u, moved);
+  }
   const [rule] = await tx.all("minimums", mine),
     [other] = await tx.all("minimums", moved);
   // Минимум у пряжи один: остаётся больший.
@@ -66,11 +74,11 @@ export async function mergeYarn(tx: Tx, from: Yarn, to: Yarn) {
   await tx.remove("yarns", from.id);
 }
 
-/** Убирает пряжу из списка. На которую ссылаются закупки, мотки или план, та остаётся в базе скрытой. */
+/** Убирает пряжу из списка. На которую ссылаются закупки, мотки, план или расход ковра, та остаётся в базе скрытой. */
 export async function forgetYarn(tx: Tx, yarn: Yarn) {
   const isUsed = await tx.exists(
     `SELECT 1 FROM purchase_items WHERE yarn_id = ?1 UNION ALL SELECT 1 FROM skeins WHERE yarn_id = ?1
-     UNION ALL SELECT 1 FROM minimums WHERE yarn_id = ?1`,
+     UNION ALL SELECT 1 FROM minimums WHERE yarn_id = ?1 UNION ALL SELECT 1 FROM rug_usage WHERE yarn_id = ?1`,
     yarn.id,
   );
   if (isUsed) tx.update("yarns", yarn, { removed: 1 });

@@ -1,29 +1,34 @@
-import { FilterX, Hand, House, List, Package, PackageMinus, Spool, Undo2 } from "lucide-react";
+import { FilterX, Hand, List, Package, PackageMinus, Spool, Undo2 } from "lucide-react";
 import { useState } from "react";
-import type { Kind } from "../../../shared/domain";
+import { type Kind, KINDS } from "../../../shared/domain";
 import type { Rug, WriteOff } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, usedQty } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
+import { purchaseKind } from "../../lib/links";
 import { isInPeriod } from "../../lib/period";
-import { BUY_KINDS, homeRugs, productOf, writeOffDay, writeOffRecords } from "../../lib/stock";
+import { homeRugs, productOf, writeOffDay, writeOffRecords } from "../../lib/stock";
 import { isManual, reasonText } from "../../lib/writeoffs";
 import {
   Button,
   Card,
   Chips,
-  IconTile,
+  KindIcon,
   KindOptions,
+  KindTile,
   Muted,
   PeriodFilter,
   ProductName,
   Row,
+  RugPhoto,
   Select,
   Title,
+  useArrival,
   useParts,
 } from "../../ui";
 import { HomeReturnSheet } from "./HomeSheet";
+import { AddUsage, RugCost } from "./RugCost";
+import { UsageSheet } from "./UsageSheet";
 import { WriteOffSheet } from "./WriteOffSheet";
 
 type Source = "all" | "auto" | "manual";
@@ -32,14 +37,15 @@ type Entry = { seq: number; day: string; isManual: boolean } & (
   { items: WriteOff[]; rug?: undefined } | { rug: Rug; user: string }
 );
 
-/** Вкладка «Списания»: весь расход со склада, ручной и в работе. */
-export function WriteOffs() {
+/** Вкладка «Списания»: весь расход со склада, ручной и в работе. link: вид материала или ковёр, взятый домой, на котором откроется список. */
+export function WriteOffs({ link, firstPeriod = "" }: { link?: string; firstPeriod?: string }) {
   const { s } = useApp();
   const [source, setSource] = useState<Source>("all"),
-    [kind, setKind] = useState<Kind | "">(""),
-    [period, setPeriod] = useState(""),
+    [kind, setKind] = useState<Kind | "">(() => purchaseKind(link) ?? ""),
+    [period, setPeriod] = useState(firstPeriod),
     [open, setOpen] = useState(false),
-    [returning, setReturning] = useState<Rug | null>(null);
+    [returning, setReturning] = useState<Rug | null>(null),
+    [stating, setStating] = useState<Rug | null>(null);
   const found = s.writeoffs.filter((w) => !kind || productOf(s, w).kind === kind),
     materials = writeOffRecords(found).map((items): Entry => {
       const [w] = items;
@@ -57,7 +63,11 @@ export function WriteOffs() {
   };
   const list = lists[source],
     name = (k: Source) => t("off.count", { name: t(`off.${k}`), n: lists[k].length });
-  const { shown, more } = useParts(list, { resetOn: `${source} ${kind} ${period}` });
+  const { shown, more } = useParts(list, {
+      opened: list.findIndex((x) => x.rug && x.rug.id === link),
+      resetOn: `${source} ${kind} ${period}`,
+    }),
+    arrival = useArrival<HTMLDivElement>(link);
   const isFiltered = source !== "all" || kind || period;
   const resetFilters = () => {
     setSource("all");
@@ -86,12 +96,12 @@ export function WriteOffs() {
         <div className="grid gap-3 @half:grid-cols-[1fr_2fr] md:max-w-3xl">
           <Select
             label={t("f.material")}
-            icon={kind ? kindIcon[kind] : Package}
+            icon={kind ? <KindIcon kind={kind} /> : Package}
             value={kind}
             onChange={(e) => setKind(e.target.value as Kind | "")}
           >
             <option value="">{t("off.allKinds")}</option>
-            <KindOptions kinds={BUY_KINDS} />
+            <KindOptions kinds={KINDS} />
           </Select>
           <PeriodFilter
             days={[...s.writeoffs.map(writeOffDay), ...rugs.map((x) => x.day)]}
@@ -104,7 +114,14 @@ export function WriteOffs() {
         <Title icon={PackageMinus}>{t("off.title")}</Title>
         {shown.map((x) =>
           x.rug ? (
-            <HomeRow key={x.rug.id} rug={x.rug} user={x.user} onReturn={() => setReturning(x.rug)} />
+            <Row key={x.rug.id} {...arrival(x.rug.id)}>
+              <HomeEntry
+                rug={x.rug}
+                user={x.user}
+                onReturn={() => setReturning(x.rug)}
+                onUsage={() => setStating(x.rug)}
+              />
+            </Row>
           ) : (
             <WriteOffRow key={x.seq} items={x.items} />
           ),
@@ -125,6 +142,7 @@ export function WriteOffs() {
         </div>
       </Card>
       {open && <WriteOffSheet onClose={() => setOpen(false)} />}
+      {stating && <UsageSheet rug={stating} onClose={() => setStating(null)} />}
       {returning && <HomeReturnSheet rug={returning} onClose={() => setReturning(null)} />}
     </div>
   );
@@ -135,21 +153,28 @@ const ManualMark = () => (
 );
 
 /** Ковёр, который оставили себе. */
-function HomeRow({ rug, user, onReturn }: { rug: Rug; user: string; onReturn: () => void }) {
+type HomeEntryProps = { rug: Rug; user: string; onReturn: () => void; onUsage: () => void };
+function HomeEntry({ rug, user, onReturn, onUsage }: HomeEntryProps) {
   return (
-    <Row>
-      <IconTile icon={House} tone="accent" />
-      <div className="min-w-0 flex-1 space-y-1 break-words">
-        <div>{rug.name}</div>
-        <div className="text-sm">{[t("archive.home"), rug.home_comment].filter(Boolean).join(": ")}</div>
-        <div className="text-xs text-muted">
-          {day(rug.home_on!)} · {user} · <ManualMark />
+    <div className="min-w-0 flex-1">
+      <div className="flex items-center gap-3">
+        <RugPhoto rug={rug} />
+        <div className="min-w-0 flex-1 space-y-1 break-words">
+          <div>{rug.name}</div>
+          <div className="text-sm">{[t("archive.home"), rug.home_comment].filter(Boolean).join(": ")}</div>
+          <div className="text-xs text-muted">
+            {day(rug.home_on!)} · {user} · <ManualMark />
+          </div>
         </div>
+        <Button icon={Undo2} onClick={onReturn}>
+          {t("home.return")}
+        </Button>
       </div>
-      <Button icon={Undo2} onClick={onReturn}>
-        {t("home.return")}
-      </Button>
-    </Row>
+      <Muted>
+        <RugCost rug={rug} onEdit={onUsage} />
+      </Muted>
+      <AddUsage rug={rug} onClick={onUsage} />
+    </div>
   );
 }
 
@@ -162,7 +187,7 @@ function WriteOffRow({ items }: { items: WriteOff[] }) {
     isOneReason = new Set(reasons).size === 1;
   return (
     <Row>
-      <IconTile icon={kindIcon[productOf(s, w).kind]} tone={manual ? "accent" : undefined} />
+      <KindTile kind={productOf(s, w).kind} />
       <div className="min-w-0 flex-1 space-y-1 break-words">
         {items.map((x, i) => {
           const { kind, name, yarn } = productOf(s, x);

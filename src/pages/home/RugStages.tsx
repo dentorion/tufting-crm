@@ -1,12 +1,12 @@
-import type { LucideIcon } from "lucide-react";
+import type { RugStep } from "../../../shared/domain";
 import { rugCost } from "../../../shared/norms";
+import { salesSum } from "../../../shared/report";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { today, zl } from "../../lib/format";
-import { stageIcon } from "../../lib/icons";
 import { links, RUG_VIEWS, type RugView } from "../../lib/links";
-import { listedSum, platformCounts, rugsAt, salesSum, stepName } from "../../lib/stock";
-import { NotCounted } from "../../ui";
+import { listedSum, platformCounts, rugsAt, stepName } from "../../lib/stock";
+import { NotCounted, StageIcon } from "../../ui";
 import { LinkArrow } from "./LinkCard";
 
 /** Подаренные денег не приносят, их список только на складе. */
@@ -14,7 +14,7 @@ const HOME_VIEWS = RUG_VIEWS.filter((view) => view !== "gifted");
 
 type Step = {
   label: string;
-  icon: LucideIcon;
+  step: RugStep;
   count: number;
   /** Подпись и сумма под числом. null: считать её ещё не умеем. */
   sum?: { label: Key; grosz: number | null };
@@ -51,7 +51,7 @@ export function RugStages({ className }: { className: string }) {
   const steps: Step[] = [
     {
       label: t("home.tufting"),
-      icon: stageIcon.tufting,
+      step: "tufting",
       count: onCanvas.length,
       sum: { label: "home.costOf", grosz: total === null ? null : canvases * total },
       approx: canvases > 0,
@@ -59,7 +59,7 @@ export function RugStages({ className }: { className: string }) {
     },
     ...HOME_VIEWS.map((view) => ({
       label: stepName(s, view),
-      icon: stageIcon[view],
+      step: view,
       count: rugsAt(s, view).length,
       sum: sums[view],
       earned: view === "sold",
@@ -79,12 +79,11 @@ export function RugStages({ className }: { className: string }) {
   );
 }
 
-function StepCell({ label, icon: Icon, count, sum, earned, approx, fill, note, href }: Step) {
-  const iconColor = !count ? "" : earned ? "text-good" : "text-accent";
+function StepCell({ label, step, count, sum, earned, approx, fill, note, href }: Step) {
   const content = (
     <>
       <div className="flex items-center gap-2 text-sm text-muted">
-        <Icon aria-hidden className={`size-4 shrink-0 ${iconColor}`} />
+        <StageIcon step={step} />
         {label}
       </div>
       <div className="mt-2 flex items-center justify-between">

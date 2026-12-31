@@ -4,9 +4,8 @@ import { isShopLinkOptional, KINDS, MAX_LENGTH, SHOP_PLATFORMS, type ShopPlatfor
 import type { Shop } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
-import { kindIcon } from "../../../lib/icons";
 import { parseKinds } from "../../../lib/stock";
-import { CommentField, Field, MultiSelect, Select, Sheet } from "../../../ui";
+import { CommentField, Field, KindIcon, MultiSelect, Select, Sheet } from "../../../ui";
 
 export function ShopSheet({ shop, onClose }: { shop: Shop | null; onClose: () => void }) {
   const { act } = useApp();
@@ -46,7 +45,7 @@ export function ShopSheet({ shop, onClose }: { shop: Shop | null; onClose: () =>
         none={t("shop.kindsNone")}
         value={kinds}
         onChange={setKinds}
-        items={KINDS.map((k) => [k, t(`kind.${k}`), kindIcon[k]])}
+        items={KINDS.map((k) => [k, t(`kind.${k}`), <KindIcon kind={k} />])}
       />
       <CommentField label={t("shop.comment")} placeholder={t("shop.commentHint")} defaultValue={shop?.comment} />
     </Sheet>

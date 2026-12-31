@@ -103,7 +103,7 @@ export const rugActions = {
   },
 
   /** Удалить можно ковёр, который вписали и ещё не начали: иначе расход остался бы без ковра.
-   *  У внесённого без полотна расхода нет, он удаляется всегда, вместе с ценами и продажами. */
+   *  У внесённого без полотна расхода нет, он удаляется всегда, вместе с ценами, продажами и указанным расходом. */
   async "rug.remove"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
     must((isEntered(rug) || rug.stage === "tufting") && !(await isRugUsed(tx, rug)), "rug_used");
@@ -113,7 +113,15 @@ export const rugActions = {
       tx.update("ads", ad, { rug_id: null, rug_name: rug.name });
     for (const x of await tx.all("listings", { rug_id: rug.id })) await tx.remove("listings", x.id);
     for (const x of await tx.all("sales", { rug_id: rug.id })) await tx.remove("sales", x.id);
+    for (const x of await tx.all("rug_usage", { rug_id: rug.id })) await tx.remove("rug_usage", x.id);
+    await tx.setPhoto(rug.id, null);
     await tx.remove("rugs", rug.id);
+    return { rug: rug.name };
+  },
+
+  async "rug.photo_remove"(tx, p) {
+    const rug = await tx.get("rugs", p.rug_id);
+    must(await tx.setPhoto(rug.id, null), "not_found");
     return { rug: rug.name };
   },
 

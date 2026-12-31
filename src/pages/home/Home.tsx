@@ -4,7 +4,6 @@ import { MaterialCosts } from "./MaterialCosts";
 import { RecentEvents } from "./RecentEvents";
 import { RugStages } from "./RugStages";
 import { Sales } from "./Sales";
-import { YarnPrice } from "./YarnPrice";
 import { YarnStock } from "./YarnStock";
 
 /** Во всю ширину страницы. */
@@ -19,8 +18,7 @@ export function Home() {
   return (
     <div className="grid grid-cols-1 gap-4 @half:grid-cols-2 @wide:grid-cols-3">
       <FrameCards className={FULL} />
-      <LowStock className={MAIN} />
-      <YarnPrice />
+      <LowStock className={FULL} />
       <RugStages className={FULL} />
       <MaterialCosts className={MAIN} />
       <YarnStock />

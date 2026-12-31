@@ -1,4 +1,5 @@
 import {
+  Camera,
   BadgeCheck,
   BellPlus,
   Calculator,
@@ -38,7 +39,7 @@ import {
   Palette,
   DatabaseBackup,
 } from "lucide-react";
-import type { Kind, RugStep } from "../../shared/domain";
+import { type Kind, KINDS, type RugStep } from "../../shared/domain";
 import type { EventType } from "../../shared/events";
 
 // Один смысл — одна иконка на всех экранах.
@@ -62,6 +63,24 @@ export const stageIcon = {
   sold: BadgeCheck,
   gifted: Gift,
 } satisfies Record<RugStep, LucideIcon>;
+/** Ряд цветов для значков. Сами цвета у каждой палитры свои, они в style.css. */
+const COLOR_ROW = [
+  "text-row-1",
+  "text-row-2",
+  "text-row-3",
+  "text-row-4",
+  "text-row-5",
+  "text-row-6",
+  "text-row-7",
+] as const;
+/** Этапы и материалы идут по ряду в своём порядке: первый этап и первый материал одного цвета. */
+const inRow = <T extends string>(keys: readonly T[]) =>
+  Object.fromEntries(keys.map((key, i) => [key, COLOR_ROW[i]])) as Record<T, string>;
+const steps = inRow(["tufting", "wait_shear", "shearing", "ready", "listed", "sold", "gifted"]);
+export const stageColor: Record<RugStep, string> = { ...steps, tufted: steps.tufting };
+export const kindColor: Record<Kind, string> = inRow(KINDS);
+/** Блоки «Главной», которые не про один этап или материал. Соседние блоки разного цвета. */
+export const blockColor = { low: COLOR_ROW[6], costs: COLOR_ROW[3], events: COLOR_ROW[2] };
 
 /** Правки и всё, чего здесь нет, с карандашом. */
 const events: Partial<Record<EventType, LucideIcon>> = {
@@ -98,6 +117,9 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "rug.add": Plus,
   "rug.edit": Pencil,
   "rug.remove": Trash2,
+  "rug.photo_add": Camera,
+  "rug.photo_replace": Camera,
+  "rug.photo_remove": Trash2,
   "rug.shear": Scissors,
   "rug.spoil": Trash2,
   "rug.finish": Package,
@@ -113,6 +135,8 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "gift.edit": Pencil,
   "rug.home": House,
   "home.return": Undo2,
+  "usage.save": Calculator,
+  "usage.remove": Calculator,
 
   "rug.status": Tag,
   "ad.add": Megaphone,

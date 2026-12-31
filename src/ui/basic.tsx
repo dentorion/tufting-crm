@@ -1,5 +1,5 @@
-import type { LucideIcon } from "lucide-react";
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { ChevronLeft, type LucideIcon } from "lucide-react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import type { Yarn } from "../../shared/types";
 import { t } from "../i18n";
 import { zl } from "../lib/format";
@@ -59,6 +59,7 @@ export function IconButton({
   label,
   danger,
   boxed,
+  href,
   onClick,
 }: {
   icon: LucideIcon;
@@ -66,19 +67,15 @@ export function IconButton({
   danger?: boolean;
   /** Квадрат 44 px с рамкой: кнопка стоит отдельно, а не в ряду значков. */
   boxed?: boolean;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      title={label}
-      onClick={onClick}
-      className={`grid place-items-center text-muted transition ${boxed ? "size-11 rounded-xl border border-line bg-raised hover:border-muted" : "h-11 w-9 rounded-lg"} ${danger ? "hover:bg-danger/10 hover:text-danger" : "hover:bg-raised hover:text-ink"}`}
-    >
-      <Icon aria-hidden className="size-4" />
-    </button>
-  );
+} & ({ href: string; onClick?: undefined } | { href?: undefined; onClick: () => void })) {
+  const look = {
+    "aria-label": label,
+    title: label,
+    className: `grid place-items-center text-muted transition ${boxed ? "size-11 rounded-xl border border-line bg-raised hover:border-muted" : "h-11 w-9 rounded-lg"} ${danger ? "hover:bg-danger/10 hover:text-danger" : "hover:bg-raised hover:text-ink"}`,
+    children: <Icon aria-hidden className="size-4" />,
+  };
+  // С адресом это ссылка: её можно открыть и в новой вкладке.
+  return href ? <a href={href} {...look} /> : <button type="button" onClick={onClick} {...look} />;
 }
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
@@ -106,37 +103,37 @@ export function NotCounted({ href }: { href?: string }) {
   );
 }
 
-type Tone = "good" | "accent";
-export function IconTile({ icon: Icon, tone }: { icon: LucideIcon; tone?: Tone }) {
-  const color =
-    tone === "good" ? "bg-good/15 text-good" : tone === "accent" ? "bg-tint text-accent" : "bg-raised text-muted";
+/** Значок на плитке. accent: требует внимания. color: цвет значка на обычной плитке, из lib/icons.ts. */
+type TileProps = { icon: LucideIcon; tone?: "accent"; color?: string };
+export function IconTile({ icon: Icon, tone, color = "text-muted" }: TileProps) {
+  const look = tone === "accent" ? "bg-tint text-accent" : `bg-raised ${color}`;
   return (
-    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${color}`}>
+    <span aria-hidden className={`grid size-9 shrink-0 place-items-center rounded-xl ${look}`}>
       <Icon className="size-[18px]" />
     </span>
   );
 }
 
 export const Title = ({
-  icon,
-  tone,
   right,
   children,
-}: {
-  icon: LucideIcon;
-  tone?: Tone;
+  ...tile
+}: TileProps & {
   right?: ReactNode;
   children: ReactNode;
 }) => (
   <div className="flex items-center gap-3">
-    <IconTile icon={icon} tone={tone} />
+    <IconTile {...tile} />
     <h2 className="flex-1 text-lg font-semibold leading-tight">{children}</h2>
     {right}
   </div>
 );
 
-export const Row = ({ children }: { children: ReactNode }) => (
-  <div className="flex items-center gap-3 border-b border-line py-3 last:border-0">{children}</div>
+type RowProps = { children: ReactNode; ref?: Ref<HTMLDivElement>; className?: string };
+export const Row = ({ children, ref, className = "" }: RowProps) => (
+  <div ref={ref} className={`flex items-center gap-3 border-b border-line py-3 last:border-0 ${className}`}>
+    {children}
+  </div>
 );
 
 /** Крупная сумма: число главное, валюта мельче. */
@@ -176,4 +173,15 @@ export const PageTitle = ({ icon: Icon, right, children }: PageTitleProps) => (
     </h1>
     {right}
   </div>
+);
+
+type BackLinkProps = { href: string; label: string; className?: string };
+export const BackLink = ({ href, label, className = "" }: BackLinkProps) => (
+  <a
+    href={href}
+    className={`-ml-2 inline-flex min-h-11 items-center gap-1 rounded-xl px-2 font-medium text-accent ${className}`}
+  >
+    <ChevronLeft aria-hidden className="size-5" />
+    {label}
+  </a>
 );

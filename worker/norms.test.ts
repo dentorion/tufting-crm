@@ -9,8 +9,8 @@ test("расход на ковёр: ноль это значение, пусто
   s = await act("norms.save", { canvas: 10_000, yarn: 900 });
   expect(norms(s)).toEqual({ canvas: 10_000, yarn: 900 });
   expect(s.events[0].data.norms).toEqual([
-    { kind: "yarn", qty: 900 },
     { kind: "canvas", qty: 10_000 },
+    { kind: "yarn", qty: 900 },
     { kind: "stick", qty: null },
   ]);
   s = await act("undo", { seq: s.events[0].seq });

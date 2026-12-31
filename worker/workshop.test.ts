@@ -227,6 +227,9 @@ test("клей-спрей списывается банкой без ковра,
   expect((await rugOf("Б")).stage).toBe("scrapped");
   await act("rug.finish", { rug_id: c.id, has_backing: true, scrap: true });
   expect((await rugOf("Г")).backed_at).toBeTruthy();
+  // День готовности нужен рапорту. У испорченного его нет.
+  expect((await rugOf("Г")).finished_at).toBe((await get()).events[0].at);
+  expect((await rugOf("Б")).finished_at).toBeNull();
   expect((await act("rug.spoil", { rug_id: c.id })).error).toBe("wrong_stage");
 });
 

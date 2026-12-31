@@ -29,11 +29,6 @@ import type {
 import { t } from "../i18n";
 import { today } from "./format";
 
-/** Что расходуется, в порядке пунктов на складе. Инструменты лежат отдельно. */
-export const STOCK_KINDS = ["canvas", "yarn", "glue", "spray", "stick", "backing"] as const satisfies Kind[];
-/** Что покупают и списывают: то же самое и инструменты. */
-export const BUY_KINDS = [...STOCK_KINDS, "tool"] as const satisfies Kind[];
-
 /** Пряжа или материал, на который ссылается строка закупки, плана или журнала. */
 export function productOf(s: State, link: { yarn_id: string | null; material_id: string | null }) {
   const yarn = s.yarns.find((y) => y.id === link.yarn_id);
@@ -96,7 +91,7 @@ export const yarnsGone = (s: State) => {
 export const lastUndoable = (s: State) => s.events.find((e) => e.can_undo && !e.undone);
 
 /** День списания. У списания в работе своей даты нет, есть момент: день считаем в поясе человека, как и показываем. */
-export const writeOffDay = (w: WriteOff) => w.date ?? today(new Date(w.at));
+export const writeOffDay = (w: Pick<WriteOff, "date" | "at">) => w.date ?? today(new Date(w.at));
 /** Ковры, которые оставили себе, и кто их списал. */
 export const homeRugs = (s: State) =>
   s.home_uses.map((use) => ({ ...use, rug: s.rugs.find((r) => r.id === use.rug_id)! }));
@@ -136,6 +131,8 @@ export const usualUnitG = (s: State, kind: "yarn" | "glue", id: string): number 
     ? s.yarns.find((y) => y.id === id)!.skein_g
     : (s.purchases.flatMap((p) => p.items).find((i) => i.material_id === id)?.can_g ?? cansOf(s, id)[0]?.full_g ?? 0);
 
+/** Вид товара словами, для списков и фильтров. */
+export const kindName = (kind: Kind) => t(kind === "tool" ? "stock.tools" : `kind.${kind}`);
 export const activeFrames = (s: State) => s.frames.filter((f) => !f.removed);
 export const canvasOf = (s: State, frame: Frame): Canvas | undefined =>
   s.canvases.find((c) => c.frame_id === frame.id && isOnFrame(c));
@@ -192,8 +189,6 @@ export function platformCounts(s: State): { name?: string; n: number }[] {
     count = (id?: string) => places.filter((x) => x.platform?.id === id).length;
   return [...s.platforms.map((p) => ({ name: p.name, n: count(p.id) })), { n: count() }].filter((x) => x.n);
 }
-/** Выручка в грошах. */
-export const salesSum = (sold: Rug[]) => sold.reduce((sum, r) => sum + r.sold_price!, 0);
 
 /** Название основного этапа: его можно поменять в «Ещё → Статусы ковра». */
 export const stepName = (s: State, step: RugStep) => s.statuses.find((x) => x.id === step)!.name;

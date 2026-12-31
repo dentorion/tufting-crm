@@ -120,7 +120,7 @@ type CheckOf<S extends ImportCheck["scope"]> = Extract<ImportCheck, { scope: S }
 const AllPreview = ({ check, busy, onReplace }: { check: CheckOf<"all">; busy: boolean; onReplace: () => void }) => (
   <>
     <Compare check={check} />
-    <Muted>{t(check.lostMockups ? "import.lostMockups" : "import.mockups", { n: check.lostMockups })}</Muted>
+    <Muted>{t(check.lost.mockups || check.lost.photos ? "import.lostImages" : "import.images", check.lost)}</Muted>
     <Button danger icon={DatabaseBackup} disabled={busy} className="w-full sm:w-auto" onClick={onReplace}>
       {t("import.replace")}
     </Button>

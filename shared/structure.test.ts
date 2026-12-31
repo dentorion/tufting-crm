@@ -3,7 +3,7 @@ import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { posix } from "node:path";
 import { expect, test } from "vitest";
 import { AD_STATUSES, AD_TYPES } from "./ads";
-import { CANVAS_STAGES, MATERIAL_KINDS, RUG_KINDS, RUG_STEPS, SKEIN_STATES, USER_ICONS } from "./domain";
+import { CANVAS_STAGES, MATERIAL_KINDS, RUG_KINDS, RUG_STEPS, SKEIN_STATES, USAGE_KINDS, USER_ICONS } from "./domain";
 
 const isHelper = (f: string) => /\.test\.ts$|^worker\/testing\.ts$/.test(f);
 const code = Object.fromEntries(
@@ -85,4 +85,5 @@ test("перечисления в базе те же, что в коде", () =>
   expect(inBase("ads", "status")).toEqual(sorted(AD_STATUSES));
   expect(inBase("skeins", "state")).toEqual(sorted(SKEIN_STATES));
   expect(inBase("rug_norms", "id")).toEqual(sorted(RUG_KINDS));
+  expect(inBase("rug_usage", "kind")).toEqual(sorted(USAGE_KINDS));
 });

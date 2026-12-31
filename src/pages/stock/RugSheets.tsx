@@ -5,9 +5,8 @@ import type { Rug } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { exact, num } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
 import { inStock } from "../../lib/stock";
-import { Choice, CommentField, Field, MaterialOptions, Note, Select, Sheet, Checkbox } from "../../ui";
+import { Checkbox, Choice, CommentField, Field, KindIcon, MaterialOptions, Note, Select, Sheet } from "../../ui";
 
 export type RugSheetProps = { rug: Rug; onClose: () => void };
 
@@ -54,7 +53,7 @@ export function BackingFields({ rug }: { rug: Rug }) {
       <Select
         label={t("rug.stick")}
         name="stick"
-        icon={kindIcon.stick}
+        icon={<KindIcon kind="stick" />}
         value={stick}
         onChange={(e) => setStick(e.target.value)}
       >

@@ -2,9 +2,8 @@ import type { ReactNode } from "react";
 import type { PurchaseItem } from "../../../shared/types";
 import { useApp } from "../../lib/api";
 import { qty, weight, zl } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
 import { productOf } from "../../lib/stock";
-import { IconTile, Muted, ProductName } from "../../ui";
+import { KindTile, Muted, ProductName } from "../../ui";
 
 type Props = {
   item: PurchaseItem;
@@ -19,7 +18,7 @@ export function ItemLine({ item, dim, children }: Props) {
   const unitWeight = item.can_g ?? item.skein_g;
   return (
     <div className={`flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5 ${dim ? "opacity-55" : ""}`}>
-      <IconTile icon={kindIcon[kind]} />
+      <KindTile kind={kind} />
       <div className="min-w-36 flex-1">
         <ProductName name={name} yarn={yarn} />
         <Muted>

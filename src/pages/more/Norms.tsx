@@ -6,8 +6,7 @@ import { averagePrice } from "../../../shared/prices";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, exact, num, today, zl } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
-import { Button, ErrorText, Field, NotCounted } from "../../ui";
+import { Button, ErrorText, Field, KindIcon, NotCounted } from "../../ui";
 
 /** Подсказки в пустых полях, в единицах поля. Это не расход: в расчёт они не идут. */
 const EXAMPLES: Partial<Record<RugKind, string>> = {
@@ -67,7 +66,7 @@ function NormsForm() {
             <Field
               label={`${t(`kind.${kind}`)}, ${t(`norms.unit.${kind}`)}`}
               name={kind}
-              icon={kindIcon[kind]}
+              icon={<KindIcon kind={kind} />}
               inputMode="decimal"
               autoComplete="off"
               required={false}

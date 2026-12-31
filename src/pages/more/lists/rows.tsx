@@ -1,4 +1,4 @@
-import { type LucideIcon, Pencil, Plus, Trash2 } from "lucide-react";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import { type FormEvent, type ReactNode, useState } from "react";
 import { MAX_LENGTH } from "../../../../shared/domain";
 import { t } from "../../../i18n";
@@ -11,7 +11,7 @@ type Kind = "platform" | "status" | "brand" | "model";
 type EditableRowProps = {
   kind: Kind;
   item: { id: string; name: string };
-  icon?: LucideIcon;
+  icon?: ReactNode;
   /** Основной этап: можно переименовать, но не удалить. */
   fixed?: boolean;
   /** Кнопки перед «Изменить». */
@@ -20,7 +20,7 @@ type EditableRowProps = {
   children?: ReactNode;
 };
 /** Строка списка настроек: переименовать и удалить. */
-export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }: EditableRowProps) {
+export function EditableRow({ kind, item, icon, fixed, actions, children }: EditableRowProps) {
   const { act } = useApp(),
     actWithConsent = useActWithConsent();
   const [open, setOpen] = useState<"edit" | "remove" | null>(null);
@@ -28,7 +28,7 @@ export function EditableRow({ kind, item, icon: Icon, fixed, actions, children }
     { id, name } = item;
   return (
     <div className="flex min-h-11 items-center gap-2.5">
-      {Icon && <Icon aria-hidden className="size-[18px] shrink-0 text-muted" />}
+      {icon}
       <div className="min-w-0 flex-1 break-words">{children || name}</div>
       <div className="-mr-2 flex shrink-0">
         {actions}

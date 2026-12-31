@@ -4,7 +4,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { size } from "../../lib/format";
 import { skeinsAt, stepName, totalGrams } from "../../lib/stock";
-import { Button, Card, Muted, RugAds, RugStatus, SkeinButton } from "../../ui";
+import { Button, Card, Muted, RugAds, RugPhoto, RugStatus, SkeinButton } from "../../ui";
 import { RugMenu } from "./RugMenu";
 
 /** Больше мотков на карточке не рисуем: остальные видно числом. */
@@ -30,7 +30,8 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
     <Card className="flex flex-col gap-3">
       <div>
         <div className="flex items-start justify-between gap-3">
-          <h3 className="line-clamp-3 min-w-0 break-words text-lg font-semibold leading-snug">{r.name}</h3>
+          <RugPhoto rug={r} />
+          <h3 className="line-clamp-3 min-w-0 flex-1 break-words text-lg font-semibold leading-snug">{r.name}</h3>
           <RugMenu rug={r} />
         </div>
         <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1">

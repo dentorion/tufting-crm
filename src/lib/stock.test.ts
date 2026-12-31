@@ -1,9 +1,11 @@
 import { expect, test } from "vitest";
 import type { MaterialKind, RugStage } from "../../shared/domain";
+import { reportOn, salesSum } from "../../shared/report";
 import type { State } from "../../shared/types";
 import { optExact } from "./format";
 import { RUG_VIEWS } from "./links";
-import { knownYarns, planLine, rugsAt, yarnProgress } from "./stock";
+import { isInPeriod } from "./period";
+import { goneOn, goneRugs, knownYarns, planLine, rugsAt, yarnProgress } from "./stock";
 
 const line = (kind: MaterialKind, qty: number, min_qty: number, order_qty: number | null = null) =>
   planLine({ yarns: [], skeins: [], materials: [{ id: "m", kind, name: "М", qty }] } as unknown as State, {
@@ -94,4 +96,21 @@ test("пряжа у ковров полотна: не брали, ещё в ра
   expect(yarnProgress(s, [rug("пусто")])).toEqual({ inWork: 0, untouched: 1 });
   expect(yarnProgress(s, [rug("взяли"), rug("пусто")])).toEqual({ inWork: 2, untouched: 1 });
   expect(yarnProgress(s, [rug("сдали", 120)])).toEqual({ inWork: 0, untouched: 0 });
+});
+
+test("продано за месяц: на «Главной» и в списке «Проданные» одна сумма, соседние месяцы и возвраты не попадают", () => {
+  const rug = (stage: RugStage, sold_on: string | null, sold_price: number | null) => ({ stage, sold_on, sold_price });
+  const s = {
+    rugs: [
+      rug("sold", "2026-11-30", 100),
+      rug("sold", "2026-12-01", 2000),
+      rug("sold", "2026-12-31", 30000),
+      rug("sold", "2027-01-01", 400000),
+      rug("ready", null, null),
+    ],
+    ...{ sales: [], purchases: [], materials: [], ads: [] },
+  } as unknown as State;
+  const inList = goneRugs(s, "sold").filter((r) => isInPeriod(goneOn(r), "2026-12"));
+  expect(salesSum(inList)).toBe(32000);
+  expect(reportOn(s, (day) => isInPeriod(day, "2026-12"))).toMatchObject({ sales: 32000, sold: 2, balance: 32000 });
 });

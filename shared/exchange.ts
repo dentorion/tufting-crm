@@ -24,6 +24,7 @@ export const TABLES = {
   frames: "Рамы",
   canvases: "Полотна",
   rugs: "Ковры",
+  rug_photos: "Фото ковров",
   listings: "Цены на площадках",
   sales: "Продажи",
   ads: "Реклама",
@@ -34,11 +35,12 @@ export const TABLES = {
   glue_cans: "Банки клея",
   minimums: "План закупки",
   rug_norms: "Расход на ковёр",
+  rug_usage: "Расход без списания",
 };
 export type TableName = keyof typeof TABLES;
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Появились позже первых файлов. Нет в файле: таблица пустая. */
-export const ADDED_TABLES: TableName[] = ["rug_norms", "ads"];
+export const ADDED_TABLES: TableName[] = ["rug_norms", "ads", "rug_usage", "rug_photos"];
 /** Этап появился позже первых файлов. Нет в файле: добавляем его при загрузке. */
 export const ADDED_STATUS = { id: "gifted", name: "Подаренные", stage: "gifted", system: 1, sort: 0 } as const;
 export type TableRow = Record<string, string | number | null>;
@@ -63,9 +65,11 @@ export const packs = (kind: Kind, n: number): Amount =>
 /** Обратно к packs: единицы базы. */
 export const fromPacks = (kind: Kind, quantity: number) => Math.round(quantity * UNIT[kind]);
 
+/** Сколько картинок из файла не нашлось в хранилище. */
+export type LostImages = { mockups: number; photos: number };
 /** Что сервер прочитал в файле, ничего не записывая. */
 export type ImportCheck =
-  | { scope: "all"; exportedAt: string; file: Counts; now: Counts; lostMockups: number }
+  | { scope: "all"; exportedAt: string; file: Counts; now: Counts; lost: LostImages }
   | {
       scope: "purchases";
       exportedAt: string;

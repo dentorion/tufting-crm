@@ -10,7 +10,9 @@ const ACTIONS = [
   ...["skein.take", "skein.back", "skein.return"],
   ...["rug.add", "rug.edit", "rug.remove", "rug.status", "rug.shear", "rug.spoil", "rug.finish", "rug.back"],
   ...["rug.list", "rug.relist", "rug.unlist", "rug.sell", "rug.return", "sale.edit"],
+  ...["rug.photo_remove"],
   ...["rug.enter", "rug.gift", "gift.edit", "rug.home", "home.return"],
+  ...["usage.save", "usage.remove"],
   ...["ad.add", "ad.edit", "ad.status", "ad.link", "ad.unlink", "ad.remove"],
   ...["platform.add", "platform.edit", "platform.remove"],
   ...["status.add", "status.edit", "status.move", "status.remove"],
@@ -21,7 +23,15 @@ export type ActionType = (typeof ACTIONS)[number];
 export const isAction = (type: string): type is ActionType => (ACTIONS as readonly string[]).includes(type);
 
 /** skein.adjust: так до «Пересчёта» исправляли вес мотка, в старых записях он остался. */
-export type EventType = ActionType | "canvas.mockup" | "import.purchases" | "import.all" | "skein.adjust" | "undo";
+export type EventType =
+  | ActionType
+  | "canvas.mockup"
+  | "rug.photo_add"
+  | "rug.photo_replace"
+  | "import.purchases"
+  | "import.all"
+  | "skein.adjust"
+  | "undo";
 
 /** События, после которых на складе становится меньше. Они попадают в «Списания». */
 export type SpendEvent = Extract<

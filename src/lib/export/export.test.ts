@@ -12,9 +12,17 @@ const item = (id: string, link: object, qty: number, total: number, more = {}) =
   ...link,
   ...more,
 });
-const rug = (id: string, stage: string, listed = 0) => ({ id, canvas_id: "k", name: id, stage, listed, yarn_g: 0 });
+const rug = (id: string, stage: string, listed = 0) => ({
+  id,
+  canvas_id: "k",
+  name: id,
+  stage,
+  listed,
+  yarn_g: 0,
+  own_cost: null,
+});
 const LISTS =
-  "shops platforms statuses brands models frames sales ads listings minimums rug_norms writeoffs glue_cans users".split(
+  "shops platforms statuses brands models frames sales ads listings minimums rug_norms rug_usage writeoffs glue_cans users".split(
     " ",
   );
 const state = {
@@ -116,6 +124,29 @@ test("склад сейчас: без закончившегося, продан
     ["Ковры", 1],
     ["Полотна на рамах", 0],
   ]);
+});
+
+test("расход без списания: строки с ценами, сумма ковра, лист в таблице; сумма по памяти отдельно", () => {
+  const line = (id: string, yarn_id: string | null, kind: string | null, qty: number, cost: number | null) => ({
+    ...{ id, rug_id: "in", yarn_id, kind, qty, cost, priced_on: cost && "2026-12-29" },
+  });
+  const rug_usage = [line("u1", "y", null, 250, 2503), line("u2", null, "backing", 5000, null)];
+  const rugs = state.rugs.map((r) => (r.id === "sold" ? { ...r, own_cost: 9000 } : r));
+  const tables = { ...source.tables, skeins: [], yarn_usage: [], glue_cans: [], moves: [] } as unknown as TableRows;
+  const make = (backing: object[]) =>
+    exportDocument(
+      { ...source, tables, state: { ...state, rugs, rug_usage, purchases: [...state.purchases, ...backing] } as State },
+      { scope: "all", period: "", timeZone: "Europe/Warsaw", now: new Date("2026-12-30T12:00:00Z") },
+    );
+  // У пряжи цена закреплена, ткань в тот день ещё не покупали: сумма неизвестна.
+  const [rug, sold] = make([]).rugs!;
+  expect(rug.usage).toMatchObject([
+    { yarnId: "y", quantity: 250, unit: "g", cost: 25.03, pricedOn: "2026-12-29" },
+    { kind: "backing", quantity: 0.5, unit: "m2", cost: null, pricedOn: null },
+  ]);
+  expect([rug.usageCost, rug.ownCost, sold.usageCost, sold.ownCost]).toEqual([null, null, null, 90]);
+  const sheet = toSheets(make([])).find((x) => x.name === "Расход без списания")!;
+  expect(sheet.rows).toHaveLength(2);
 });
 
 test("этапы ковра восстановлены по записям для отмены, день в поясе человека", () => {

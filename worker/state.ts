@@ -56,11 +56,13 @@ type Item<K extends keyof State> = State[K] extends (infer T)[] ? T : never;
 const STATE = {
   users: query<Item<"users">>("SELECT * FROM users"),
   yarns: query<Item<"yarns">>("SELECT * FROM yarns ORDER BY rowid"),
-  skeins: query<Item<"skeins">>(`SELECT id, yarn_id, full_g, weight_g, state, rug_id FROM skeins
+  skeins: query<
+    Item<"skeins">
+  >(`SELECT id, yarn_id, full_g, weight_g, state, rug_id, CAST(ROUND(1.0 * cost * weight_g / full_g) AS INTEGER) AS value FROM skeins
        WHERE state <> 'used' ORDER BY weight_g = full_g, weight_g`),
   materials: query<
     Item<"materials">
-  >(`SELECT m.*, COALESCE(SUM(v.qty),0) AS qty FROM materials m LEFT JOIN moves v ON v.material_id = m.id
+  >(`SELECT m.*, COALESCE(SUM(v.qty),0) AS qty, COALESCE(SUM(v.cost),0) AS value FROM materials m LEFT JOIN moves v ON v.material_id = m.id
        GROUP BY m.id`),
   shops: query<Item<"shops">>("SELECT * FROM shops"),
   purchases: query<PurchaseRow>("SELECT * FROM purchases ORDER BY bought_on DESC, rowid DESC"),
@@ -69,11 +71,14 @@ const STATE = {
   >(`SELECT c.*, COALESCE((SELECT -SUM(v.qty) FROM moves v JOIN materials m ON m.id = v.material_id
            WHERE v.canvas_id = c.id AND m.kind = 'glue'),0) AS glue_g
        FROM canvases c ORDER BY c.number DESC`),
-  rugs: query<Item<"rugs">>(`SELECT r.*, sl.price AS sold_price, sl.sold_on,
+  rugs: query<
+    Omit<Item<"rugs">, "finished_at" | "listed_at">
+  >(`SELECT r.*, sl.price AS sold_price, sl.sold_on, ph.file AS photo,
          COALESCE((SELECT SUM(grams) FROM yarn_usage WHERE rug_id = r.id),0) AS yarn_g,
          COALESCE((SELECT SUM(cost) FROM yarn_usage WHERE rug_id = r.id),0)
            - COALESCE((SELECT SUM(cost) FROM moves WHERE rug_id = r.id),0) AS cost
-       FROM rugs r LEFT JOIN sales sl ON sl.rug_id = r.id AND sl.returned_on IS NULL ORDER BY r.rowid`),
+       FROM rugs r LEFT JOIN sales sl ON sl.rug_id = r.id AND sl.returned_on IS NULL
+         LEFT JOIN rug_photos ph ON ph.rug_id = r.id ORDER BY r.rowid`),
   events: query<EventRow>(selectEvents()),
   frames: query<Item<"frames">>("SELECT * FROM frames"),
   items: query<PurchaseItem>("SELECT * FROM purchase_items ORDER BY rowid"),
@@ -82,6 +87,7 @@ const STATE = {
   ads: query<Item<"ads">>("SELECT * FROM ads ORDER BY date DESC, rowid DESC"),
   minimums: query<Item<"minimums">>("SELECT * FROM minimums ORDER BY rowid"),
   rug_norms: query<Item<"rug_norms">>("SELECT * FROM rug_norms"),
+  rug_usage: query<Item<"rug_usage">>("SELECT * FROM rug_usage ORDER BY rowid"),
   platforms: query<Item<"platforms">>("SELECT * FROM platforms ORDER BY rowid"),
   statuses: query<Item<"statuses">>("SELECT * FROM statuses ORDER BY sort, rowid"),
   brands: query<Item<"brands">>("SELECT * FROM brands"),
@@ -91,9 +97,9 @@ const STATE = {
   writeoffs: query<Item<"writeoffs">>(`SELECT w.*, e.at, u.name AS user, e.type, json_extract(e.data, '$.date') AS date,
          json_extract(e.data, '$.reason') AS reason, COALESCE(json_extract(e.data, '$.comment'), '') AS comment
        FROM (
-         SELECT id, seq, material_id, NULL AS yarn_id, -qty AS qty, canvas_id, rug_id FROM moves WHERE qty < 0
+         SELECT id, seq, material_id, NULL AS yarn_id, -qty AS qty, -cost AS cost, canvas_id, rug_id FROM moves WHERE qty < 0
          UNION ALL
-         SELECT MIN(y.id), y.seq, NULL, s.yarn_id, SUM(y.grams), NULL, y.rug_id
+         SELECT MIN(y.id), y.seq, NULL, s.yarn_id, SUM(y.grams), SUM(y.cost), NULL, y.rug_id
          FROM yarn_usage y JOIN skeins s ON s.id = y.skein_id GROUP BY y.seq, s.yarn_id, y.rug_id
        ) w JOIN events e ON e.seq = w.seq JOIN users u ON u.id = e.user_id
        ORDER BY w.seq DESC`),
@@ -108,6 +114,15 @@ const STATE = {
   >(`SELECT json_extract(e.data, '$.number') AS number, e.type, e.at, u.name AS user
        FROM events e JOIN users u ON u.id = e.user_id
        WHERE e.type IN ('canvas.unframe','canvas.tear','frame.remove') AND e.undone = 0`),
+  // Начатые мотки, которых не было в учёте: сколько стоило найденное и когда его внесли.
+  found: query<Item<"found">>(`SELECT e.at, CAST(ROUND(1.0 * k.cost * (k.weight_g
+           + COALESCE((SELECT SUM(grams) FROM yarn_usage WHERE skein_id = k.id),0)) / k.full_g) AS INTEGER) AS cost
+       FROM events e, json_each(e.undo) x JOIN skeins k ON k.id = json_extract(x.value, '$.id')
+       WHERE e.type = 'yarn.add_open' AND e.undone = 0 AND json_extract(x.value, '$.t') = 'skeins'`),
+  // Когда ковры стали готовыми и когда их выставили. Самого номера ковра в событии нет, он в записи для отмены.
+  steps: query<{ rug_id: string; type: "rug.finish" | "rug.list"; at: string }>(`
+       SELECT json_extract(x.value, '$.id') AS rug_id, e.type, MAX(e.at) AS at FROM events e, json_each(e.undo) x
+       WHERE e.type IN ('rug.finish','rug.list') AND e.undone = 0 AND json_extract(x.value, '$.t') = 'rugs' GROUP BY 1, 2`),
   counts: query<{ total: number }>("SELECT COUNT(*) AS total FROM events"),
 };
 
@@ -130,6 +145,7 @@ export async function readState(db: D1Database): Promise<State> {
     ads,
     minimums,
     rug_norms,
+    rug_usage,
     platforms,
     statuses,
     brands,
@@ -138,9 +154,12 @@ export async function readState(db: D1Database): Promise<State> {
     writeoffs,
     home_uses,
     ends,
+    found,
+    steps,
     counts,
   } = await readAll(db, STATE);
-  const endOf = new Map(ends.map(({ number, ...end }) => [number, end]));
+  const endOf = new Map(ends.map(({ number, ...end }) => [number, end])),
+    stepAt = new Map(steps.map((x) => [`${x.type} ${x.rug_id}`, x.at]));
   return {
     // По алфавиту сортируем здесь: SQLite ставит строчную кириллицу после всех заглавных.
     users: users.sort(byName),
@@ -152,17 +171,23 @@ export async function readState(db: D1Database): Promise<State> {
     shops: shops.sort(byName),
     purchases: purchases.map((p) => ({ ...p, items: items.filter((i) => i.purchase_id === p.id) })),
     canvases: canvases.map((c) => ({ ...c, ended: endOf.get(c.number) ?? null })),
-    rugs,
+    rugs: rugs.map((r) => ({
+      ...r,
+      finished_at: stepAt.get(`rug.finish ${r.id}`) ?? null,
+      listed_at: (r.listed && stepAt.get(`rug.list ${r.id}`)) || null,
+    })),
     listings,
     sales,
     ads,
     minimums,
     rug_norms,
+    rug_usage,
     platforms,
     statuses,
     brands: brands.sort(byName),
     models: models.sort(byName),
     writeoffs,
+    found,
     home_uses,
     events: events.map(toEvent),
     events_total: counts[0].total,

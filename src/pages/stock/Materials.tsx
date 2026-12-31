@@ -1,14 +1,14 @@
 import { PackageMinus, PackageOpen, Plus, Scale } from "lucide-react";
 import { useState } from "react";
-import type { Kind, MaterialKind } from "../../../shared/domain";
+import { type Kind, type MaterialKind, RUG_KINDS } from "../../../shared/domain";
 import type { Material } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
-import { inStock, knownYarns, outOfStock, STOCK_KINDS, yarnsGone } from "../../lib/stock";
-import { Cabinet, Card, Chips, Confirm, Field, Muted, Note, Sheet, SmallButton, YarnSelect } from "../../ui";
+import { inStock, knownYarns, outOfStock, yarnsGone } from "../../lib/stock";
+import { Cabinet, Card, Chips, Confirm, Field, KindIcon, Muted, Note, Sheet, SmallButton, YarnSelect } from "../../ui";
 import { GlueShelf } from "./GlueShelf";
 import { OutOfStock } from "./OutOfStock";
 import { RecountSheet } from "./RecountSheet";
@@ -20,7 +20,7 @@ import { YarnInWork } from "./YarnInWork";
 export function Materials({ kind, onKind }: { kind: Kind; onKind: (k: Kind) => void }) {
   return (
     <>
-      <Chips value={kind} onChange={onKind} items={STOCK_KINDS.map((k) => [k, t(`kind.${k}`), kindIcon[k]])} />
+      <Chips value={kind} onChange={onKind} items={RUG_KINDS.map((k) => [k, t(`kind.${k}`), <KindIcon kind={k} />])} />
       {kind === "yarn" ? <YarnShelf /> : kind === "glue" ? <GlueShelf /> : <MaterialList kind={kind} />}
     </>
   );
@@ -39,7 +39,7 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
       <Card>
         {!list.length && <Muted>{t(out.length ? "stock.none" : "empty")}</Muted>}
         {list.map((m) => (
-          <StockRow key={m.id} icon={kindIcon[kind]} title={m.name} buttons={buttons(m)}>
+          <StockRow key={m.id} kind={kind} title={m.name} buttons={buttons(m)}>
             <div className="flex flex-wrap items-center gap-x-3">
               <span className="text-lg font-bold">{qty(kind, m.qty)}</span>
               {kind === "spray" && (

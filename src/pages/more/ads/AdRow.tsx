@@ -1,9 +1,10 @@
-import { Link, Megaphone, Pencil, Trash2 } from "lucide-react";
+import { Image as ImageIcon, Link, Megaphone, Pencil, Trash2 } from "lucide-react";
 import { AD_STATUSES, isAdPaid } from "../../../../shared/ads";
-import type { Ad, Rug } from "../../../../shared/types";
+import type { Ad, Rug, State } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { fileUrl, useApp, useRun } from "../../../lib/api";
 import { day, zl } from "../../../lib/format";
+import { rugPlace } from "../../../lib/links";
 import { ErrorText, IconButton, IconTile, Muted, Options } from "../../../ui";
 
 /** Одна реклама. Статус меняется прямо в строке. */
@@ -12,6 +13,7 @@ export function AdRow({ ad, onEdit, onPickRug, onRemove }: AdRowProps) {
   const { s } = useApp(),
     { error, run } = useRun();
   const rug = s.rugs.find((r) => r.id === ad.rug_id),
+    place = rug && rugPlace(rug, canvasOf(s, rug)),
     platform = s.platforms.find((p) => p.id === ad.platform_id)?.name;
   const name = rug?.name ?? (ad.rug_name || t("ad.noRug")),
     label = `${name}, ${platform ?? t("ad.noPlatform")}, ${day(ad.date)}`;
@@ -71,6 +73,7 @@ export function AdRow({ ad, onEdit, onPickRug, onRemove }: AdRowProps) {
             <Options items={AD_STATUSES.map((id) => ({ id, name: t(`ad.status.${id}`) }))} />
           </select>
           <div className="-mr-2 flex shrink-0">
+            {place && <IconButton icon={ImageIcon} label={t("ad.openRug", { name })} href={place} />}
             <IconButton icon={Pencil} label={t("set.edit", { name: label })} onClick={onEdit} />
             <IconButton danger icon={Trash2} label={t("set.remove", { name: label })} onClick={onRemove} />
           </div>
@@ -81,12 +84,14 @@ export function AdRow({ ad, onEdit, onPickRug, onRemove }: AdRowProps) {
   );
 }
 
-/** Макет полотна, на котором ковёр сделан. Макета или ковра нет: значок рекламы. */
+const canvasOf = (s: State, rug?: Rug) => s.canvases.find((c) => c.id === rug?.canvas_id);
+
+/** Фото ковра, а без него макет полотна. Нет ни того, ни другого: значок рекламы. */
 function RugPicture({ rug }: { rug?: Rug }) {
   const { s } = useApp();
-  const mockup = rug && s.canvases.find((c) => c.id === rug.canvas_id)?.mockup;
-  return mockup ? (
-    <img src={fileUrl(mockup)} alt="" className="size-12 shrink-0 rounded-xl object-cover" />
+  const picture = rug?.photo ?? canvasOf(s, rug)?.mockup;
+  return picture ? (
+    <img src={fileUrl(picture)} alt="" loading="lazy" className="size-12 shrink-0 rounded-xl object-cover" />
   ) : (
     <IconTile icon={Megaphone} tone="accent" />
   );

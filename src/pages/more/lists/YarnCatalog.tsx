@@ -1,7 +1,7 @@
 import { ArrowLeft, ChevronRight, Palette, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { MAX_LENGTH } from "../../../../shared/domain";
-import { compareNames, plainName, sameName } from "../../../../shared/names";
+import { compareNames, hasWords, sameName } from "../../../../shared/names";
 import type { Brand, Yarn, YarnModel } from "../../../../shared/types";
 import { DEFAULT_HEX, yarnName, yarnTitle } from "../../../../shared/yarn";
 import { t } from "../../../i18n";
@@ -21,7 +21,7 @@ export function YarnCatalog({ path: [item] }: { path: string[] }) {
     if (!item) window.scrollTo(0, leftAt.current);
   }, [item]);
   const listed = s.yarns.filter((y) => !y.removed),
-    words = plainName(query).split(" ").filter(Boolean);
+    isSearching = query.trim() !== "";
   const chosen = s.brands.find((b) => b.id === item),
     brand = chosen ?? s.brands[0];
   const colorsOf = (b: Brand, m?: YarnModel) =>
@@ -37,14 +37,8 @@ export function YarnCatalog({ path: [item] }: { path: string[] }) {
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
-      {words.length > 0 ? (
-        <Colors
-          full
-          yarns={listed.filter((y) => {
-            const title = plainName(yarnTitle(y));
-            return words.every((w) => title.includes(w));
-          })}
-        />
+      {isSearching ? (
+        <Colors full yarns={listed.filter((y) => hasWords(yarnTitle(y), query))} />
       ) : (
         <div className="lg:grid lg:grid-cols-[2fr_3fr] lg:gap-6">
           <div className={`lg:block ${chosen ? "hidden" : ""}`}>

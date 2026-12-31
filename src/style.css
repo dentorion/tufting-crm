@@ -6,7 +6,8 @@
    line: декоративные линии. input и field: фон и граница полей ввода.
    shelf: полки. stripe-warm и stripe: чередующийся фон карточек, теплее и нейтральный. tint: подложка выбранного и важных кнопок, tint-muted: подписи на ней.
    edge: контур мотков и образцов цвета, виден и у белой, и у чёрной пряжи.
-   chart: линии диаграмм, различимы при дальтонизме. */
+   chart: линии диаграмм, различимы при дальтонизме.
+   row: ряд цветов для значков: этапы ковра и материалы берут из него цвет по своему порядку. Пятый это accent, шестой good, остальные под тон палитры. */
 @theme {
   --font-sans: "Onest Variable", system-ui, sans-serif;
   --color-paper: #141413;
@@ -34,6 +35,13 @@
   --color-chart-1: #d95926;
   --color-chart-2: #3987e5;
   --color-chart-3: #00a888;
+  --color-row-1: #ea96bb;
+  --color-row-2: #bb9df0;
+  --color-row-3: #78aef0;
+  --color-row-4: #6cc5d3;
+  --color-row-5: var(--color-accent);
+  --color-row-6: var(--color-good);
+  --color-row-7: #d1c25c;
   /* Ширина содержимого без меню, для @half: и @wide:. half: помещаются две колонки. wide: рамы по две в ряд и узкая колонка. */
   /* Пороги раскладки по ширине содержимого: @half две колонки, @wide широкий экран.
      Содержимое с шириной окна только растёт (см. Layout), поэтому назад раскладка не возвращается. */
@@ -68,6 +76,11 @@
   --color-chart-1: #eb6834;
   --color-chart-2: #2a78d6;
   --color-chart-3: #00b894;
+  --color-row-1: #a83d86;
+  --color-row-2: #6f54bd;
+  --color-row-3: #2f65bd;
+  --color-row-4: #0f7585;
+  --color-row-7: #766608;
 }
 :root[data-palette="pine"] {
   --color-paper: #0f1716;
@@ -95,6 +108,11 @@
   --color-chart-1: #d08a1e;
   --color-chart-2: #3987e5;
   --color-chart-3: #00a888;
+  --color-row-1: #e399b5;
+  --color-row-2: #b39fe8;
+  --color-row-3: #74b0ea;
+  --color-row-4: #63c6d6;
+  --color-row-7: #c9d36a;
 }
 /* Выбранное и важные кнопки: цветная подложка. Подписи на ней контрастнее обычных. */
 @utility bg-tint {
@@ -216,5 +234,17 @@ input[type="date"]::-webkit-calendar-picker-indicator {
       transform: translateY(16px);
       opacity: 0;
     }
+  }
+}
+
+/* Запись, к которой перешли по ссылке: подсвечена и гаснет. */
+.arrived {
+  animation: arrived 2.5s ease-out;
+}
+@keyframes arrived {
+  from,
+  50% {
+    background-color: var(--color-tint);
+    outline: 2px solid var(--color-accent);
   }
 }

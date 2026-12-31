@@ -4,9 +4,8 @@ import { isOptionalStep, RUG_STEPS, type RugStep } from "../../../../shared/doma
 import type { Status } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp, useRun } from "../../../lib/api";
-import { stageIcon } from "../../../lib/icons";
 import { ownStatuses, stepName } from "../../../lib/stock";
-import { ErrorText, IconButton } from "../../../ui";
+import { ErrorText, IconButton, StageIcon } from "../../../ui";
 import { AddRow, EditableRow, Rows } from "./rows";
 
 /** Основные этапы и свои статусы внутри них. */
@@ -28,7 +27,7 @@ export function Statuses() {
               <EditableRow
                 fixed
                 kind="status"
-                icon={stageIcon[step]}
+                icon={<StageIcon step={step} />}
                 item={{ id: step, name }}
                 actions={
                   <IconButton

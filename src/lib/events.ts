@@ -44,6 +44,13 @@ export function eventText(e: HistoryEvent): string {
     words.note = data.norms
       .map((n) => `${t(`kind.${n.kind}`)} ${n.qty === null ? t("ev.sale.empty") : usedQty(n.kind, n.qty)}`)
       .join(", ");
+  if (e.type === "usage.save")
+    words.note =
+      data.own_cost !== undefined
+        ? t("ev.usage.memory", { c: zl(data.own_cost) })
+        : data.grams
+          ? t("ev.usage.yarn", { g: grams(Number(data.grams)) })
+          : "";
   if (e.type.startsWith("ad.")) {
     words.note = data.rug ? t("ev.ad.rug", words) : "";
     words.platform ??= t("ad.noPlatform").toLowerCase();

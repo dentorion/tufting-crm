@@ -5,7 +5,7 @@ import { readTables } from "../export";
 import type { Input } from "../input";
 import { envelope } from "./file";
 import { readPurchases } from "./purchases";
-import { checkTables, count, readSchema, withFoundMockups } from "./restore";
+import { checkTables, count, readSchema, withFoundImages } from "./restore";
 
 export { addPurchases } from "./purchases";
 export { restore } from "./restore";
@@ -14,8 +14,8 @@ export async function checkImport(db: D1Database, files: R2Bucket, doc: Input): 
   const { scope, exportedAt } = envelope(doc);
   if (scope === "all") {
     const tables = checkTables(await readSchema(db), doc.restore),
-      { lost } = await withFoundMockups(files, tables.canvases);
-    return { scope, exportedAt, file: count(tables), now: count(await readTables(db)), lostMockups: lost };
+      { lost } = await withFoundImages(files, tables);
+    return { scope, exportedAt, file: count(tables), now: count(await readTables(db)), lost };
   }
   const { purchases } = readPurchases(doc),
     { results } = await db.prepare("SELECT id FROM purchases").all<{ id: string }>(),

@@ -1,14 +1,13 @@
 import { CircleHelp, Package, PackageMinus, Palette } from "lucide-react";
 import { useState } from "react";
-import { isCloth, isWeighed, type Kind, UNIT, WRITEOFF_REASONS } from "../../../shared/domain";
+import { isCloth, isWeighed, type Kind, KINDS, UNIT, WRITEOFF_REASONS } from "../../../shared/domain";
 import type { GlueCan, Skein, State, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, today, usedQty, weight } from "../../lib/format";
-import { kindIcon } from "../../lib/icons";
-import { BUY_KINDS, cansOf, inStock, isWhole, newCanGroups, openCans, shelfSkeins, totalGrams } from "../../lib/stock";
-import { Button, CommentField, Field, KindOptions, Note, Select, Sheet } from "../../ui";
+import { cansOf, inStock, isWhole, newCanGroups, openCans, shelfSkeins, totalGrams } from "../../lib/stock";
+import { Button, CommentField, Field, KindIcon, KindOptions, Note, Select, Sheet } from "../../ui";
 import { AmountFields, useAmount } from "./Amount";
 
 /** Что можно списать. of: пряжа или материал, к которому это относится. body — чем это называется в запросе. */
@@ -69,9 +68,7 @@ type Props = { target?: { kind: Kind; id?: string }; onClose: () => void };
 /** Окно ручного списания. Вместо отдельного подтверждения само показывает, сколько спишется и что останется. */
 export function WriteOffSheet({ target, onClose }: Props) {
   const { s, act } = useApp();
-  const [kind, setKind] = useState<Kind>(
-      () => target?.kind ?? BUY_KINDS.find((k) => optionsOf(s, k).length) ?? "canvas",
-    ),
+  const [kind, setKind] = useState<Kind>(() => target?.kind ?? KINDS.find((k) => optionsOf(s, k).length) ?? "canvas"),
     // Выбор закреплён: если это уже списал другой человек, другой материал на его место не встанет.
     [picked, setPicked] = useState(() => firstOption(s, kind, target?.id));
   const amount = useAmount(kind),
@@ -103,7 +100,7 @@ export function WriteOffSheet({ target, onClose }: Props) {
     >
       <Select
         label={t("f.material")}
-        icon={kindIcon[kind]}
+        icon={<KindIcon kind={kind} />}
         value={kind}
         onChange={(e) => {
           const next = e.target.value as Kind;
@@ -112,7 +109,7 @@ export function WriteOffSheet({ target, onClose }: Props) {
           clear();
         }}
       >
-        <KindOptions kinds={BUY_KINDS} />
+        <KindOptions kinds={KINDS} />
       </Select>
       {item ? (
         <>

@@ -1,12 +1,10 @@
 import { Factory, Palette } from "lucide-react";
 import { compareNames } from "../../shared/names";
 import type { Yarn } from "../../shared/types";
-import { yarnTitle } from "../../shared/yarn";
+import { modelTitle, yarnTitle } from "../../shared/yarn";
 import { t } from "../i18n";
 import { ProductName } from "./basic";
 import { Select } from "./form";
-
-const modelOf = (y: Yarn) => `${y.brand} ${y.model}`;
 
 type Props = {
   yarns: Yarn[];
@@ -19,16 +17,16 @@ type Props = {
 /** Пряжа из списка в два шага: модель, потом цвет по номеру. Одним списком их слишком много. */
 export function YarnSelect({ yarns, value, onPick, onNew }: Props) {
   const chosen = yarns.find((y) => y.id === value),
-    models = [...new Set(yarns.map(modelOf))].sort(compareNames);
+    models = [...new Set(yarns.map(modelTitle))].sort(compareNames);
   const colorsOf = (model: string) =>
-    yarns.filter((y) => modelOf(y) === model).sort((a, b) => compareNames(a.color, b.color));
+    yarns.filter((y) => modelTitle(y) === model).sort((a, b) => compareNames(a.color, b.color));
 
   return (
     <div className="space-y-3">
       <Select
         label={t("yarn.which")}
         icon={Factory}
-        value={chosen ? modelOf(chosen) : ""}
+        value={chosen ? modelTitle(chosen) : ""}
         onChange={(e) => (e.target.value ? onPick(colorsOf(e.target.value)[0].id) : onNew?.())}
       >
         {models.map((m) => (
@@ -44,7 +42,7 @@ export function YarnSelect({ yarns, value, onPick, onNew }: Props) {
             value={value}
             onChange={(e) => (e.target.value ? onPick(e.target.value) : onNew?.(chosen))}
           >
-            {colorsOf(modelOf(chosen)).map((y) => (
+            {colorsOf(modelTitle(chosen)).map((y) => (
               <option key={y.id} value={y.id}>
                 {[y.color, y.color_name].filter(Boolean).join(" · ")}
               </option>

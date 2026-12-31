@@ -5,7 +5,7 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { today } from "../../lib/format";
 import { peopleOf } from "../../lib/people";
-import { Chips, Field, UserIcon } from "../../ui";
+import { Chips, DayRange, Field, UserIcon } from "../../ui";
 
 const lastId = (days: number) => `last${days}`;
 const RANGE_DAYS = 7;
@@ -77,25 +77,7 @@ export function HistoryFilter({ value, onChange }: HistoryFilterProps) {
           />
         </div>
       )}
-      {value.kind === "range" && (
-        <div className="grid grid-cols-2 gap-3 md:max-w-lg">
-          <Field
-            label={t("hist.from")}
-            type="date"
-            max={value.to || today()}
-            value={value.from}
-            onChange={(e) => onChange({ ...value, from: e.target.value })}
-          />
-          <Field
-            label={t("hist.to")}
-            type="date"
-            min={value.from}
-            max={today()}
-            value={value.to}
-            onChange={(e) => onChange({ ...value, to: e.target.value })}
-          />
-        </div>
-      )}
+      {value.kind === "range" && <DayRange {...value} onChange={(from, to) => onChange({ kind: "range", from, to })} />}
     </div>
   );
 }

@@ -1,8 +1,8 @@
-import { averagePrice } from "../shared/prices";
 // Общая часть серверных тестов: чистая база в памяти и короткие вызовы. Рабочую базу тесты не трогают.
 import { readFileSync } from "node:fs";
 import { afterAll, beforeAll } from "vitest";
 import { getPlatformProxy } from "wrangler";
+import { averagePrice } from "../shared/prices";
 import app from "./index";
 
 export { app };

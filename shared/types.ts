@@ -6,6 +6,7 @@ import type {
   MaterialKind,
   RugStage,
   RugStep,
+  UsageKind,
   ShopPlatform,
   WriteOffReason,
   UserIcon,
@@ -98,6 +99,19 @@ export type RugRow = {
   /** Когда оставили себе. Этап у такого ковра scrapped: он списан и в подсчётах не участвует. */
   home_on: string | null;
   home_comment: string;
+  /** Себестоимость по памяти. null: не указана. */
+  own_cost: number | null;
+};
+/** Что ушло на готовый ковёр, без списания со склада. Заполнено одно из двух: yarn_id или kind. */
+export type RugUsage = {
+  id: string;
+  rug_id: string;
+  yarn_id: string | null;
+  kind: UsageKind | null;
+  qty: number;
+  /** Стоимость строки, закреплённая в день priced_on. Оба null: цены тогда не было. */
+  cost: number | null;
+  priced_on: string | null;
 };
 /** Ковёр выставлен на площадке за эту цену. Действует, пока у ковра стоит listed. null: площадку или цену не указали. */
 export type Listing = { id: string; rug_id: string; platform_id: string | null; price: number | null };
@@ -173,8 +187,20 @@ export type Minimum = {
 /** Примерный расход на ковёр 80 × 80 см. id: вид материала. qty в единицах склада, пряжа и клей-основа в граммах. */
 export type RugNorm = { id: RugKind; qty: number };
 
-export type Material = MaterialRow & { qty: number };
-export type Rug = RugRow & { sold_price: number | null; sold_on: string | null; yarn_g: number; cost: number };
+/** value: сколько стоит остаток, в грошах. */
+export type Material = MaterialRow & { qty: number; value: number };
+export type Rug = RugRow & {
+  sold_price: number | null;
+  sold_on: string | null;
+  yarn_g: number;
+  cost: number;
+  /** Имя файла с фото. */
+  photo: string | null;
+  /** Когда отметили готовым. null: ещё не готов или внесли уже готовым. */
+  finished_at: string | null;
+  /** Когда выставили на продажу. null: не продаётся или внесли уже выставленным. */
+  listed_at: string | null;
+};
 export type Purchase = PurchaseRow & { items: PurchaseItem[] };
 /** Запись истории. В data лежат подробности действия для подписи: у каждого типа свои. */
 export type HistoryEvent = {
@@ -210,6 +236,8 @@ export type EventData = Partial<{
   ad_status: { from: AdStatus; to: AdStatus };
   /** Изменённый расход на ковёр. null: очистили. */
   norms: { kind: Kind; qty: number | null }[];
+  /** Себестоимость по памяти. */
+  own_cost: number;
 }> &
   Record<string, unknown>;
 /** Строка журнала списаний. type — действие, которым списали. Пряжа и клей-основа в граммах. date и reason есть только у ручных. */
@@ -227,6 +255,8 @@ export type WriteOff = {
   canvas_id: string | null;
   rug_id: string | null;
   qty: number;
+  /** Сколько стоило списанное, в грошах. */
+  cost: number;
 };
 
 /** Кто и каким действием забрал ковёр домой. День и комментарий лежат в самом ковре. */
@@ -241,7 +271,8 @@ export type State = {
   models: YarnModel[];
   frames: Frame[];
   yarns: Yarn[];
-  skeins: Skein[];
+  /** Без закончившихся. value: сколько стоит то, что осталось в мотке. */
+  skeins: (Skein & { value: number })[];
   materials: Material[];
   glue_cans: GlueCan[];
   shops: Shop[];
@@ -253,7 +284,10 @@ export type State = {
   ads: Ad[];
   minimums: Minimum[];
   rug_norms: RugNorm[];
+  rug_usage: RugUsage[];
   writeoffs: WriteOff[];
+  /** Начатые мотки, внесённые мимо закупок. */
+  found: { at: string; cost: number }[];
   home_uses: HomeUse[];
   /** Последние события. Старые отдаёт /api/events. */
   events: HistoryEvent[];

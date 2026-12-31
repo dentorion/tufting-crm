@@ -1,13 +1,14 @@
-import { CircleDot, FilterX, Megaphone, Plus, Store } from "lucide-react";
+import { CircleDot, FilterX, Megaphone, Plus, Search, Store } from "lucide-react";
 import { useState } from "react";
 import { AD_STATUSES, type AdStatus, isAdPaid, spentOnAds } from "../../../../shared/ads";
+import { hasWords } from "../../../../shared/names";
 import type { Ad } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
 import { zl } from "../../../lib/format";
 import { links } from "../../../lib/links";
 import { isInPeriod, periodName } from "../../../lib/period";
-import { Button, Card, Confirm, Muted, Note, Options, PeriodFilter, Select, Title, useParts } from "../../../ui";
+import { Button, Card, Confirm, Field, Muted, Note, Options, PeriodFilter, Select, Title, useParts } from "../../../ui";
 import { AdRow } from "./AdRow";
 import { AdSheet } from "./AdSheet";
 import { AdRugSheet } from "./RugPicker";
@@ -16,25 +17,29 @@ import { AdRugSheet } from "./RugPicker";
 const NO_PLATFORM = "none";
 
 /** Купленная реклама. Адрес #more/ads/<ковёр> показывает рекламу одного ковра. */
-export function Ads({ path: [rugId] }: { path: string[] }) {
+export function Ads({ path: [rugId], period: firstPeriod = "" }: { path: string[]; period?: string }) {
   const { s, act } = useApp();
   const [open, setOpen] = useState<Ad | "new" | null>(null),
     [linking, setLinking] = useState<Ad | null>(null),
     [removing, setRemoving] = useState<Ad | null>(null);
-  const [period, setPeriod] = useState(""),
+  const [query, setQuery] = useState(""),
+    [period, setPeriod] = useState(firstPeriod),
     [platform, setPlatform] = useState(""),
     [status, setStatus] = useState<AdStatus | "">("");
   const rug = s.rugs.find((r) => r.id === rugId),
     ads = s.ads.filter((ad) => !rug || ad.rug_id === rug.id);
+  const nameOf = (ad: Ad) => s.rugs.find((r) => r.id === ad.rug_id)?.name ?? ad.rug_name;
   const found = ads.filter(
     (ad) =>
+      hasWords(`${nameOf(ad)} ${ad.comment}`, query) &&
       isInPeriod(ad.date, period) &&
       (!platform || (ad.platform_id ?? NO_PLATFORM) === platform) &&
       (!status || ad.status === status),
   );
-  const { shown, more } = useParts(found, { resetOn: [rugId, period, platform, status].join(" ") });
-  const isFiltered = !!(period || platform || status);
+  const { shown, more } = useParts(found, { resetOn: [rugId, query, period, platform, status].join(" ") });
+  const isFiltered = !!(query.trim() || period || platform || status);
   const resetFilters = () => {
+    setQuery("");
     setPeriod("");
     setPlatform("");
     setStatus("");
@@ -56,6 +61,15 @@ export function Ads({ path: [rugId] }: { path: string[] }) {
         )}
         {ads.length > 1 && (
           <div className="mt-4 grid gap-3 md:max-w-3xl">
+            <Field
+              label={t("ad.search")}
+              icon={Search}
+              type="search"
+              required={false}
+              placeholder={t("ad.searchExample")}
+              value={query}
+              onChange={(e) => setQuery(e.target.value)}
+            />
             <PeriodFilter days={ads.map((ad) => ad.date)} value={period} onChange={setPeriod} />
             <div className="grid gap-3 @half:grid-cols-2">
               <Select
