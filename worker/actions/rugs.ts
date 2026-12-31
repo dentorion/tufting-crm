@@ -13,7 +13,7 @@ const MAX_BACKING_W_CM = 2_000;
 const MAX_BACKING_L_CM = 5_000;
 
 /** Приклейка антискользящей ткани: сама ткань (или бесплатный обрезок) и палочки.
- *  Спрей по коврам не делим: он списывается банкой, когда закончится. */
+ *  Банка спрея со склада здесь не уходит: её списывают вручную, когда закончится. */
 async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
   const link = { rug_id: rug.id },
     scrap = p.scrap === true;
@@ -65,13 +65,20 @@ export function enteredInput(p: Input) {
 }
 
 /** Название и габариты с экрана. Пока ковёр на раме, он обязан помещаться в рабочую зону, хоть бы и повёрнутым. */
-function rugInput(p: Input, canvas: CanvasRow) {
+export function rugInput(p: Input, canvas: CanvasRow) {
   const name = title(p.name, MAX_LENGTH.name),
     width_cm = int(p.width_cm, 1),
     length_cm = int(p.length_cm, 1);
   const fits = (w: number, l: number) => w <= canvas.work_w_cm && l <= canvas.work_l_cm;
   must(!isOnFrame(canvas) || fits(width_cm, length_cm) || fits(length_cm, width_cm), "rug_too_big");
   return { name, width_cm, length_cm };
+}
+
+/** Площадь внутри габаритов. null: считать по ним. */
+export function areaInput(p: Input, size: { width_cm: number | null; length_cm: number | null }) {
+  const area_cm2 = p.area_cm2 === null ? null : int(p.area_cm2, 1);
+  must(area_cm2 === null || area_cm2 <= size.width_cm! * size.length_cm!, "area_too_big");
+  return { area_cm2 };
 }
 
 export const rugActions = {
@@ -98,8 +105,13 @@ export const rugActions = {
   async "rug.edit"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id),
       row = isEntered(rug) ? enteredInput(p) : rugInput(p, await tx.get("canvases", rug.canvas_id));
-    tx.update("rugs", rug, row);
-    return { rug: row.name, from: rug.name, w: row.width_cm, l: row.length_cm };
+    // Экран, открытый до появления площади, её не присылает: тогда она прежняя.
+    const area = isEntered(rug)
+      ? {}
+      : areaInput({ area_cm2: p.area_cm2 === undefined ? rug.area_cm2 : p.area_cm2 }, row);
+    tx.update("rugs", rug, { ...row, ...area });
+    const isAreaNew = "area_cm2" in area && area.area_cm2 !== rug.area_cm2;
+    return { rug: row.name, from: rug.name, w: row.width_cm, l: row.length_cm, ...(isAreaNew && area) };
   },
 
   /** Удалить можно ковёр, который вписали и ещё не начали: иначе расход остался бы без ковра.

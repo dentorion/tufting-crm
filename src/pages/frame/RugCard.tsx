@@ -2,9 +2,9 @@ import { Check, Plus, Scale, Spool, Undo2 } from "lucide-react";
 import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { size } from "../../lib/format";
+import { area, size } from "../../lib/format";
 import { skeinsAt, stepName, totalGrams } from "../../lib/stock";
-import { Button, Card, Muted, RugAds, RugPhoto, RugStatus, SkeinButton } from "../../ui";
+import { Button, Card, CostDetails, Muted, RugAds, RugPhoto, RugStatus, SkeinButton } from "../../ui";
 import { RugMenu } from "./RugMenu";
 
 /** Больше мотков на карточке не рисуем: остальные видно числом. */
@@ -40,7 +40,7 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
           >
             {stepName(s, tufting ? "tufting" : "tufted")}
           </span>
-          <Muted>{size(r)}</Muted>
+          <Muted>{[size(r), r.area_cm2 && area(r.area_cm2)].filter(Boolean).join(" · ")}</Muted>
         </div>
       </div>
       <div className="empty:hidden">
@@ -79,6 +79,9 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
           </div>
         )}
         {!taken.length && !r.yarn_g && <Muted>{t("frame.noKit")}</Muted>}
+        <div className="text-muted">
+          <CostDetails rug={r} />
+        </div>
       </div>
       {tufting && (taken.length > 0 || settled) && (
         <div className="flex flex-wrap gap-2 *:flex-1">

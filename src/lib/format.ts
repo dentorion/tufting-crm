@@ -27,6 +27,11 @@ export const pieces = (n: number) => t("unit.pcs", { n });
 export const size = (x: { width_cm: number | null; length_cm: number | null }) =>
   x.width_cm === null || x.length_cm === null ? "" : t("unit.size", { w: x.width_cm, l: x.length_cm });
 
+/** «1 413 см²». */
+export const area = (cm2: number) => t("unit.cm2", { n: fraction.format(cm2) });
+/** «ткани и баллона». */
+export const listOf = (words: string[]) => new Intl.ListFormat("ru").format(words);
+
 /** Количество на складе в единицах, понятных человеку. */
 export function qty(kind: Kind, n: number): string {
   const amount = fraction.format(n / UNIT[kind]);

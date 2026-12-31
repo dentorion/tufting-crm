@@ -36,6 +36,8 @@ export const UNIT: Record<Kind, number> = {
   stick: 1,
   tool: 1,
 };
+/** Запас антискользящей ткани с каждой стороны ковра. */
+export const BACKING_MARGIN_CM = 2;
 /** Пряжу и клей-основу покупают и считают штуками (мотки, банки), а расходуют граммами. */
 export const isWeighed = (kind: Kind) => kind === "yarn" || kind === "glue";
 /** Ткани меряют площадью. */

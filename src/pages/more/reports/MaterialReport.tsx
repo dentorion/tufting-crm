@@ -222,7 +222,7 @@ function PerRug({ period }: { period: string }) {
 }
 
 type AveragesProps = {
-  items: { kind: Kind; amount: number; cost: number }[];
+  items: { kind: Kind; amount: number | null; cost: number }[];
   /** Норма из «Расхода на ковёр». */
   note?: (kind: Kind) => ReactNode;
 };
@@ -231,9 +231,11 @@ const Averages = ({ items, note }: AveragesProps) => (
     {items.map(({ kind, amount, cost }) => (
       <li key={kind}>
         <Muted>{kindName(kind)}</Muted>
-        <div className="whitespace-nowrap text-lg font-bold">{usedQty(kind, amount)}</div>
-        <Muted>{zl(cost)}</Muted>
-        {note && (
+        <div className="whitespace-nowrap text-lg font-bold">
+          {amount === null ? `≈ ${zl(cost)}` : usedQty(kind, amount)}
+        </div>
+        <Muted>{amount === null ? t("mat.byNorm") : zl(cost)}</Muted>
+        {note && amount !== null && (
           <Muted>
             {t("mat.norm")} {note(kind)}
           </Muted>

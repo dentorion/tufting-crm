@@ -1,10 +1,22 @@
-// Пересчёт: человек посмотрел, сколько есть на самом деле. Недостача это расход, излишек приходит бесплатно.
+// Пересчёт: человек посмотрел, сколько есть на самом деле. Недостача это расход, излишек приходит по средней цене закупок.
 import { glueIn, isNewCan } from "../shared/glue";
+import { foundCost } from "../shared/prices";
+import type { MaterialRow } from "../shared/types";
 import { yarnName } from "../shared/yarn";
 import { must } from "./errors";
 import { addCan } from "./glue";
 import { bad, type Input, int, uniqueRecords } from "./input";
-import { addSkein, giveBackUsage, moveOut, remainder, useYarn } from "./stock";
+import {
+  addSkein,
+  giveBackUsage,
+  goodsOf,
+  moveIn,
+  moveOut,
+  type Remainder,
+  remainder,
+  useYarn,
+  yarnCost,
+} from "./stock";
 import type { Tx } from "./tx";
 
 const MAX_UNITS = 500;
@@ -12,7 +24,8 @@ const MAX_UNIT_G = 50_000;
 
 /** Моток или банка на складе. */
 type Unit = { id: string; full_g: number; left_g: number; isWhole: boolean };
-type Recounted = { name: string; kind: string; from: number; to: number };
+/** cost: во сколько оценили найденное. Нет, если ничего не нашли или закупок не было. */
+type Recounted = { name: string; kind: string; from: number; to: number; cost?: number };
 
 /** Список записей, который может быть пустым. */
 const records = (v: unknown, key: (x: Input) => unknown) =>
@@ -72,24 +85,39 @@ export async function recountYarn(tx: Tx, p: Input): Promise<Recounted> {
     else await giveBackUsage(tx, s, left_g - s.weight_g);
     tx.update("skeins", s, { weight_g: left_g, state: left_g ? "shelf" : "used" });
   }
-  for (const { full_g, left_g } of added) addSkein(tx, null, yarn.id, full_g, left_g, 0);
-  return { name: yarnName(yarn), kind: "yarn", from, to };
+  let cost = 0;
+  const goods = await goodsOf(tx);
+  for (const { full_g, left_g } of added) {
+    const full = foundCost(goods, { yarn }, full_g) ?? 0;
+    addSkein(tx, null, yarn.id, full_g, left_g, full);
+    cost += yarnCost(full, left_g, full_g);
+  }
+  return { name: yarnName(yarn), kind: "yarn", from, to, ...(cost && { cost }) };
+}
+
+/** Приводит остаток к числу to. Отдаёт, во сколько оценили найденное. */
+async function settleRest(tx: Tx, material: MaterialRow, rest: Remainder, to: number) {
+  const extra = to - rest.qty;
+  if (extra < 0) moveOut(tx, rest, -extra);
+  if (extra <= 0) return {};
+  const cost = foundCost(await goodsOf(tx), { material }, extra) ?? 0;
+  moveIn(tx, rest, extra, cost);
+  return cost ? { cost } : {};
 }
 
 export async function recountMaterial(tx: Tx, p: Input): Promise<Recounted> {
-  const { id, kind, name } = await tx.get("materials", p.material_id),
+  const material = await tx.get("materials", p.material_id),
+    { id, kind, name } = material,
     rest = await remainder(tx, id);
   if (kind === "glue") {
     const { from, to } = await recountCans(tx, id, p);
-    if (from !== to) moveOut(tx, rest, from - to);
-    return { name, kind, from, to };
+    return { name, kind, from, to, ...(await settleRest(tx, material, rest, rest.qty + to - from)) };
   }
   const from = rest.qty,
     to = int(p.now, 0);
   must(p.was === from, "stock_changed");
   if (from === to) bad();
-  moveOut(tx, rest, from - to);
-  return { name, kind, from, to };
+  return { name, kind, from, to, ...(await settleRest(tx, material, rest, to)) };
 }
 
 async function recountCans(tx: Tx, material_id: string, p: Input) {

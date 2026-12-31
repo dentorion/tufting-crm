@@ -1,13 +1,13 @@
 import { t } from "../i18n";
 
-/** Большая сторона в пикселях. Макет рассматривают вблизи, фото ковра смотрят целиком. */
-export const IMAGE_SIDE = { mockup: 2000, photo: 1600 };
+/** Большая сторона в пикселях. Макет рассматривают вблизи, фото ковра смотрят целиком. shapes: на чём ищем ковры. */
+export const IMAGE_SIDE = { mockup: 2000, photo: 1600, shapes: 1400 };
 const JPEG_QUALITY = 0.85;
 
-/** Готовит картинку к сохранению: уменьшает до maxSide по большей стороне, если нужно, отражает по горизонтали и
- *  сжимает в JPEG. Прозрачный фон становится белым, а сведения о месте и времени съёмки пропадают. */
-export async function prepareImage(file: File, maxSide: number, mirrored = false): Promise<Blob> {
-  const badImage = () => new Error(t("err.bad_image"));
+const badImage = () => new Error(t("err.bad_image"));
+
+/** Рисует картинку не больше maxSide по большей стороне, если нужно, отражённой. Прозрачный фон становится белым. */
+export async function readImage(file: Blob, maxSide: number, mirrored = false): Promise<HTMLCanvasElement> {
   // from-image: снимки с телефона поворачиваем так, как их видно на экране.
   const img = await createImageBitmap(file, { imageOrientation: "from-image" }).catch(() => {
     throw badImage();
@@ -23,6 +23,14 @@ export async function prepareImage(file: File, maxSide: number, mirrored = false
     g.translate(canvas.width, 0);
     g.scale(-1, 1);
   }
+  g.imageSmoothingQuality = "high";
   g.drawImage(img, 0, 0, canvas.width, canvas.height);
+  img.close();
+  return canvas;
+}
+
+/** Готовит картинку к сохранению: уменьшает и сжимает в JPEG. Сведения о месте и времени съёмки пропадают. */
+export async function prepareImage(file: Blob, maxSide: number, mirrored = false): Promise<Blob> {
+  const canvas = await readImage(file, maxSide, mirrored);
   return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(badImage())), "image/jpeg", JPEG_QUALITY));
 }

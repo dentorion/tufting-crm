@@ -14,6 +14,7 @@ import {
   UNIT,
 } from "../../shared/domain";
 import type {
+  Purchase,
   Canvas,
   Frame,
   GlueCan,
@@ -54,16 +55,12 @@ export const purchasesWith = (s: State, kind?: Kind) =>
 
 /** Материалы вида, которые сейчас есть на складе. */
 export const inStock = (s: State, kind: MaterialKind) => s.materials.filter((m) => m.kind === kind && m.qty > 0);
-/** Номера пряжи и материалов, которые хоть раз были на складе. Закупки «не на складе» сюда не входят. */
-const everInStock = (s: State) =>
-  new Set(
-    [...s.purchases.filter((p) => !p.off_stock).flatMap((p) => p.items), ...s.writeoffs].map(
-      (x) => x.yarn_id ?? x.material_id,
-    ),
-  );
-/** Материалы вида, которые закончились. Из закупок и плана они не пропадают. */
+/** Номера пряжи и материалов, которые покупали или расходовали. */
+const everHad = (s: State, purchases: Purchase[]) =>
+  new Set([...purchases.flatMap((p) => p.items), ...s.writeoffs].map((x) => x.yarn_id ?? x.material_id));
+/** Материалы вида, которых сейчас нет. И те, что куплены «не на складе»: их остаток можно внести пересчётом. */
 export const outOfStock = (s: State, kind: MaterialKind) => {
-  const had = everInStock(s);
+  const had = everHad(s, s.purchases);
   return s.materials.filter((m) => m.kind === kind && !m.qty && had.has(m.id));
 };
 export const shelfSkeins = (s: State, yarnId: string) =>
@@ -83,7 +80,10 @@ export const totalGrams = (list: Skein[]) => list.reduce((sum, k) => sum + k.wei
 
 /** Пряжа, которая была, но закончилась: нет ни одного мотка ни на складе, ни у ковров. Известную, но не купленную не считаем. */
 export const yarnsGone = (s: State) => {
-  const had = everInStock(s);
+  const had = everHad(
+    s,
+    s.purchases.filter((p) => !p.off_stock),
+  );
   return s.yarns.filter((y) => had.has(y.id) && !s.skeins.some((k) => k.yarn_id === y.id));
 };
 

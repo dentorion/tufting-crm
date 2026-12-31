@@ -99,6 +99,23 @@ export function modelPrice(
   return averageOf(purchases, "yarn", period, (i) => i.yarn_id !== null && ids.has(i.yarn_id));
 }
 
+/** Сколько стоит найденное сверх учёта: по средней цене закупок модели пряжи или вида материала, в грошах.
+ *  Инструменты бывают слишком разные, у них цена своя. qty: граммы пряжи и клея, остальное в единицах склада. null: закупок не было. */
+export function foundCost(
+  s: { purchases: Purchase[]; materials: Pick<Material, "id" | "kind">[]; yarns: Yarn[] },
+  what: { yarn: Yarn } | { material: Pick<Material, "id" | "kind"> },
+  qty: number,
+): number | null {
+  const kind = "yarn" in what ? "yarn" : what.material.kind;
+  const price =
+    "yarn" in what
+      ? modelPrice(s, what.yarn)
+      : what.material.kind === "tool"
+        ? averageOf(s.purchases, "tool", {}, (i) => i.material_id === what.material.id)
+        : averagePrice(s, kind);
+  return price === null ? null : Math.round((price * qty) / pricePer(kind));
+}
+
 /** Линии цен вида, по порядку первой покупки. */
 export function priceHistory(purchases: Purchase[], goods: Goods, kind: PricedKind): PriceLine[] {
   const names = lineNames(goods, kind);

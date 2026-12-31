@@ -55,9 +55,21 @@ export function EditRugSheet({ rug, onClose }: RugSheetProps) {
       icon={Pencil}
       title={t("rug.edit")}
       onClose={onClose}
-      onSubmit={(f) => act("rug.edit", { rug_id: rug.id, ...readRug(f) })}
+      onSubmit={(f) =>
+        act("rug.edit", { rug_id: rug.id, ...readRug(f), area_cm2: f.area?.trim() ? num(f.area) : null })
+      }
     >
       <RugFields rug={rug} sizeOptional={isEntered(rug)} />
+      {!isEntered(rug) && (
+        <Field
+          label={t("area.field")}
+          name="area"
+          inputMode="numeric"
+          required={false}
+          placeholder={t("area.bySize")}
+          defaultValue={rug.area_cm2 ?? undefined}
+        />
+      )}
       {isRugUsed(rug) && <Note icon={Info}>{t("rug.editHint")}</Note>}
     </Sheet>
   );

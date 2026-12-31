@@ -114,11 +114,15 @@ const STATE = {
   >(`SELECT json_extract(e.data, '$.number') AS number, e.type, e.at, u.name AS user
        FROM events e JOIN users u ON u.id = e.user_id
        WHERE e.type IN ('canvas.unframe','canvas.tear','frame.remove') AND e.undone = 0`),
-  // Начатые мотки, которых не было в учёте: сколько стоило найденное и когда его внесли.
+  // Найденное сверх учёта, мотки и остальное без инструментов: сколько стоило и когда внесли.
   found: query<Item<"found">>(`SELECT e.at, CAST(ROUND(1.0 * k.cost * (k.weight_g
            + COALESCE((SELECT SUM(grams) FROM yarn_usage WHERE skein_id = k.id),0)) / k.full_g) AS INTEGER) AS cost
        FROM events e, json_each(e.undo) x JOIN skeins k ON k.id = json_extract(x.value, '$.id')
-       WHERE e.type = 'yarn.add_open' AND e.undone = 0 AND json_extract(x.value, '$.t') = 'skeins'`),
+       WHERE e.type IN ('yarn.add_open','stock.recount') AND e.undone = 0
+         AND json_extract(x.value, '$.t') = 'skeins' AND json_extract(x.value, '$.before') IS NULL
+       UNION ALL
+       SELECT e.at, v.cost FROM events e JOIN moves v ON v.seq = e.seq JOIN materials m ON m.id = v.material_id
+       WHERE e.type = 'stock.recount' AND e.undone = 0 AND v.qty > 0 AND m.kind <> 'tool'`),
   // Когда ковры стали готовыми и когда их выставили. Самого номера ковра в событии нет, он в записи для отмены.
   steps: query<{ rug_id: string; type: "rug.finish" | "rug.list"; at: string }>(`
        SELECT json_extract(x.value, '$.id') AS rug_id, e.type, MAX(e.at) AS at FROM events e, json_each(e.undo) x

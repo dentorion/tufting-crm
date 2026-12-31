@@ -1,10 +1,12 @@
 // Экспорт одним понятным документом: JSON это он сам, а таблицы Excel строятся из него в sheets.ts.
 // Наружу идут злотые, м², кг и штуки, а не внутренние единицы базы. Пустое всегда null.
 import { isAdPaid } from "../../../shared/ads";
+import { costOfRug } from "../../../shared/costs";
 import { isEntered, isGone, isOnFrame, type Kind, MATERIAL_KINDS, stepOf, UNIT } from "../../../shared/domain";
 import { amount, type Amount, FORMAT, FORMAT_VERSION, packs, type Scope, zloty } from "../../../shared/exchange";
 import { isPriced, PRICE_PER, unitPrice } from "../../../shared/prices";
 import { itemsTotal } from "../../../shared/purchases";
+import { sumOf } from "../../../shared/sum";
 import type {
   ExportSource,
   GlueCan,
@@ -134,7 +136,8 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
   return list.map((r) => {
     const canvas = s.canvases.find((c) => c.id === r.canvas_id),
       stage = stepOf(r);
-    const usage = ownUsage(s, r),
+    const cost = costOfRug(s, r),
+      usage = ownUsage(s, r),
       backing = s.writeoffs.filter((w) => w.rug_id === r.id && w.material_id && productOf(s, w).kind === "backing");
     return {
       id: r.id,
@@ -143,6 +146,8 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
       name: r.name,
       widthCm: r.width_cm,
       lengthCm: r.length_cm,
+      /** Площадь по макету. Пусто: её не считали. */
+      areaCm2: r.area_cm2,
       stage,
       stageName: rugStageName(s, stage, r),
       /** Свой статус внутри этапа. */
@@ -168,6 +173,17 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
       /** День есть, если ковёр списали для домашнего использования. */
       homeOn: r.home_on,
       homeComment: text(r.home_comment),
+      /** Материалы с рамы: свои и доля общих по площади. missing: чего в сумме ещё нет. */
+      materialCost: cost && zloty(sumOf(cost.lines, (x) => x.cost)),
+      materialCostLines: cost?.lines.map((x) => ({
+        kind: x.kind,
+        kindName: t(`kind.${x.kind}`),
+        /** Пусто: взято по норме, расход не записан. */
+        ...(x.qty === null ? { quantity: null, unit: null } : amount(x.kind, x.qty)),
+        cost: zloty(x.cost),
+        isApproximate: x.isApprox,
+      })),
+      materialCostMissing: cost?.missing ?? [],
       /** Себестоимость, которую назвали по памяти. */
       ownCost: optZloty(r.own_cost),
       /** Что указали без списания со склада. Цены закреплены в день записи. */

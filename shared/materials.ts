@@ -1,5 +1,6 @@
 // Рапорт по материалам: сколько купили и израсходовали за период и сколько в среднем ушло на ковёр.
-import { isEntered, isMade, KINDS, type Kind } from "./domain";
+import { costOfRug, rugArea } from "./costs";
+import { isEntered, isMade, KINDS, type Kind, RUG_KINDS } from "./domain";
 import { kindFinder } from "./kinds";
 import { amountOf } from "./prices";
 import { itemsTotal } from "./purchases";
@@ -7,7 +8,7 @@ import { sumOf } from "./sum";
 import type { PurchaseItem, Rug, State, WriteOff, Yarn } from "./types";
 import { sameModel } from "./yarn";
 
-type Records = Pick<State, "purchases" | "materials" | "yarns" | "writeoffs" | "rugs">;
+type Records = Pick<State, "purchases" | "materials" | "yarns" | "writeoffs" | "rugs" | "canvases" | "rug_norms">;
 type Link = { yarn_id: string | null; material_id: string | null };
 /** Какие записи берём. dayOf: день списания в поясе человека, его здесь не знаем. */
 export type Choice = { isIn: (day: string) => boolean; dayOf: (w: WriteOff) => string };
@@ -56,9 +57,7 @@ export function yarnFlows(s: Records, choice: Choice): (Flow & { yarn: Yarn })[]
     .sort((a, b) => b.bought.total - a.bought.total || b.used.cost - a.used.cost);
 }
 
-/** Материалы, которые списывают на сам ковёр. */
-const RUG_SPENDS = ["yarn", "backing", "stick"] as const satisfies Kind[];
-/** Общие на всё полотно: правила, как делить их между коврами, нет. Спрей списывают банкой, без номера полотна. */
+/** Общие на всё полотно. Спрей списывают банкой, без номера полотна. */
 const CANVAS_SPENDS = ["canvas", "glue", "spray"] as const satisfies Kind[];
 
 /** Средний расход на ковёр. Только законченные в периоде ковры с рамы, на которые списана пряжа. null: таких нет.
@@ -67,8 +66,7 @@ export function perRug(s: Records, { isIn, dayOf }: Choice, finishedOn: (rug: Ru
   const withYarn = new Set(s.writeoffs.filter((w) => w.yarn_id).map((w) => w.rug_id));
   const rugs = s.rugs.filter((r) => !isEntered(r) && isMade(r) && withYarn.has(r.id) && isIn(finishedOn(r) ?? ""));
   if (!rugs.length) return null;
-  const ids = new Set(rugs.map((r) => r.id)),
-    canvases = new Set(rugs.map((r) => r.canvas_id)),
+  const canvases = new Set(rugs.map((r) => r.canvas_id)),
     kindOf = kindFinder(s.materials);
   const average = (kind: Kind, list: WriteOff[], n: number) => {
     const { amount, cost } = spent(list.filter((w) => kindOf(w) === kind));
@@ -77,16 +75,26 @@ export function perRug(s: Records, { isIn, dayOf }: Choice, finishedOn: (rug: Ru
   // Вес клея могли не записать: такое полотно занизило бы среднее.
   const weighed = (list: WriteOff[]) =>
     new Set(list.filter((w) => kindOf(w) === "glue").map((w) => w.canvas_id)).size || 1;
-  const ofRugs = s.writeoffs.filter((w) => w.rug_id !== null && ids.has(w.rug_id)),
-    ofCanvases = s.writeoffs.filter((w) =>
-      w.canvas_id ? canvases.has(w.canvas_id) : isEmptySpray(w) && isIn(dayOf(w)),
-    );
+  // Полотно, клей и спрей здесь доли по площади, как в себестоимости ковра.
+  const lines = rugs.flatMap((r) => costOfRug(s, r)?.lines ?? []);
+  const ofCanvases = s.writeoffs.filter((w) =>
+    w.canvas_id ? canvases.has(w.canvas_id) : isEmptySpray(w) && isIn(dayOf(w)),
+  );
   return {
     rugs: rugs.length,
     canvases: canvases.size,
     /** Средняя площадь ковра, см². */
-    area: Math.round(sumOf(rugs, (r) => r.width_cm! * r.length_cm!) / rugs.length),
-    onRug: RUG_SPENDS.map((kind) => average(kind, ofRugs, rugs.length)).filter((x) => x.amount > 0),
+    area: Math.round(sumOf(rugs, rugArea) / rugs.length),
+    /** amount: null, если расход взят по норме: сколько ушло, не знаем. */
+    onRug: RUG_KINDS.map((kind) => {
+      const ofKind = lines.filter((x) => x.kind === kind),
+        known = ofKind.every((x) => x.qty !== null);
+      return {
+        kind,
+        amount: known ? Math.round(sumOf(ofKind, (x) => x.qty!) / rugs.length) : null,
+        cost: Math.round(sumOf(ofKind, (x) => x.cost) / rugs.length),
+      };
+    }).filter((x) => x.amount || x.cost),
     onCanvas: CANVAS_SPENDS.map((kind) =>
       average(kind, ofCanvases, kind === "glue" ? weighed(ofCanvases) : canvases.size),
     ).filter((x) => x.amount > 0),

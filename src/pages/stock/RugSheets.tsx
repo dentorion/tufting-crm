@@ -1,12 +1,12 @@
 import { Check, CircleOff, Grid2x2, PackageCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { isShearing, UNIT } from "../../../shared/domain";
+import { BACKING_MARGIN_CM, isShearing, UNIT } from "../../../shared/domain";
 import type { Rug } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { exact, num } from "../../lib/format";
 import { inStock } from "../../lib/stock";
-import { Checkbox, Choice, CommentField, Field, KindIcon, MaterialOptions, Note, Select, Sheet } from "../../ui";
+import { Checkbox, Choice, CommentField, Field, KindIcon, MaterialOptions, Muted, Note, Select, Sheet } from "../../ui";
 
 export type RugSheetProps = { rug: Rug; onClose: () => void };
 
@@ -28,7 +28,8 @@ export function BackingQuestion({ value, no, onChange }: { value?: boolean; no: 
   );
 }
 
-/** Ткань и палочки, которые ушли на ковёр. */
+const withMargin = (cm: number | null) => (cm === null ? undefined : cm + 2 * BACKING_MARGIN_CM);
+/** Ткань и палочки, которые ушли на ковёр. Ткань режут с запасом. */
 export function BackingFields({ rug }: { rug: Rug }) {
   const { s } = useApp();
   const sticks = inStock(s, "stick");
@@ -44,9 +45,10 @@ export function BackingFields({ rug }: { rug: Rug }) {
           <Select required label={t("rug.backing")} name="backing">
             <MaterialOptions materials={inStock(s, "backing")} />
           </Select>
+          <Muted>{t("rug.backingMargin", { n: BACKING_MARGIN_CM })}</Muted>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={rug.width_cm ?? undefined} />
-            <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={rug.length_cm ?? undefined} />
+            <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={withMargin(rug.width_cm)} />
+            <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={withMargin(rug.length_cm)} />
           </div>
         </>
       )}

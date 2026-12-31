@@ -1,19 +1,18 @@
-import { FlipVertical2, Image as ImageIcon, ImageUp, Trash2 } from "lucide-react";
+import { Image as ImageIcon, ImageUp, Ruler, Trash2 } from "lucide-react";
 import { useRef, useState } from "react";
 import type { Canvas } from "../../../shared/types";
 import { t } from "../../i18n";
 import { fileUrl, useApp } from "../../lib/api";
-import { IMAGE_SIDE, prepareImage } from "../../lib/image";
-import { Button, Confirm, Note, Sheet, useFileUrl } from "../../ui";
-
-// В этом наборе «лево ↔ право» рисует именно FlipVertical2, а FlipHorizontal2 показывает «верх ↔ низ».
-const MirrorIcon = FlipVertical2;
+import { Button, Confirm, ErrorText, Note, Sheet } from "../../ui";
+import { MirrorIcon } from "./MirrorIcon";
+import { MockupSheet } from "./MockupSheet";
 
 /** Макет полотна: миниатюра, просмотр, загрузка. Сохранённая картинка всегда такая, как на полотне. */
 export function Mockup({ canvas }: { canvas: Canvas }) {
   const input = useRef<HTMLInputElement>(null);
   const [viewing, setViewing] = useState(false),
-    [file, setFile] = useState<File | null>(null);
+    [file, setFile] = useState<File | null>(null),
+    [counted, setCounted] = useState<Blob | null>(null);
   const src = canvas.mockup && fileUrl(canvas.mockup);
   const choose = () => input.current?.click();
   return (
@@ -53,8 +52,20 @@ export function Mockup({ canvas }: { canvas: Canvas }) {
           e.target.value = "";
         }}
       />
-      {file && <UploadSheet canvas={canvas} file={file} onClose={() => setFile(null)} />}
-      {viewing && src && <ViewSheet canvas={canvas} src={src} onReplace={choose} onClose={() => setViewing(false)} />}
+      {file && <MockupSheet canvas={canvas} file={file} onClose={() => setFile(null)} />}
+      {counted && <MockupSheet isSaved canvas={canvas} file={counted} onClose={() => setCounted(null)} />}
+      {viewing && src && (
+        <ViewSheet
+          canvas={canvas}
+          src={src}
+          onReplace={choose}
+          onCount={(saved) => {
+            setViewing(false);
+            setCounted(saved);
+          }}
+          onClose={() => setViewing(false)}
+        />
+      )}
     </div>
   );
 }
@@ -67,42 +78,19 @@ const Picture = ({ src, mirrored }: { src: string; mirrored: boolean }) => (
   />
 );
 
-/** Перед сохранением решают, отразить ли картинку. Предпросмотр показывает то, что запишется. */
-function UploadSheet({ canvas, file, onClose }: { canvas: Canvas; file: File; onClose: () => void }) {
-  const { upload } = useApp();
-  const src = useFileUrl(file),
-    [mirrored, setMirrored] = useState(false);
-  return (
-    <Sheet
-      icon={ImageUp}
-      title={`${t("mockup.title")}: ${t("home.canvas", { n: canvas.number })}`}
-      onClose={onClose}
-      onSubmit={async () =>
-        upload(`canvases/${canvas.id}/mockup`, await prepareImage(file, IMAGE_SIDE.mockup, mirrored))
-      }
-    >
-      {src && <Picture src={src} mirrored={mirrored} />}
-      <label className="flex min-h-12 cursor-pointer items-center gap-3 rounded-xl bg-raised px-3.5 font-medium">
-        <input
-          type="checkbox"
-          className="size-5 accent-accent"
-          checked={mirrored}
-          onChange={(e) => setMirrored(e.target.checked)}
-        />
-        <span className="flex-1">{t("mockup.mirror")}</span>
-        <MirrorIcon aria-hidden className="size-[18px] text-muted" />
-      </label>
-      <Note>{t("mockup.uploadHint")}</Note>
-    </Sheet>
-  );
-}
-
-type ViewProps = { canvas: Canvas; src: string; onReplace: () => void; onClose: () => void };
+type ViewProps = {
+  canvas: Canvas;
+  src: string;
+  onReplace: () => void;
+  onCount: (saved: Blob) => void;
+  onClose: () => void;
+};
 /** Просмотр. Набивают с изнанки, поэтому можно посмотреть и на лицевую сторону. Сам файл не меняется. */
-function ViewSheet({ canvas, src, onReplace, onClose }: ViewProps) {
+function ViewSheet({ canvas, src, onReplace, onCount, onClose }: ViewProps) {
   const { act } = useApp();
   const [front, setFront] = useState(false),
-    [removing, setRemoving] = useState(false);
+    [removing, setRemoving] = useState(false),
+    [error, setError] = useState("");
   return (
     <>
       <Sheet
@@ -122,6 +110,19 @@ function ViewSheet({ canvas, src, onReplace, onClose }: ViewProps) {
         >
           {t("mockup.flip")}
         </Button>
+        <Button
+          icon={Ruler}
+          className="w-full"
+          onClick={() => {
+            setError("");
+            fetch(src)
+              .then((r) => (r.ok ? r.blob() : Promise.reject()))
+              .then(onCount, () => setError(t("err.network")));
+          }}
+        >
+          {t("area.recount")}
+        </Button>
+        <ErrorText>{error}</ErrorText>
         <div className="grid grid-cols-2 gap-3">
           <Button icon={ImageUp} onClick={onReplace}>
             {t("mockup.replace")}

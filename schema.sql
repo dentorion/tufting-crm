@@ -74,7 +74,9 @@ CREATE TABLE IF NOT EXISTS canvases (
   id TEXT PRIMARY KEY, frame_id TEXT NOT NULL REFERENCES frames(id), number INTEGER NOT NULL UNIQUE, stretched_on TEXT NOT NULL,
   width_cm INTEGER NOT NULL, length_cm INTEGER NOT NULL,
   work_w_cm INTEGER NOT NULL, work_l_cm INTEGER NOT NULL, stage TEXT NOT NULL CHECK (stage IN ('tufting','glued','torn')),
-  mockup TEXT -- имя файла макета в хранилище FILES
+  mockup TEXT, -- имя файла макета в хранилище FILES
+  -- Стоимость по норме в грошах на день записи: клей, если вес не записали, и спрей. Закрепляются при снятии с рамы.
+  glue_cost INTEGER, spray_cost INTEGER
 );
 
 CREATE TABLE IF NOT EXISTS rugs (
@@ -94,6 +96,7 @@ CREATE TABLE IF NOT EXISTS rugs (
   -- Ковёр оставили себе: этап scrapped и день, когда забрали. У испорченного дня нет.
   home_on TEXT, home_comment TEXT NOT NULL DEFAULT '',
   own_cost INTEGER, -- себестоимость по памяти, когда расход не известен. Тогда строк в rug_usage нет
+  area_cm2 INTEGER, -- площадь по макету. Пусто: считаем по ширине и длине
   CHECK (canvas_id IS NULL OR width_cm IS NOT NULL), CHECK ((width_cm IS NULL) = (length_cm IS NULL))
 );
 

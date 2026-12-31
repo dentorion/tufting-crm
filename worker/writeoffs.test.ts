@@ -138,7 +138,7 @@ test("вручную списывается любой вид материала
     expect(m(kind).qty + logs(kind).reduce((a: number, w: any) => a + w.qty, 0)).toBe(left[kind]);
 });
 
-test("пересчёт материала: недостача в списаниях, излишек бесплатно, ноль, отмена и чужое изменение", async () => {
+test("пересчёт материала: недостача в списаниях, излишек по средней цене, ноль, отмена и чужое изменение", async () => {
   let s = await buy({ kind: "stick", name: "Пересчёт", qty: 10, total: 1000 });
   const m = () => s.materials.find((x: any) => x.name === "Пересчёт"),
     material_id = m().id,
@@ -161,7 +161,8 @@ test("пересчёт материала: недостача в списани�
   expect(s.purchases).toEqual(purchases);
   const cost = async () =>
     (await env.DB.prepare("SELECT SUM(cost) AS c FROM moves WHERE material_id = ?").bind(material_id).first()).c;
-  expect(await cost()).toBe(700);
+  // Осталось 7 по 1,00 и нашлись 2. Средняя цена всех палочек из закупок этого файла 0,58.
+  expect(await cost()).toBe(816);
   s = await count(9, 0);
   expect([m().qty, await cost()]).toEqual([0, 0]);
   s = await act("undo", { seq: s.events[0].seq });

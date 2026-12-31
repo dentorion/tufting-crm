@@ -18,7 +18,7 @@ const off = (date: string, link: object, qty: number, cost: number, type = "stoc
   ...link,
 });
 const rug = (id: string, canvas_id: string | null, finished_at: string | null, stage = "ready") => ({
-  ...{ id, canvas_id, finished_at, stage, home_on: null, width_cm: 80, length_cm: 80 },
+  ...{ id, canvas_id, finished_at, stage, home_on: null, width_cm: 80, length_cm: 80, area_cm2: null },
 });
 const s = {
   yarns: [yarn("white", "Bulky"), yarn("black", "Bulky"), yarn("red", "Norway")],
@@ -49,6 +49,12 @@ const s = {
     off("2026-02-05", { material_id: "spray" }, 100, 1_800, "spray.empty"),
     off("2027-01-01", { material_id: "spray" }, 100, 1_800, "spray.empty"),
   ],
+  // Половина первого полотна досталась испорченному ковру, половина второго ковру без пряжи.
+  canvases: [
+    { id: "c1", glue_cost: null, spray_cost: 1_800 },
+    { id: "c2", glue_cost: null, spray_cost: null },
+  ],
+  rug_norms: [],
   rugs: [
     rug("a", "c1", "2026-02-02"),
     rug("b", "c2", "2026-02-02", "sold"),
@@ -86,7 +92,10 @@ test("на ковёр: только законченные ковры с рам�
     canvases: 2,
     area: 6_400,
     onRug: [
+      { kind: "canvas", amount: 7_500, cost: 1_500 },
       { kind: "yarn", amount: 201, cost: 2_005 },
+      { kind: "glue", amount: 325, cost: 163 },
+      { kind: "spray", amount: null, cost: 450 },
       { kind: "backing", amount: 3_200, cost: 576 },
     ],
     onCanvas: [

@@ -1,6 +1,6 @@
 import type { HistoryEvent, SaleChange } from "../../shared/types";
 import { t } from "../i18n";
-import { day, grams, qty, usedQty, zl } from "./format";
+import { area, day, grams, qty, usedQty, zl } from "./format";
 
 /** «цена 350,00 zł → 300,00 zł». */
 function changeText({ field, from, to }: SaleChange): string {
@@ -24,7 +24,7 @@ export function eventText(e: HistoryEvent): string {
   if (e.type === "stock.recount") {
     words.from = usedQty(data.kind!, Number(data.from));
     words.to = usedQty(data.kind!, Number(data.to));
-    words.note = data.comment ? `: ${data.comment}` : "";
+    words.note = (data.cost ? t("ev.foundNote", { c: zl(data.cost) }) : "") + (data.comment ? `: ${data.comment}` : "");
   }
   // У старых записей площадки нет.
   if (e.type === "rug.list" || e.type === "rug.relist") words.note = data.platforms ? `: ${data.platforms}` : "";
@@ -67,6 +67,13 @@ export function eventText(e: HistoryEvent): string {
   if (data.date) words.date = day(data.date);
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 
+  if (e.type === "rug.edit")
+    words.note =
+      data.area_cm2 === undefined
+        ? ""
+        : data.area_cm2
+          ? t("ev.areaNote", { a: area(data.area_cm2) })
+          : t("ev.areaNone");
   if (e.type === "rug.edit" && data.from !== data.rug) return t("ev.rug.rename", words);
   if ((e.type === "rug.list" || e.type === "rug.relist") && !words.price) return t("ev.rug.list_free", words);
   if (e.type === "frame.remove" && data.number) return t("ev.frame.remove_busy", words);

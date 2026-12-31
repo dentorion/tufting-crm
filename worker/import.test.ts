@@ -35,7 +35,16 @@ test(
     await act("rug.return", { rug_id: sold.id, date: d, comment: "=1+1 '; DROP TABLE rugs" });
     const { id } = s.materials.find((m: any) => m.kind === "backing");
     await act("stock.writeoff", { kind: "backing", material_id: id, qty: 5000, reason: "scraps", date: d });
+    // Площадь ковра, закреплённая стоимость и остаток, найденный при пересчёте.
+    const canvas = (await get()).canvases.find((c: any) => c.stage === "tufting"),
+      areas = [{ name: "По макету", width_cm: 10, length_cm: 10, area_cm2: 70 }];
+    expect((await act("canvas.areas", { canvas_id: canvas.id, rugs: areas })).error).toBeUndefined();
+    await env.DB.prepare("UPDATE canvases SET glue_cost = 900, spray_cost = 1100 WHERE id = ?").bind(canvas.id).run();
+    const { qty } = (await get()).materials.find((m: any) => m.id === id);
+    await act("stock.recount", { material_id: id, was: qty, now: qty + 5000 });
     saved = await exported();
+    expect(saved.rugs.find((r: any) => r.areaCm2 === 70)).toBeDefined();
+    expect(saved.restore.events.at(-1).data).toContain('"cost":');
     expect(saved.restore.moves.length).toBeGreaterThan(5);
     expect(saved.rugNorms).toContainEqual({
       kind: "backing",
@@ -56,7 +65,7 @@ test(
     const last = s.events.find((e: any) => e.can_undo && !e.undone);
     s = await act("undo", { seq: last.seq });
     expect(s.materials.find((m: any) => m.id === id).qty).toBe(
-      saved.stock.find((x: any) => x.materialId === id).quantity * 10_000 + 5000,
+      saved.stock.find((x: any) => x.materialId === id).quantity * 10_000 - 5000,
     );
   },
 );
@@ -74,14 +83,17 @@ test("в пустую базу: человек с тем же именем не 
     expect(JSON.stringify(now[part]).toLowerCase(), part).toEqual(JSON.stringify(was[part]).toLowerCase());
 });
 
-test("в файле ещё нет расхода на ковёр: загружается, расход не задан", async () => {
+test("в файле ещё нет расхода на ковёр и площади: загружается, они не заданы", async () => {
   const doc = structuredClone(saved);
   delete doc.restore.rug_norms;
   delete doc.restore.ads;
+  for (const rug of doc.restore.rugs) delete rug.area_cm2;
+  for (const canvas of doc.restore.canvases) delete canvas.spray_cost;
   const s = await send("import", doc, "new");
   expect(s.error).toBeUndefined();
   expect(s.rug_norms).toEqual([]);
   expect(s.ads).toEqual([]);
+  expect(s.rugs.every((r: any) => r.area_cm2 === null)).toBe(true);
 });
 
 test("испорченный файл ничего не меняет и называет место", async () => {

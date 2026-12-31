@@ -1,7 +1,9 @@
 import { Calculator, Coins, Plus, Scale, Spool, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { isEntered, UNIT, USAGE_KINDS, type UsageKind } from "../../../shared/domain";
+import { costOfRug } from "../../../shared/costs";
 import { fullSum } from "../../../shared/norms";
+import { sumOf } from "../../../shared/sum";
 import type { Yarn } from "../../../shared/types";
 import { priceLine, type UsageLine } from "../../../shared/usage";
 import { sameModel } from "../../../shared/yarn";
@@ -80,7 +82,8 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
   const yarnCosts = rows.map((r) => costOf({ yarn_id: r.yarn.id, kind: null, qty: toGrams(r, unit) }));
   const filled = USAGE_KINDS.filter((kind) => materials[kind].trim()),
     materialCost = (kind: UsageKind) => costOf({ yarn_id: null, kind, qty: materialQty(kind, materials[kind]) });
-  const total = fullSum([...yarnCosts, ...filled.map(materialCost)]);
+  const framed = costOfRug(s, rug),
+    total = fullSum([...yarnCosts, ...filled.map(materialCost)]);
   const hasLines = rows.some((r) => r.text.trim()) || filled.length > 0;
 
   if (isRemoving)
@@ -195,8 +198,10 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
               </div>
             ))}
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
-            <span className="font-medium">{t("usage.cost")}</span>
-            <span className="text-xl font-bold">{total === null ? <NotCounted /> : zl(rug.cost + total)}</span>
+            <span className="font-medium">{t(framed ? "cost.title" : "usage.cost")}</span>
+            <span className="text-xl font-bold">
+              {total === null ? <NotCounted /> : zl(sumOf(framed?.lines ?? [], (x) => x.cost) + total)}
+            </span>
           </div>
         </>
       )}

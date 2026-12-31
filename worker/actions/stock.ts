@@ -1,10 +1,11 @@
 import { MAX_LENGTH, UNIT, WRITEOFF_REASONS } from "../../shared/domain";
+import { foundCost } from "../../shared/prices";
 import { yarnName } from "../../shared/yarn";
 import { must } from "../errors";
 import { writeOffGlue } from "../glue";
 import { bad, date, type Input, int, oneOf, optionalText, uniqueList } from "../input";
 import { recountMaterial, recountYarn } from "../recount";
-import { addSkein, consume, remainder, useYarn, yarnCost } from "../stock";
+import { addSkein, consume, goodsOf, remainder, useYarn } from "../stock";
 import type { Tx } from "../tx";
 import type { ActionGroup } from "./types";
 
@@ -42,11 +43,8 @@ export const stockActions = {
   async "yarn.add_open"(tx, p) {
     const yarn = await tx.get("yarns", p.yarn_id),
       grams = int(p.weight_g, 1, yarn.skein_g);
-    const last = await tx.db
-      .prepare("SELECT cost, full_g FROM skeins WHERE yarn_id = ? ORDER BY rowid DESC LIMIT 1")
-      .bind(yarn.id)
-      .first<{ cost: number; full_g: number }>();
-    addSkein(tx, null, yarn.id, yarn.skein_g, grams, last ? yarnCost(last.cost, yarn.skein_g, last.full_g) : 0);
+    const cost = foundCost(await goodsOf(tx), { yarn }, yarn.skein_g) ?? 0;
+    addSkein(tx, null, yarn.id, yarn.skein_g, grams, cost);
     return { name: yarnName(yarn), grams };
   },
 

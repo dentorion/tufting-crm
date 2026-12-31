@@ -6,7 +6,7 @@ const ACTIONS = [
   ...["yarn.add_open", "stock.writeoff", "stock.recount", "spray.empty"],
   ...["plan.add", "plan.edit", "plan.remove", "norms.save"],
   ...["frame.add", "frame.edit", "frame.remove"],
-  ...["canvas.stretch", "canvas.mockup_remove", "canvas.glue", "canvas.unframe", "canvas.tear"],
+  ...["canvas.stretch", "canvas.mockup_remove", "canvas.areas", "canvas.glue", "canvas.unframe", "canvas.tear"],
   ...["skein.take", "skein.back", "skein.return"],
   ...["rug.add", "rug.edit", "rug.remove", "rug.status", "rug.shear", "rug.spoil", "rug.finish", "rug.back"],
   ...["rug.list", "rug.relist", "rug.unlist", "rug.sell", "rug.return", "sale.edit"],

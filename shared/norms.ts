@@ -9,6 +9,14 @@ export function usageCost(kind: RugKind, qty: number | undefined, price: number 
   return qty === undefined || price === null ? null : Math.round((price * qty) / pricePer(kind));
 }
 
+/** Стоимость по норме и средней цене за всё время. null: нормы или цены нет. */
+export function normCost(
+  s: { purchases: Purchase[]; materials: Pick<Material, "id" | "kind">[]; rug_norms: RugNorm[] },
+  kind: RugKind,
+): number | null {
+  return usageCost(kind, s.rug_norms.find((n) => n.id === kind)?.qty, averagePrice(s, kind));
+}
+
 /** Сумма, только если известны все слагаемые: неполная выглядела бы как готовая. */
 export const fullSum = (costs: (number | null)[]): number | null =>
   costs.reduce((sum, c) => (sum === null || c === null ? null : sum + c), 0);

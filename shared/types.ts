@@ -71,6 +71,10 @@ export type CanvasRow = Size & {
   stretched_on: string;
   stage: CanvasStage;
   mockup: string | null;
+  /** Клей по норме, если его вес не записали. null: записан или ещё не снято с рамы. */
+  glue_cost: number | null;
+  /** Банка спрея по норме. null: полотно ещё на раме или цены не было. */
+  spray_cost: number | null;
 };
 /** Чем закончилась работа на полотне: сняли с рамы, порвалось или списали вместе с рамой. */
 export type CanvasEnd = {
@@ -90,7 +94,7 @@ export type RugRow = {
   stage: RugStage;
   has_backing: number;
   scrap_backing: number;
-  /** Когда приклеили ткань. По этому времени позже можно разделить банку спрея между коврами. */
+  /** Когда приклеили ткань. */
   backed_at: string | null;
   listed: number;
   status_id: string | null;
@@ -101,6 +105,8 @@ export type RugRow = {
   home_comment: string;
   /** Себестоимость по памяти. null: не указана. */
   own_cost: number | null;
+  /** Площадь по макету, см². null: не считали. */
+  area_cm2: number | null;
 };
 /** Что ушло на готовый ковёр, без списания со склада. Заполнено одно из двух: yarn_id или kind. */
 export type RugUsage = {
@@ -228,6 +234,10 @@ export type EventData = Partial<{
   date: string;
   number: number;
   has_backing: boolean;
+  /** Новая площадь ковра, null: снова по габаритам. */
+  area_cm2: number | null;
+  /** Во сколько оценили найденное при пересчёте. */
+  cost: number;
   /** Разные цены на площадках. */
   prices: { name: string; price: number | null }[];
   /** Каким внесли ковёр. */

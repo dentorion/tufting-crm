@@ -3,10 +3,11 @@ import { type ReactNode, useState } from "react";
 import type { Kind } from "../../../shared/domain";
 import { glueIn } from "../../../shared/glue";
 import type { Material } from "../../../shared/types";
+import { foundCost } from "../../../shared/prices";
 import { yarnName } from "../../../shared/yarn";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { exact, grams, num, pieces, sign, usedQty, weight } from "../../lib/format";
+import { exact, grams, num, pieces, sign, usedQty, weight, zl } from "../../lib/format";
 import { knownYarns, shelfSkeins, unitsOf, usualUnitG } from "../../lib/stock";
 import { Button, CommentField, Confirm, Field, IconButton, Muted, Note, Sheet, YarnSelect } from "../../ui";
 import { AmountFields, useAmount } from "./Amount";
@@ -27,6 +28,8 @@ export function RecountSheet({ kind, id, onClose }: Props) {
 
 type FrameProps = {
   kind: Kind;
+  /** Что пересчитывают: по нему находим цену излишка. */
+  what: Parameters<typeof foundCost>[1];
   name: string;
   /** Сколько записано: числом и словами. */
   had: number;
@@ -45,12 +48,13 @@ type FrameProps = {
 };
 /** Общая часть окна: что в приложении, что на самом деле, разница и подтверждение, если что-то пропадает. */
 function RecountFrame(props: FrameProps) {
-  const { kind, name, had, hadText, now, isSame, isGone, error, body, picker, children, onClose } = props;
-  const { act } = useApp();
+  const { kind, what, name, had, hadText, now, isSame, isGone, error, body, picker, children, onClose } = props;
+  const { s, act } = useApp();
   const [comment, setComment] = useState(""),
     [confirming, setConfirming] = useState(false);
   const save = () => act("stock.recount", { ...body, comment: comment.trim() });
-  const diff = now - had;
+  const diff = now - had,
+    found = diff > 0 ? foundCost(s, what, diff) : null;
   const recorded = <div className="font-medium text-ink">{t("recount.had", { q: hadText })}</div>;
   if (confirming)
     return (
@@ -89,7 +93,11 @@ function RecountFrame(props: FrameProps) {
         !Number.isNaN(now) && (
           <Note danger={diff < 0}>
             {t("recount.diff", { d: sign(diff) + usedQty(kind, Math.abs(diff)) })}
-            <div>{t(diff < 0 ? "recount.less" : diff > 0 ? "recount.more" : "recount.moved")}</div>
+            <div>
+              {found !== null
+                ? t("recount.more", { c: zl(found) })
+                : t(diff < 0 ? "recount.less" : diff > 0 ? "recount.moreFree" : "recount.moved")}
+            </div>
           </Note>
         )
       )}
@@ -105,6 +113,7 @@ function SimpleRecount({ material: m, onClose }: { material: Material; onClose: 
   return (
     <RecountFrame
       kind={m.kind}
+      what={{ material: m }}
       name={m.name}
       had={m.qty}
       hadText={usedQty(m.kind, m.qty)}
@@ -241,6 +250,7 @@ function YarnRecount({ id, onClose }: { id?: string; onClose: () => void }) {
   const [picked, setPicked] = useState(() => id ?? (yarns.find((y) => shelfSkeins(s, y.id).length) ?? yarns[0]).id);
   const units = useUnits("yarn", picked),
     inWork = s.skeins.filter((k) => k.yarn_id === picked && k.state === "rug").length;
+  const yarn = s.yarns.find((y) => y.id === picked)!;
   const picker = !id && (
     <YarnSelect
       yarns={yarns}
@@ -254,7 +264,8 @@ function YarnRecount({ id, onClose }: { id?: string; onClose: () => void }) {
   return (
     <RecountFrame
       {...units.frame}
-      name={yarnName(s.yarns.find((y) => y.id === picked)!)}
+      what={{ yarn }}
+      name={yarnName(yarn)}
       body={{ yarn_id: picked, ...units.frame.body }}
       picker={picker}
       onClose={onClose}
@@ -268,7 +279,13 @@ function YarnRecount({ id, onClose }: { id?: string; onClose: () => void }) {
 function GlueRecount({ material: m, onClose }: { material: Material; onClose: () => void }) {
   const units = useUnits("glue", m.id);
   return (
-    <RecountFrame {...units.frame} name={m.name} body={{ material_id: m.id, ...units.frame.body }} onClose={onClose}>
+    <RecountFrame
+      {...units.frame}
+      what={{ material: m }}
+      name={m.name}
+      body={{ material_id: m.id, ...units.frame.body }}
+      onClose={onClose}
+    >
       <UnitFields kind="glue" units={units} />
     </RecountFrame>
   );

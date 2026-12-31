@@ -1,5 +1,6 @@
 export * from "./basic";
 export * from "./Cabinet";
+export * from "./CostDetails";
 export * from "./DayRange";
 export * from "./form";
 export * from "./Logo";

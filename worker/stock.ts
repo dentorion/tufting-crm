@@ -24,7 +24,14 @@ export async function remainder(tx: Tx, id: string): Promise<Remainder> {
   return { id, qty: sum!.qty, cost: sum!.cost };
 }
 
-/** Расход по средней цене остатка. Отрицательное количество прибавляет найденное сверх учёта, бесплатно.
+/** Приход найденного сверх учёта. */
+export function moveIn(tx: Tx, rest: Remainder, qty: number, cost: number) {
+  tx.insert("moves", { material_id: rest.id, qty, cost, seq: tx.seq });
+  rest.qty += qty;
+  rest.cost += cost;
+}
+
+/** Расход по средней цене остатка. Отрицательное количество это поправка веса банки при проклейке, бесплатно.
  *  Сам уменьшает rest, поэтому в одном действии можно списать один материал несколько раз. */
 export function moveOut(tx: Tx, rest: Remainder, qty: number, link: Link = {}) {
   must(rest.qty >= qty, "not_enough");
@@ -105,4 +112,18 @@ export async function stockOut(tx: Tx, item: PurchaseItem) {
       all.filter((m) => m !== mine),
     );
   }
+}
+
+/** Закупки и товары, по которым считается цена. */
+export async function goodsOf(tx: Tx) {
+  const [purchases, items, materials, yarns] = await Promise.all([
+    tx.all("purchases"),
+    tx.all("purchase_items"),
+    tx.all("materials"),
+    tx.all("yarns"),
+  ]);
+  return {
+    purchases: purchases.map((p) => ({ ...p, items: items.filter((i) => i.purchase_id === p.id) })),
+    ...{ materials, yarns },
+  };
 }

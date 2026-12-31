@@ -1,9 +1,11 @@
 import { Frame as FrameIcon, Trash2, TriangleAlert, Unlink } from "lucide-react";
 import { useState } from "react";
+import { rugArea } from "../../../shared/costs";
+import { sumOf } from "../../../shared/sum";
 import type { Canvas, Frame, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { day } from "../../lib/format";
+import { area, day } from "../../lib/format";
 import { rugsOf, withYarnOut } from "../../lib/stock";
 import { Card, Menu, Muted, Note, Sheet } from "../../ui";
 import { CanvasSteps } from "./CanvasSteps";
@@ -18,6 +20,7 @@ export function FrameInfo({ frame, canvas, onUnframed }: FrameInfoProps) {
   const [open, setOpen] = useState<"tear" | "remove" | null>(null);
   // У полотна свой размер: раму могли изменить после натяжки.
   const { width_cm: w, length_cm: l, work_w_cm: work_w, work_l_cm: work_l } = canvas ?? frame;
+  const taken = sumOf(rugs, rugArea);
   const close = () => setOpen(null);
   return (
     // На невысоком экране карточка прокручивается вместе со страницей, иначе её низ был бы не виден.
@@ -54,6 +57,15 @@ export function FrameInfo({ frame, canvas, onUnframed }: FrameInfoProps) {
           {canvas && <Muted>{t("frame.date", { d: day(canvas.stretched_on) })}</Muted>}
           <Muted>{t("frame.size", { w, l })}</Muted>
           <Muted>{t("frame.work", { w: work_w, l: work_l })}</Muted>
+          {rugs.length > 0 && (
+            <Muted>
+              {t("frame.occupied", {
+                about: rugs.some((r) => r.area_cm2 === null) ? "≈ " : "",
+                a: area(taken),
+                n: Math.round((taken / (work_w * work_l)) * 100),
+              })}
+            </Muted>
+          )}
         </div>
       </div>
       {canvas && rugs.length > 0 && (

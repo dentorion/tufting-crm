@@ -60,11 +60,11 @@ test("закупки только для учёта цен отдельно, н�
   await act("item.add", { ...YARN, purchase_id: crypto.randomUUID(), date: d, off_stock: true, qty: 1, total: 444 });
   let s = await buy({ ...YARN, qty: 1, total: 1000 });
   s = await ok("yarn.add_open", { yarn_id: s.yarns[0].id, weight_g: 40 });
-  expect(moved(s)).toMatchObject({ arrived: 1000, uncounted: 444, recount: 400, end: 1400 });
+  expect(moved(s)).toMatchObject({ arrived: 1000, uncounted: 444, recount: 289, end: 1289 });
   // Моток из найденных тратят, а его приход прежний.
   const open = s.skeins.find((k: any) => k.weight_g === 40).id;
   s = await ok("stock.writeoff", { skein_ids: [open], qty: 40, date: d, reason: "other", comment: "" });
-  expect(moved(s)).toMatchObject({ recount: 400, other: -400, end: 1000 });
+  expect(moved(s)).toMatchObject({ recount: 289, other: -289, end: 1000 });
   await undo();
   s = await undo();
   expect(moved(s)).toMatchObject({ recount: 0, other: 0, end: 1000 });
@@ -81,6 +81,33 @@ test("пересчёт пряжи и клея в обе стороны: раве
   expect(moved(s).other).toBe(-150);
   s = await recount({ yarn_id }, {}, { [open]: 21 });
   expect(moved(s).recount).toBeLessThan(0);
+});
+
+test("остаток до приложения вносят пересчётом: он приходит по средней цене закупок", async () => {
+  const past = (item: object) =>
+    act("item.add", { purchase_id: crypto.randomUUID(), date: d, off_stock: true, ...item });
+  await past({ kind: "canvas", name: "Полотно", qty: 40_000, total: 8_000 });
+  await past({ kind: "canvas", name: "Другое", qty: 10_000, total: 1_000 });
+  await past({ kind: "glue", name: "Клей", qty: 1, can_g: 1_000, total: 1_200 });
+  let s = await past({ ...YARN, qty: 2, total: 2_000 });
+  const spent = s.purchases,
+    id = (name: string) => s.materials.find((m: any) => m.name === name).id;
+  s = await ok("stock.recount", { material_id: id("Полотно"), was: 0, now: 40_000 });
+  expect(s.materials.find((m: any) => m.name === "Полотно")).toMatchObject({ qty: 40_000, value: 7_200 });
+  expect(s.events[0].data).toMatchObject({ from: 0, to: 40_000, cost: 7_200 });
+  s = await recount({ material_id: id("Клей") }, { whole: [{ full_g: 1_000, was: 0, now: 1 }] });
+  s = await recount({ yarn_id: s.yarns[0].id }, { added: [30] });
+  expect(moved(s)).toMatchObject({ arrived: 0, recount: 7_200 + 1_200 + 300, end: 8_700, rounding: 0 });
+  expect(s.purchases).toEqual(spent);
+  // Недостача уходит по той же цене, отмена возвращает всё как было.
+  s = await ok("stock.recount", { material_id: id("Полотно"), was: 40_000, now: 30_000 });
+  expect(moved(s)).toMatchObject({ recount: 6_900, end: 6_900 });
+  for (let i = 0; i < 4; i++) s = await undo();
+  expect(moved(s)).toMatchObject({ recount: 0, end: 0 });
+  // Закупок такого не было: без стоимости.
+  s = await buy({ kind: "stick", name: "Подарок", qty: 1, total: 0 });
+  s = await ok("stock.recount", { material_id: id("Подарок"), was: 1, now: 5 });
+  expect(s.events[0].data.cost).toBeUndefined();
 });
 
 test("в работу: полотно и пряжа ковра. Взятая пряжа ещё на складе, но на новые ковры её не считаем", async () => {

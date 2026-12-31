@@ -3,6 +3,7 @@ import type { RugRow } from "../../shared/types";
 import { priceLine, type UsageLine } from "../../shared/usage";
 import { must } from "../errors";
 import { bad, date, type Input, int, optionalInt, uniqueRecords } from "../input";
+import { goodsOf } from "../stock";
 import type { Tx } from "../tx";
 import { hasRugYarnOut } from "../workshop";
 import type { ActionGroup } from "./types";
@@ -29,20 +30,6 @@ async function linesInput(tx: Tx, rug: RugRow, p: Input): Promise<UsageLine[]> {
   }
   // У ковра с рамы ткань и палочки списывают, когда её приклеивают.
   return lines.length && (isEntered(rug) || lines.every((x) => x.yarn_id)) ? lines : bad();
-}
-
-/** Закупки и товары, по которым считается цена. */
-async function goodsOf(tx: Tx) {
-  const [purchases, items, materials, yarns] = await Promise.all([
-    tx.all("purchases"),
-    tx.all("purchase_items"),
-    tx.all("materials"),
-    tx.all("yarns"),
-  ]);
-  return {
-    purchases: purchases.map((p) => ({ ...p, items: items.filter((i) => i.purchase_id === p.id) })),
-    ...{ materials, yarns },
-  };
 }
 
 async function clear(tx: Tx, rug: RugRow) {

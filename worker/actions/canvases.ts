@@ -1,14 +1,17 @@
 import { isOnFrame } from "../../shared/domain";
+import { normCost } from "../../shared/norms";
 import type { CanvasRow, RugRow } from "../../shared/types";
 import { must } from "../errors";
 import { spendGlue } from "../glue";
-import { type Input, date, int } from "../input";
-import { consume } from "../stock";
+import { type Input, date, int, uniqueRecords } from "../input";
+import { consume, goodsOf } from "../stock";
 import type { Tx } from "../tx";
 import { activeFrame, canvasOnFrame, hasYarnOut, isGlued, isGlueWeighed, moveRug, rugsOf } from "../workshop";
+import { areaInput, rugInput } from "./rugs";
 import type { ActionGroup } from "./types";
 
 const MAX_CANVAS_NUMBER = 1_000_000;
+const MAX_RUGS_ON_CANVAS = 100;
 
 /** Ковры полотна, которое можно клеить и снимать: оно на раме, а вся пряжа сдана. */
 async function finishedRugs(tx: Tx, canvas: CanvasRow): Promise<RugRow[]> {
@@ -25,6 +28,9 @@ async function glueWeight(tx: Tx, p: Input, canvas: CanvasRow): Promise<number> 
   must(!p.cans, "bad_input");
   return 0;
 }
+
+/** Закупки и нормы: по ним закрепляем стоимость, когда полотно снимают с рамы. */
+const pricedGoods = async (tx: Tx) => ({ ...(await goodsOf(tx)), rug_norms: await tx.all("rug_norms") });
 
 export const canvasActions = {
   async "canvas.stretch"(tx, p) {
@@ -54,6 +60,28 @@ export const canvasActions = {
     return { number: canvas.number };
   },
 
+  /** Ковры, найденные на макете: размеры и площадь. С rug_id это ковёр, который уже есть, без него новый.
+   *  Ковры полотна, которых в списке нет, не меняются. */
+  async "canvas.areas"(tx, p) {
+    const canvas = await tx.get("canvases", p.canvas_id);
+    must(isOnFrame(canvas), "wrong_stage");
+    let n = 0;
+    const found = uniqueRecords(p.rugs, MAX_RUGS_ON_CANVAS, (x) => x.rug_id ?? `новый ${n++}`),
+      rugs = await rugsOf(tx, canvas),
+      canAdd = !(await isGlued(tx, canvas));
+    for (const x of found) {
+      const rug = x.rug_id ? rugs.find((r) => r.id === x.rug_id) : null;
+      must(rug !== undefined, "not_found");
+      must(rug || canAdd, "already_glued");
+      const row = rugInput({ ...x, name: rug?.name ?? x.name }, canvas),
+        patch = { width_cm: row.width_cm, length_cm: row.length_cm, ...areaInput(x, row) };
+      must(patch.area_cm2, "bad_input");
+      if (rug) tx.update("rugs", rug, patch);
+      else tx.insert("rugs", { canvas_id: canvas.id, name: row.name, ...patch, stage: "tufting" });
+    }
+    return { number: canvas.number, count: found.length };
+  },
+
   /** Полотно проклеено: ковры становятся проклеенными, полотно ещё сохнет на раме. Вес клея можно дописать позже.
    *  Второй слой или вторую банку записывают так же, расход прибавляется. */
   async "canvas.glue"(tx, p) {
@@ -73,8 +101,13 @@ export const canvasActions = {
       rugs = await finishedRugs(tx, canvas),
       weighed = await isGlueWeighed(tx, canvas);
     must(!weighed || (!p.cans && !p.no_weight), "glue_recorded");
-    const grams = weighed ? 0 : await glueWeight(tx, p, canvas);
-    tx.update("canvases", canvas, { stage: "glued" });
+    const grams = weighed ? 0 : await glueWeight(tx, p, canvas),
+      goods = await pricedGoods(tx);
+    tx.update("canvases", canvas, {
+      stage: "glued",
+      glue_cost: weighed || grams ? null : normCost(goods, "glue"),
+      spray_cost: normCost(goods, "spray"),
+    });
     for (const r of rugs) moveRug(tx, r, { stage: "wait_shear" });
     return {
       number: canvas.number,
@@ -90,7 +123,7 @@ export const canvasActions = {
     must(isOnFrame(canvas), "wrong_stage");
     must(!(await hasYarnOut(tx, canvas)), "return_yarn_all");
     const rugs = await rugsOf(tx, canvas);
-    tx.update("canvases", canvas, { stage: "torn" });
+    tx.update("canvases", canvas, { stage: "torn", spray_cost: normCost(await pricedGoods(tx), "spray") });
     for (const r of rugs) moveRug(tx, r, { stage: "scrapped" });
     return { number: canvas.number, count: rugs.length };
   },

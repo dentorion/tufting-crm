@@ -6,40 +6,51 @@ import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, usedQty, zl } from "../../lib/format";
 import { ownUsage } from "../../lib/usage";
-import { IconButton, Muted, NotCounted, ProductName } from "../../ui";
+import { CostDetails, IconButton, Muted, NotCounted, ProductName } from "../../ui";
 
-/** Себестоимость ковра: списанная через раму, посчитанная по указанному расходу или по памяти. onEdit открывает окно расхода.
+/** Себестоимость ковра: с рамы вместе с долей полотна и клея, посчитанная по указанному расходу или по памяти. onEdit открывает окно расхода.
  *  Пусто, если ковёр внесли без расхода. */
 export function RugCost({ rug, onEdit }: { rug: Rug; onEdit: () => void }) {
   const { s } = useApp();
   const { lines, total } = ownUsage(s, rug);
   if (rug.own_cost !== null) return <Editable onEdit={onEdit}>{t("usage.memory", { c: zl(rug.own_cost) })}</Editable>;
+  if (!isEntered(rug))
+    return lines.length ? (
+      <Editable onEdit={onEdit}>
+        <CostDetails rug={rug} own={{ total, children: <UsageLines lines={lines} /> }} />
+      </Editable>
+    ) : (
+      <CostDetails rug={rug} />
+    );
   if (lines.length)
     return (
       <Editable onEdit={onEdit}>
         <details className="group/cost min-w-0">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 hover:text-ink [&::-webkit-details-marker]:hidden">
             <span>
-              {t("usage.cost")} {total === null ? <NotCounted /> : zl(rug.cost + total)}
+              {t("usage.cost")} {total === null ? <NotCounted /> : zl(total)}
             </span>
             <ChevronDown aria-hidden className="size-4 shrink-0 transition group-open/cost:rotate-180" />
           </summary>
           <ul className="space-y-1.5 pb-2 text-ink">
-            {lines.map((x) => (
-              <li key={x.id}>
-                <ProductName name={x.name} yarn={x.yarn} />
-                <Muted>
-                  {usedQty(x.use, x.qty)} · {x.cost === null ? <NoPrice canPrice={x.canPrice} /> : zl(x.cost)}
-                  {x.priced_on && <> · {t("usage.pricedOn", { d: day(x.priced_on) })}</>}
-                </Muted>
-              </li>
-            ))}
+            <UsageLines lines={lines} />
           </ul>
         </details>
       </Editable>
     );
-  return isEntered(rug) ? null : <div>{t("rug.cost", { c: zl(rug.cost) })}</div>;
+  return null;
 }
+
+const UsageLines = ({ lines }: Pick<ReturnType<typeof ownUsage>, "lines">) =>
+  lines.map((x) => (
+    <li key={x.id}>
+      <ProductName name={x.name} yarn={x.yarn} />
+      <Muted>
+        {usedQty(x.use, x.qty)} · {x.cost === null ? <NoPrice canPrice={x.canPrice} /> : zl(x.cost)}
+        {x.priced_on && <> · {t("usage.pricedOn", { d: day(x.priced_on) })}</>}
+      </Muted>
+    </li>
+  ));
 
 /** Кнопка, пока расхода нет ни со склада, ни указанного. */
 export function AddUsage({ rug, onClick }: { rug: Rug; onClick: () => void }) {
