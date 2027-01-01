@@ -2,6 +2,7 @@
 // Наружу идут злотые, м², кг и штуки, а не внутренние единицы базы. Пустое всегда null.
 import { isAdPaid } from "../../../shared/ads";
 import { costOfRug } from "../../../shared/costs";
+import { profitOf } from "../../../shared/profit";
 import { isEntered, isGone, isOnFrame, type Kind, MATERIAL_KINDS, stepOf, UNIT } from "../../../shared/domain";
 import { amount, type Amount, FORMAT, FORMAT_VERSION, packs, type Scope, zloty } from "../../../shared/exchange";
 import { isPriced, PRICE_PER, unitPrice } from "../../../shared/prices";
@@ -137,6 +138,7 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
     const canvas = s.canvases.find((c) => c.id === r.canvas_id),
       stage = stepOf(r);
     const cost = costOfRug(s, r),
+      profit = profitOf(s, r),
       usage = ownUsage(s, r),
       backing = s.writeoffs.filter((w) => w.rug_id === r.id && w.material_id && productOf(s, w).kind === "backing");
     return {
@@ -198,6 +200,9 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
         cost: optZloty(x.cost),
         pricedOn: x.priced_on,
       })),
+      /** Цена без материалов, комиссии, доставки и рекламы. Пусто: не продан или расход не указан. */
+      profit: optZloty(profit?.total ?? null),
+      isProfitApproximate: profit?.isApprox ?? false,
       /** Площадки и цены. Действуют на этапе listed, в остальное время это прошлые. */
       listings: s.listings
         .filter((x) => x.rug_id === r.id)

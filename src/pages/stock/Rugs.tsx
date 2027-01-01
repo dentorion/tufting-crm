@@ -16,6 +16,7 @@ import {
 import { Fragment, type ReactNode, type Ref, useState } from "react";
 import { ENTRY_STEPS, isEntered, isFinished, isShearing } from "../../../shared/domain";
 import type { ActionType } from "../../../shared/events";
+import { profitOf } from "../../../shared/profit";
 import { salesSum } from "../../../shared/report";
 import type { Rug, Sale, State } from "../../../shared/types";
 import { t } from "../../i18n";
@@ -48,6 +49,7 @@ import { EditGiftSheet, GiftSheet } from "./GiftSheet";
 import { HomeSheet } from "./HomeSheet";
 import { ListingSheet } from "./ListingSheet";
 import { AddUsage, RugCost } from "./RugCost";
+import { ProfitButton, ProfitLines } from "./RugProfit";
 import { BackingSheet, SpoilSheet } from "./RugSheets";
 import { EditSaleSheet, ReturnSheet, SellSheet } from "./SaleSheets";
 import { UsageSheet } from "./UsageSheet";
@@ -163,6 +165,8 @@ type RugTileProps = {
  *  Ведёт туда, где ковёр сделан: в «Архив рам» или на раму. У внесённого без полотна такого места нет. */
 function RugTile({ ref, className = "", rug: r, view, period, onRun, onOpen }: RugTileProps) {
   const { s } = useApp();
+  const [isProfitOpen, setProfitOpen] = useState(false),
+    profit = profitOf(s, r);
   const canvas = s.canvases.find((c) => c.id === r.canvas_id),
     sale = activeSale(s, r),
     href = rugOrigin(r, canvas);
@@ -195,7 +199,12 @@ function RugTile({ ref, className = "", rug: r, view, period, onRun, onOpen }: R
           {view === "listed" && <Offer rug={r} onEdit={() => onOpen("listing")} />}
           {sale && (
             <>
-              <Price good>{zl(sale.price)}</Price>
+              <div className="flex flex-wrap items-baseline gap-x-3">
+                <Price good>{zl(sale.price)}</Price>
+                {profit && (
+                  <ProfitButton profit={profit} isOpen={isProfitOpen} onToggle={() => setProfitOpen(!isProfitOpen)} />
+                )}
+              </div>
               <div className="break-words">
                 {[day(sale.sold_on), platformName(s, sale)].filter(Boolean).join(" · ")}
               </div>
@@ -219,6 +228,7 @@ function RugTile({ ref, className = "", rug: r, view, period, onRun, onOpen }: R
         <RugTools rug={r} view={view} onRun={onRun} onOpen={onOpen} />
       </div>
       <div className="break-words text-sm text-muted empty:hidden">
+        {profit && isProfitOpen && <ProfitLines profit={profit} />}
         {note && <div>{note}</div>}
         <RugCost rug={r} onEdit={() => onOpen("usage")} />
       </div>

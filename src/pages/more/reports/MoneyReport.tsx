@@ -1,6 +1,7 @@
 import { ChartColumn, ChevronRight, Coins, Image as ImageIcon, TrendingUp } from "lucide-react";
 import type { ReactNode } from "react";
 import { percentChange } from "../../../../shared/prices";
+import { profitsOn } from "../../../../shared/profit";
 import { reportOn } from "../../../../shared/report";
 import { type Key, t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
@@ -11,6 +12,7 @@ import { partsOf, previousOf } from "../../../lib/periodSteps";
 import { Card, Money, Muted, NotCounted, Title } from "../../../ui";
 import { Expenses } from "./Expenses";
 import { MoneyChart } from "./MoneyChart";
+import { RugProfits } from "./RugProfits";
 
 const CHART_TITLES: Record<"month" | "quarter" | "year", Key> = {
   month: "report.byMonth",
@@ -60,6 +62,7 @@ export function MoneyReport({ period, days }: { period: string; days: string[] }
               <MoneyChart key={period} parts={parts} report={period} />
             </Card>
           )}
+          {report.sold > 0 && <RugProfits profits={profitsOn(s, (day) => isInPeriod(day, period))} period={period} />}
           <div className="grid items-start gap-4 @half:grid-cols-2">
             <Card>
               <Title icon={ImageIcon}>{t("report.rugs")}</Title>

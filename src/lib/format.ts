@@ -46,6 +46,9 @@ export const boughtAmount = (kind: Kind, n: number) => (kind === "glue" ? weight
 
 /** Знак разницы перед числом без знака. */
 export const sign = (n: number) => (n > 0 ? "+" : n < 0 ? "−" : "");
+/** «≈ −12,00 zł»: знак только у минуса. isApprox: посчитано примерно. */
+export const aboutZl = (grosz: number, isApprox = false) =>
+  (isApprox ? "≈ " : "") + (grosz < 0 ? signedZl(grosz) : zl(grosz));
 /** «+12,00 zł» и «−12,00 zł». */
 export const signedZl = (grosz: number) => sign(grosz) + zl(Math.abs(grosz));
 

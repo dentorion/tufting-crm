@@ -80,6 +80,9 @@ export async function fill() {
   s = await make("rug.list", { rug_id: rug("Лиса").id, places });
   for (const name of sheared.slice(4))
     s = await make("rug.sell", { rug_id: rug(name).id, has_backing: false, price: 1_234_500, date: d });
+  // Прибыль: две большие, убыток, у остальных расход неизвестен.
+  for (const [i, own_cost] of [100_000, 200_000, 9_999_900].entries())
+    s = await make("usage.save", { rug_id: rug(sheared[4 + i]).id, own_cost });
 
   await stretch(2, 1, ["Кот", LONG + " в раме"]);
   await stretch(3, 2, []);

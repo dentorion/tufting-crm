@@ -17,7 +17,9 @@ export function RugCost({ rug, onEdit }: { rug: Rug; onEdit: () => void }) {
   if (!isEntered(rug))
     return lines.length ? (
       <Editable onEdit={onEdit}>
-        <CostDetails rug={rug} own={{ total, children: <UsageLines lines={lines} /> }} />
+        <CostDetails rug={rug}>
+          <UsageLines lines={lines} />
+        </CostDetails>
       </Editable>
     ) : (
       <CostDetails rug={rug} />

@@ -1,7 +1,7 @@
 // Себестоимость ковра с рамы. Пряжа, ткань и палочки свои, а полотно, клей и спрей общие: их делим по площади ковров.
 import { isGone, type RugKind } from "./domain";
 import { kindFinder } from "./kinds";
-import { normCost } from "./norms";
+import { fullSum, normCost } from "./norms";
 import { sumOf } from "./sum";
 import type { Rug, RugRow, State } from "./types";
 
@@ -73,4 +73,34 @@ export function costOfRug(s: Records, rug: Rug): { lines: CostLine[]; missing: R
   // Обрезок ткани бесплатный.
   if (!own("backing") && rug.scrap_backing) lines.push({ kind: "backing", qty: null, cost: 0, isApprox: false });
   return { lines, missing };
+}
+
+export type RugCosts = Records & Pick<State, "rug_usage">;
+/** Ковёр без рамы: общего с другими у него нет, и посчитать его нельзя. */
+const NEVER_COUNTED: RugKind[] = ["canvas", "glue", "spray"];
+/** Все материалы ковра одной суммой, откуда бы их ни взяли: по памяти, по указанному расходу или с рамы.
+ *  total: null, если нет цены хотя бы у одной строки расхода. Весь ответ null: про материалы ничего не известно. */
+export function materialsOf(
+  s: RugCosts,
+  rug: Rug,
+): { total: number | null; missing: RugKind[]; isApprox: boolean; isMemory: boolean } | null {
+  if (rug.own_cost !== null) return { total: rug.own_cost, missing: [], isApprox: true, isMemory: true };
+  const usage = s.rug_usage.filter((x) => x.rug_id === rug.id),
+    own = fullSum(usage.map((x) => x.cost)),
+    hasYarn = usage.some((x) => x.yarn_id),
+    made = costOfRug(s, rug);
+  if (made)
+    return {
+      total: fullSum([sumOf(made.lines, (x) => x.cost), own]),
+      missing: made.missing.filter((kind) => !(hasYarn && kind === "yarn")),
+      isApprox: made.lines.some((x) => x.isApprox),
+      isMemory: false,
+    };
+  if (!usage.length) return null;
+  return {
+    total: own,
+    missing: hasYarn ? NEVER_COUNTED : ["yarn", ...NEVER_COUNTED],
+    isApprox: false,
+    isMemory: false,
+  };
 }

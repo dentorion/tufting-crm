@@ -1,12 +1,10 @@
 import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
-import { costOfRug } from "../../shared/costs";
-import { fullSum } from "../../shared/norms";
-import { sumOf } from "../../shared/sum";
+import { costOfRug, materialsOf } from "../../shared/costs";
 import type { Rug } from "../../shared/types";
 import { t } from "../i18n";
 import { useApp } from "../lib/api";
-import { listOf, usedQty, zl } from "../lib/format";
+import { aboutZl, listOf, usedQty } from "../lib/format";
 import { links } from "../lib/links";
 import { kindName } from "../lib/stock";
 import { NotCounted } from "./basic";
@@ -14,18 +12,16 @@ import { KindIcon } from "./KindIcon";
 
 type Props = {
   rug: Rug;
-  /** Расход, указанный без списания: стоимость и строки. Без него пряжу берём только со склада. */
-  own?: { total: number | null; children: ReactNode };
+  /** Строки расхода, указанного без списания. */
+  children?: ReactNode;
 };
 /** Себестоимость ковра с рамы: сумма, чего в ней ещё нет, и состав по нажатию. */
-export function CostDetails({ rug, own }: Props) {
+export function CostDetails({ rug, children }: Props) {
   const { s } = useApp(),
     cost = costOfRug(s, rug);
   if (!cost) return null;
-  const missing = cost.missing.filter((kind) => !(own && kind === "yarn")),
-    total = fullSum([sumOf(cost.lines, (x) => x.cost), own ? own.total : 0]),
-    hasNorm = s.rug_norms.some((n) => n.id === "spray"),
-    isApprox = cost.lines.some((x) => x.isApprox);
+  const { total, missing, isApprox } = materialsOf(s, rug)!,
+    hasNorm = s.rug_norms.some((n) => n.id === "spray");
   return (
     // Карточка на складе нажимается целиком, relative поднимает состав над ссылкой.
     <details className="group/cost relative min-w-0">
@@ -33,7 +29,7 @@ export function CostDetails({ rug, own }: Props) {
         <span className="min-w-0">
           {t("cost.title")}{" "}
           <span className="whitespace-nowrap font-semibold text-ink">
-            {total === null ? <NotCounted /> : (isApprox ? "≈ " : "") + zl(total)}
+            {total === null ? <NotCounted /> : aboutZl(total, isApprox)}
           </span>
           {missing.length > 0 && <>, {t("cost.without", { list: listOf(missing.map((x) => t(`cost.no.${x}`))) })}</>}
         </span>
@@ -47,7 +43,7 @@ export function CostDetails({ rug, own }: Props) {
               {kindName(kind)}
               {qty !== null && <span className="text-muted"> · {usedQty(kind, qty)}</span>}
             </span>
-            <span className="whitespace-nowrap">{(isApprox ? "≈ " : "") + zl(cost)}</span>
+            <span className="whitespace-nowrap">{aboutZl(cost, isApprox)}</span>
           </li>
         ))}
         {missing.includes("spray") && (
@@ -60,7 +56,7 @@ export function CostDetails({ rug, own }: Props) {
             </span>
           </li>
         )}
-        {own?.children}
+        {children}
       </ul>
       {isApprox && <p className="pb-2 text-xs">{t("cost.approx")}</p>}
     </details>

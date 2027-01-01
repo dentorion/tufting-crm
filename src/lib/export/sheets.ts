@@ -109,6 +109,7 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["costMissing", (r) => r.materialCostMissing.map((x) => t(`kind.${x}`)).join(", ") || null],
       ["ownCost", (r) => r.ownCost, "money"],
       ["usageCost", (r) => r.usageCost, "money"],
+      ["profit", (r) => r.profit, "money"],
       ["mockup", (r) => yesNo(r.hasMockup)],
       ["photo", (r) => yesNo(r.hasPhoto)],
     ]);
