@@ -40,8 +40,10 @@ CREATE TABLE IF NOT EXISTS yarns (
   removed INTEGER NOT NULL DEFAULT 0
 );
 
+-- service: не вещь, а обслуживание инструментов. Только деньги: на склад не приходит, в списках инструментов его нет. Такая строка одна.
 CREATE TABLE IF NOT EXISTS materials (
-  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('canvas','backing','glue','spray','stick','tool')), name TEXT NOT NULL
+  id TEXT PRIMARY KEY, kind TEXT NOT NULL CHECK (kind IN ('canvas','backing','glue','spray','stick','tool')), name TEXT NOT NULL,
+  service INTEGER NOT NULL DEFAULT 0
 );
 
 -- kinds: виды материалов через запятую. url пустой у офлайн-магазинов.
@@ -52,7 +54,8 @@ CREATE TABLE IF NOT EXISTS shops (
 
 -- off_stock: закупка только для учёта цен, на склад из неё ничего не приходит.
 CREATE TABLE IF NOT EXISTS purchases (
-  id TEXT PRIMARY KEY, bought_on TEXT NOT NULL, shop_id TEXT REFERENCES shops(id), off_stock INTEGER NOT NULL DEFAULT 0
+  id TEXT PRIMARY KEY, bought_on TEXT NOT NULL, shop_id TEXT REFERENCES shops(id), off_stock INTEGER NOT NULL DEFAULT 0,
+  comment TEXT NOT NULL DEFAULT ''
 );
 
 -- Товары закупки: либо пряжа, либо материал. can_g: вес клея в одной банке без тары, тогда qty это число банок. skein_g: вес мотка пряжи.

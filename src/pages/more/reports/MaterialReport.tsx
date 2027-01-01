@@ -128,9 +128,9 @@ function Numbers({ kind, flow: { bought, used }, price, change, boughtHref, used
     <>
       <Cell
         label={t("mat.bought")}
-        value={bought.units ? zl(bought.total) : "—"}
+        value={bought.units || bought.total ? zl(bought.total) : "—"}
         note={bought.units > 0 && boughtText(kind, bought)}
-        href={bought.units ? boughtHref : undefined}
+        href={bought.units || bought.total ? boughtHref : undefined}
       />
       <Cell
         label={t("mat.used")}

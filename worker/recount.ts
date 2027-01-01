@@ -109,6 +109,7 @@ export async function recountMaterial(tx: Tx, p: Input): Promise<Recounted> {
   const material = await tx.get("materials", p.material_id),
     { id, kind, name } = material,
     rest = await remainder(tx, id);
+  if (material.service) bad();
   if (kind === "glue") {
     const { from, to } = await recountCans(tx, id, p);
     return { name, kind, from, to, ...(await settleRest(tx, material, rest, rest.qty + to - from)) };

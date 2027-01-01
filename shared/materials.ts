@@ -20,22 +20,30 @@ const spent = (list: WriteOff[]) => ({
   amount: sumOf(list, (w) => w.qty),
   cost: sumOf(list, (w) => w.cost),
 });
-const bought = (items: PurchaseItem[]) => ({
-  units: sumOf(items, (i) => i.qty),
-  amount: amountOf(items),
+/** things: без обслуживания, у него есть только сумма. */
+const bought = (items: PurchaseItem[], things: PurchaseItem[]) => ({
+  units: sumOf(things, (i) => i.qty),
+  amount: amountOf(things),
   total: itemsTotal(items),
 });
 
 /** Закупки и расход за период. Купленное «только для учёта» тоже куплено. */
 function flowOf(s: Records, { isIn, dayOf }: Choice) {
   const items = s.purchases.filter((p) => isIn(p.bought_on)).flatMap((p) => p.items),
-    writeoffs = s.writeoffs.filter((w) => isIn(dayOf(w)));
-  return (isOurs: (x: Link) => boolean): Flow => ({
-    bought: bought(items.filter(isOurs)),
-    used: spent(writeoffs.filter(isOurs)),
-  });
+    writeoffs = s.writeoffs.filter((w) => isIn(dayOf(w))),
+    services = new Set(s.materials.filter((m) => m.service).map((m) => m.id));
+  return (isOurs: (x: Link) => boolean): Flow => {
+    const ours = items.filter(isOurs);
+    return {
+      bought: bought(
+        ours,
+        ours.filter((i) => !services.has(i.material_id ?? "")),
+      ),
+      used: spent(writeoffs.filter(isOurs)),
+    };
+  };
 }
-const isEmpty = ({ bought, used }: Flow) => !bought.units && !used.amount;
+const isEmpty = ({ bought, used }: Flow) => !bought.units && !bought.total && !used.amount;
 
 /** По видам материалов, без тех, что не покупали и не расходовали. */
 export function materialFlows(s: Records, choice: Choice): (Flow & { kind: Kind })[] {

@@ -42,6 +42,9 @@ export async function fill() {
   });
   for (const name of ["Рама 3", "Рама 4", "Рама 5"]) s = await addFrame(name);
   for (const item of MOCK_KINDS) s = await buy(item);
+  const head = { purchase_id: crypto.randomUUID(), comment: `${LONG}, большая скидка и бесплатная доставка` };
+  await buy({ ...head, kind: "tool", service: true, total: 12_000 });
+  s = await buy({ ...head, kind: "tool", name: "Ножницы", qty: 1, total: 9000 });
   const yarns = s.yarns.filter((_: unknown, i: number) => i % 3 === 0);
   // Разные месяцы и цены: из них складывается диаграмма цен.
   for (const [i, y] of yarns.entries())

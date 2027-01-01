@@ -98,7 +98,7 @@ function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: Ya
       className="space-y-3 rounded-xl border border-line bg-surface p-3.5 has-[[data-skip]:checked]:opacity-60"
     >
       <div className="flex items-center gap-3">
-        <SkeinIcon hex={yarn.hex} part={1} label={`×${taken.length}`} />
+        <SkeinIcon hex={yarn.hex} part={1} count={`×${taken.length}`} className="h-14 w-10" />
         <div className="min-w-0 flex-1 break-words font-medium">
           {name}
           <Muted>

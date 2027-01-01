@@ -1,10 +1,10 @@
-import { type Kind, KINDS, type MaterialKind, MAX_LENGTH } from "../../shared/domain";
+import { type Kind, KINDS, type MaterialKind, MAX_LENGTH, SERVICE_NAME } from "../../shared/domain";
 import { isNewCan } from "../../shared/glue";
-import type { MaterialRow, PurchaseItem, PurchaseRow, Yarn } from "../../shared/types";
+import type { EventData, MaterialRow, PurchaseItem, PurchaseRow, Yarn } from "../../shared/types";
 import { sameName } from "../../shared/names";
 import { sameYarn, yarnName } from "../../shared/yarn";
 import { must } from "../errors";
-import { bad, date, hexColor, type Input, int, oneOf, optionalTitle, title } from "../input";
+import { bad, date, hexColor, type Input, int, oneOf, optionalText, optionalTitle, title } from "../input";
 import { catalogued, mergeYarn, mustBeNewColor, mustDiffer, twinOf } from "../catalog";
 import { addCan } from "../glue";
 import { addSkein, recost, share, stockOut, untouched, yarnCost } from "../stock";
@@ -17,8 +17,8 @@ const MAX_SKEIN_M = 100_000;
 const MAX_CANS = 100;
 const MAX_CAN_G = 50_000;
 
-/** Что лежит в строке закупки: либо пряжа, либо материал. */
-type Product = { kind: Kind; name: string } & (
+/** Что лежит в строке закупки: либо пряжа, либо материал. isService: обслуживание, на склад не приходит. */
+type Product = { kind: Kind; name: string; isService?: boolean } & (
   { yarn_id: string; material_id: null; skein_g: number } | { yarn_id: null; material_id: string }
 );
 
@@ -63,27 +63,47 @@ async function chosenYarn(tx: Tx, p: Input): Promise<Yarn> {
 /** can_g есть только у клея-основы: тогда qty это число банок. */
 type Amounts = Pick<PurchaseItem, "qty" | "total" | "can_g">;
 const maxQty: Partial<Record<string, number>> = { yarn: MAX_SKEINS, glue: MAX_CANS };
+const isService = (p: Input) => p.service === true;
 const amounts = (p: Input): Amounts => ({
-  qty: int(p.qty, 1, maxQty[String(p.kind)]),
+  qty: isService(p) ? 1 : int(p.qty, 1, maxQty[String(p.kind)]),
   total: int(p.total, 0),
   can_g: p.kind === "glue" ? int(p.can_g, 1, MAX_CAN_G) : null,
 });
 /** Сколько прибавляется на склад: клей в граммах, остальное как купили. */
 const stockQty = ({ qty, can_g }: Amounts) => qty * (can_g ?? 1);
 
-/** Дата и магазин. Номер закупки придумывает окно, поэтому все его товары попадают в одну закупку.
- *  Приходит ли закупка на склад, решают вместе с первым товаром: потом это не меняется. */
-async function saveHeader(tx: Tx, p: Input): Promise<PurchaseRow> {
+/** В закупке уже есть товар, а не только обслуживание. */
+const hasGoods = (tx: Tx, purchaseId: string) =>
+  tx.exists(
+    `SELECT 1 FROM purchase_items i LEFT JOIN materials m ON m.id = i.material_id
+     WHERE i.purchase_id = ? AND COALESCE(m.service, 0) = 0`,
+    purchaseId,
+  );
+
+/** Дата, магазин и комментарий. Номер закупки придумывает окно, поэтому все его товары попадают в одну закупку.
+ *  Приходит ли закупка на склад, решают вместе с первым товаром: потом это не меняется. Обслуживание не товар.
+ *  note: комментарий для истории, новый или чем его заменили. */
+async function saveHeader(tx: Tx, p: Input): Promise<PurchaseRow & { note: EventData }> {
   const id = typeof p.purchase_id === "string" && /^[0-9a-f-]{36}$/.test(p.purchase_id) ? p.purchase_id : bad();
   const row = { bought_on: date(p.date), shop_id: p.shop_id ? (await tx.get("shops", p.shop_id)).id : null };
   if (!(await tx.exists("SELECT 1 FROM purchases WHERE id = ?", id))) {
-    const added = { id, ...row, off_stock: p.off_stock === true ? 1 : 0 };
+    const comment = optionalText(p.comment, MAX_LENGTH.comment),
+      added = { id, ...row, off_stock: p.off_stock === true ? 1 : 0, comment };
     tx.insert("purchases", added);
-    return added;
+    return { ...added, note: comment ? { comment } : {} };
   }
   const old = await tx.get("purchases", id);
-  if (old.bought_on !== row.bought_on || old.shop_id !== row.shop_id) tx.update("purchases", old, row);
-  return { ...old, ...row };
+  const next = {
+    ...row,
+    comment: p.comment === undefined ? old.comment : optionalText(p.comment, MAX_LENGTH.comment),
+    off_stock: p.off_stock === undefined || (await hasGoods(tx, id)) ? old.off_stock : p.off_stock === true ? 1 : 0,
+  };
+  if ((Object.keys(next) as (keyof typeof next)[]).some((k) => old[k] !== next[k])) tx.update("purchases", old, next);
+  const isSame = next.comment === old.comment;
+  return {
+    ...{ ...old, ...next },
+    note: isSame ? {} : { changes: [{ field: "comment", from: old.comment, to: next.comment }] },
+  };
 }
 
 /** Выбранный или новый товар. */
@@ -93,12 +113,23 @@ async function product(tx: Tx, p: Input): Promise<Product> {
     const yarn = p.yarn_id ? await chosenYarn(tx, p) : await enteredYarn(tx, p);
     return { kind, name: yarnName(yarn), yarn_id: yarn.id, material_id: null, skein_g: yarn.skein_g };
   }
+  if (isService(p)) return kind === "tool" ? serviceOf(tx) : bad();
   if (p.material_id) return existingMaterial(tx, kind, p.material_id);
   const name = title(p.name, MAX_LENGTH.name),
     known = await sameMaterial(tx, kind, name, isNewName(p));
   return known
     ? { kind, name: known.name, yarn_id: null, material_id: known.id }
-    : { kind, name, yarn_id: null, material_id: tx.insert("materials", { kind, name }) };
+    : { kind, name, yarn_id: null, material_id: tx.insert("materials", { kind, name, service: 0 }) };
+}
+
+/** Всё обслуживание записано под одной строкой, она появляется с первой такой закупкой. */
+async function serviceOf(tx: Tx): Promise<Product> {
+  const row = { kind: "tool", name: SERVICE_NAME, service: 1 } as const,
+    known = (await tx.all("materials", { kind: row.kind })).find((m) => m.service);
+  return {
+    ...{ kind: row.kind, name: row.name, isService: true, yarn_id: null },
+    material_id: known?.id ?? tx.insert("materials", row),
+  };
 }
 
 /** Материал с таким же названием, если его уже покупали. self: материал, который переименовывают. */
@@ -109,7 +140,7 @@ async function sameMaterial(
   isConfirmed: boolean,
   self?: MaterialRow,
 ): Promise<MaterialRow | undefined> {
-  const others = (await tx.all("materials", { kind })).filter((m) => m.id !== self?.id),
+  const others = (await tx.all("materials", { kind })).filter((m) => m.id !== self?.id && !m.service),
     same = others.find((m) => sameName(m.name, name));
   if (!same)
     mustDiffer(
@@ -122,16 +153,19 @@ async function sameMaterial(
 
 async function existingMaterial(tx: Tx, kind: Kind, id: unknown): Promise<Product> {
   const m = await tx.get("materials", id);
-  if (m.kind !== kind) bad();
+  if (m.kind !== kind || m.service) bad();
   return { kind, name: m.name, yarn_id: null, material_id: m.id };
 }
 
 /** Товар из уже записанной строки закупки. */
-async function productOf(tx: Tx, item: PurchaseItem): Promise<{ kind: Kind; name: string }> {
-  return item.yarn_id
-    ? { kind: "yarn", name: yarnName(await tx.get("yarns", item.yarn_id)) }
-    : await tx.get("materials", item.material_id);
+async function productOf(tx: Tx, item: PurchaseItem): Promise<Pick<Product, "kind" | "name" | "isService">> {
+  if (item.yarn_id) return { kind: "yarn", name: yarnName(await tx.get("yarns", item.yarn_id)) };
+  const { kind, name, service } = await tx.get("materials", item.material_id);
+  return { kind, name, isService: !!service };
 }
+/** Подробности для истории. */
+const described = ({ kind, name, isService }: Pick<Product, "kind" | "name" | "isService">, qty: number): EventData =>
+  isService ? { name, kind, service: true } : { name, kind, qty };
 
 const itemRow = (what: Product, bought: Amounts) => ({
   yarn_id: what.yarn_id,
@@ -230,7 +264,7 @@ async function editCans(tx: Tx, item: PurchaseItem, qty: number, can_g: number) 
 async function editMaterial(tx: Tx, item: PurchaseItem, p: Input, bought: Amounts, isStocked: boolean) {
   const m = await tx.get("materials", item.material_id),
     name = title(p.name, MAX_LENGTH.name);
-  if (m.kind !== p.kind) bad();
+  if (m.kind !== p.kind || m.service) bad();
   if (name !== m.name) {
     must(!(await sameMaterial(tx, m.kind, name, isNewName(p), m)), "material_exists");
     tx.update("materials", m, { name });
@@ -256,48 +290,50 @@ export const purchaseActions = {
       what = await product(tx, p),
       bought = amounts(p);
     const item_id = tx.insert("purchase_items", { purchase_id: purchase.id, ...itemRow(what, bought) });
-    if (!purchase.off_stock) stockIn(tx, item_id, what, bought);
-    return { name: what.name, kind: what.kind, qty: bought.qty };
+    if (!purchase.off_stock && !what.isService) stockIn(tx, item_id, what, bought);
+    return { ...described(what, bought.qty), ...purchase.note };
   },
 
   async "item.edit"(tx, p) {
     const item = await tx.get("purchase_items", p.item_id),
       bought = amounts(p),
       { qty } = bought;
-    const isStocked = !(await saveHeader(tx, { ...p, purchase_id: item.purchase_id })).off_stock;
+    const { off_stock, note } = await saveHeader(tx, { ...p, purchase_id: item.purchase_id }),
+      isStocked = !off_stock;
     const isYarn = p.kind === "yarn";
     const same = isYarn ? p.yarn_id && p.yarn_id === item.yarn_id : p.material_id && p.material_id === item.material_id;
     if (same) {
       const name = await (isYarn ? editYarn : editMaterial)(tx, item, p, bought, isStocked);
       tx.update("purchase_items", item, { ...bought, skein_g: isYarn ? int(p.skein_g, 1, MAX_SKEIN_G) : null });
-      return { name, kind: p.kind, qty };
+      return { name, kind: p.kind, qty, ...note };
     }
     // Выбрали другой товар: старый приход убираем целиком, новый записываем.
-    const what = await product(tx, p);
-    if (isStocked) await stockOut(tx, item);
+    const what = await product(tx, p),
+      old = await productOf(tx, item);
+    if (isStocked && !old.isService) await stockOut(tx, item);
     tx.update("purchase_items", item, itemRow(what, bought));
-    if (isStocked) stockIn(tx, item.id, what, bought);
+    if (isStocked && !what.isService) stockIn(tx, item.id, what, bought);
     // Ввели заново тот же самый товар: он остался в закупке.
     if (what.yarn_id !== item.yarn_id || what.material_id !== item.material_id) await dropOrphan(tx, item);
-    return { name: what.name, kind: what.kind, qty };
+    return { ...described(what, qty), ...note };
   },
 
   async "item.remove"(tx, p) {
     const item = await tx.get("purchase_items", p.item_id),
-      { name, kind } = await productOf(tx, item),
+      what = await productOf(tx, item),
       { off_stock } = await tx.get("purchases", item.purchase_id);
-    if (!off_stock) await stockOut(tx, item);
+    if (!off_stock && !what.isService) await stockOut(tx, item);
     await tx.remove("purchase_items", item.id);
     await dropOrphan(tx, item);
     const others = "SELECT 1 FROM purchase_items WHERE purchase_id = ? AND id <> ?";
     if (!(await tx.exists(others, item.purchase_id, item.id))) await tx.remove("purchases", item.purchase_id);
-    return { name, kind, qty: item.qty };
+    return described(what, item.qty);
   },
 
-  /** Дата и магазин закупки. */
+  /** Дата, магазин и комментарий закупки. */
   async "purchase.edit"(tx, p) {
     await tx.get("purchases", p.purchase_id);
-    await saveHeader(tx, p);
-    return { date: p.date };
+    const { note } = await saveHeader(tx, p);
+    return { date: p.date, ...note };
   },
 } satisfies ActionGroup;

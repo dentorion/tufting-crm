@@ -4,7 +4,7 @@ import {
   BellPlus,
   Calculator,
   ClipboardCheck,
-  Cylinder,
+  createLucideIcon,
   Factory,
   Frame,
   Gift,
@@ -43,6 +43,15 @@ import {
 import { type Kind, KINDS, type RugStep } from "../../shared/domain";
 import type { EventType } from "../../shared/events";
 
+/** Клеевые палочки для пистолета: в наборе lucide такой иконки нет. */
+const TILT = "rotate(-45 12 12)";
+const GlueSticks = createLucideIcon("glue-sticks", [
+  ["rect", { x: "2", y: "5.5", width: "17", height: "4.5", rx: "1.5", transform: TILT, key: "first" }],
+  ["path", { d: "M15.5 5.5a1.5 2.25 0 0 0 0 4.5", transform: TILT, key: "first-end" }],
+  ["rect", { x: "5", y: "14", width: "17", height: "4.5", rx: "1.5", transform: TILT, key: "second" }],
+  ["path", { d: "M18.5 14a1.5 2.25 0 0 0 0 4.5", transform: TILT, key: "second-end" }],
+]);
+
 // Один смысл — одна иконка на всех экранах.
 export const kindIcon: Record<Kind, LucideIcon> = {
   yarn: Spool,
@@ -50,7 +59,7 @@ export const kindIcon: Record<Kind, LucideIcon> = {
   backing: Grid2x2,
   glue: PaintBucket,
   spray: SprayCan,
-  stick: Cylinder,
+  stick: GlueSticks,
   tool: Wrench,
 };
 

@@ -3,6 +3,7 @@ import { isNewCan } from "../../shared/glue";
 import { compareNames } from "../../shared/names";
 import { yarnName, yarnTitle } from "../../shared/yarn";
 import {
+  type Bought,
   isEntered,
   isOnFrame,
   type Kind,
@@ -15,6 +16,7 @@ import {
 } from "../../shared/domain";
 import type {
   Purchase,
+  PurchaseItem,
   Canvas,
   Frame,
   GlueCan,
@@ -38,6 +40,15 @@ export function productOf(s: State, link: { yarn_id: string | null; material_id:
   return { kind: material.kind as Kind, name: material.name, material };
 }
 
+/** Что выбрали в закупке: вид товара или обслуживание. */
+export const boughtAs = (s: State, item: PurchaseItem): Bought => {
+  const { kind, material } = productOf(s, item);
+  return material?.service ? "service" : kind;
+};
+/** В закупке есть товар, а не только обслуживание. */
+export const hasGoods = (s: State, { items }: Pick<Purchase, "items">) =>
+  items.some((i) => boughtAs(s, i) !== "service");
+
 /** Пряжа для выбора: из списка в «Ещё» и та, что из него убрана, но мотки ещё есть.
  *  also: пряжа, о которой уже идёт речь. Она остаётся в выборе, даже если её убрали: иначе окно молча возьмёт другую. */
 export const knownYarns = (s: State, ...also: (string | null | undefined)[]) =>
@@ -47,7 +58,7 @@ export const knownYarns = (s: State, ...also: (string | null | undefined)[]) =>
 export const productsOf = (s: State, kind: Kind): { id: string; name: string }[] =>
   kind === "yarn"
     ? knownYarns(s).map((y) => ({ id: y.id, name: yarnTitle(y) }))
-    : s.materials.filter((m) => m.kind === kind);
+    : s.materials.filter((m) => m.kind === kind && !m.service);
 
 /** Закупки, где есть хотя бы один товар вида. Без вида: все. */
 export const purchasesWith = (s: State, kind?: Kind) =>

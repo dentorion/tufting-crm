@@ -13,7 +13,14 @@ const { SHOTS } = process.env;
 const SHOT_WIDTHS = (process.env.SHOT_WIDTHS ?? "360,740,1040,1280,1600").split(",").map(Number);
 
 const HOME = "main > div:last-child > div";
-const HOME_GRIDS = { главная: HOME, рамы: `${HOME} > :first-child`, этапы: `${HOME} > section[aria-label="Ковры"]` };
+/** С этой ширины есть боковое меню, и рамы делят ряд с «Заканчивается»: их блок становится уже. */
+const MENU_WIDTH = 1024;
+const HOME_GRIDS = {
+  главная: HOME,
+  верх: `${HOME} > :first-child`,
+  рамы: `${HOME} > :first-child > :first-child`,
+  этапы: `${HOME} > section[aria-label="Ковры"]`,
+};
 const PAGES = [
   "stock/canvas",
   "stock/yarn",
@@ -87,14 +94,16 @@ async function checkHome(name: string) {
   const found = readable(seen);
   for (const grid of Object.keys(HOME_GRIDS)) {
     let columns = 0,
-      total = 0;
+      total = 0,
+      before = 0;
     for (const [width, { grids }] of seen) {
       const now = columnsOf(grids[grid]),
         wide = grids[grid].box.w;
+      if (grid === "рамы" && width >= MENU_WIDTH && before < MENU_WIDTH) [columns, total] = [0, 0];
       if (now < columns) found.push(`${width}: ${grid}, колонок было ${columns}, стало ${now}`);
       if (wide < total - 1) found.push(`${width}: ${grid}, окно шире, а блок уже: ${total} → ${wide}`);
       for (const x of faults(grids[grid])) found.push(`${width}: ${grid}, ${x}`);
-      [columns, total] = [now, wide];
+      [columns, total, before] = [now, wide, width];
     }
   }
   expect(found).toEqual([]);

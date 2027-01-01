@@ -1,4 +1,4 @@
-import { GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
+import { type Bought, GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
 import type { PurchaseItem, Material, Yarn } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { decimal, decimalZl, exact, grosz, num } from "../../lib/format";
@@ -14,7 +14,8 @@ const quantityLabel: Record<Exclude<Kind, "canvas" | "backing">, Key> = {
 };
 
 /** Переводит поля товара в то, что ждёт сервер. Каких полей не было на экране, тех нет и в f. */
-export function readItemFields(f: Record<string, string>, kind: Kind) {
+export function readItemFields(f: Record<string, string>, kind: Bought) {
+  if (kind === "service") return { kind: "tool", service: true, total: grosz(f.total) };
   const cloth = isCloth(kind);
   const qty =
     f.area !== undefined ? exact(f.area, UNIT[kind]) : cloth ? num(f.width) * num(f.length) : exact(f.qty, UNIT[kind]);
@@ -31,11 +32,11 @@ export function readItemFields(f: Record<string, string>, kind: Kind) {
         }
       : { name: f.name };
   const can_g = kind === "glue" ? num(f.can, f.can_unit === "kg" ? GRAMS_PER_KG : 1) : undefined;
-  return { ...about, qty, can_g, total: grosz(f.total) };
+  return { kind, ...about, qty, can_g, total: grosz(f.total) };
 }
 
 type Props = {
-  kind: Kind;
+  kind: Bought;
   /** Товара ещё нет в списках: спрашиваем описание. */
   isNew: boolean;
   /** Товар, описание которого правят вместе со строкой закупки. */
@@ -62,7 +63,7 @@ export function ItemFields({ kind, isNew, yarn, chosen, like, material, old }: P
           defaultValue={chosen?.skein_g}
         />
       )}
-      {!isYarn && (isNew || material) && (
+      {!isYarn && kind !== "service" && (isNew || material) && (
         <Field
           label={t("f.name")}
           name="name"
@@ -75,8 +76,8 @@ export function ItemFields({ kind, isNew, yarn, chosen, like, material, old }: P
   );
 }
 
-/** Количество и сумма. Ткань покупают размером, а правят уже площадью: размеров в базе нет. */
-function AmountFields({ kind, old }: { kind: Kind; old: PurchaseItem | null }) {
+/** Количество и сумма, у обслуживания только сумма. Ткань покупают размером, а правят уже площадью: размеров в базе нет. */
+function AmountFields({ kind, old }: { kind: Bought; old: PurchaseItem | null }) {
   const total = (
     <Field
       label={t("f.total")}
@@ -85,6 +86,7 @@ function AmountFields({ kind, old }: { kind: Kind; old: PurchaseItem | null }) {
       defaultValue={old ? decimalZl(old.total) : undefined}
     />
   );
+  if (kind === "service") return total;
   if (isCloth(kind)) {
     if (!old)
       return (

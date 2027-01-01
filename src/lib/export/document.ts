@@ -23,7 +23,9 @@ import { t } from "../../i18n";
 import { eventText } from "../events";
 import { isInPeriod } from "../period";
 import {
+  boughtAs,
   cansOf,
+  hasGoods,
   inStock,
   isWhole,
   openCans,
@@ -57,6 +59,8 @@ function purchaseItem(s: State, i: PurchaseItem) {
     ...packs(kind, i.qty),
     /** Вес одного мотка или одной банки. */
     packGrams: i.skein_g ?? i.can_g,
+    /** Обслуживание инструментов: на склад не приходит. */
+    isService: boughtAs(s, i) === "service",
     total: zloty(i.total),
     unitPrice: zloty(unitPrice(kind, [i])),
     unitPricePer: per,
@@ -70,7 +74,8 @@ function purchases({ state: s, changes }: ExportSource, period: string) {
       id: p.id,
       date: p.bought_on,
       shopId: p.shop_id,
-      addedToStock: !p.off_stock,
+      addedToStock: !p.off_stock && hasGoods(s, p),
+      comment: text(p.comment),
       addedBy: author.get(p.id) ?? null,
       total: zloty(itemsTotal(p.items)),
       items: p.items.map((i) => purchaseItem(s, i)),
@@ -326,7 +331,13 @@ const yarns = (s: State) =>
     isInCatalog: !y.removed,
   }));
 const materials = (s: State) =>
-  s.materials.map((m) => ({ id: m.id, kind: m.kind, kindName: t(`kind.${m.kind}`), name: m.name }));
+  s.materials.map((m) => ({
+    id: m.id,
+    kind: m.kind,
+    kindName: t(`kind.${m.kind}`),
+    name: m.name,
+    isService: !!m.service,
+  }));
 
 /** Только те записи, на которые кто-то ссылается. */
 const used = <T extends { id: string }>(list: T[], ids: (string | null)[]) => list.filter((x) => ids.includes(x.id));

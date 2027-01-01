@@ -12,6 +12,11 @@ export type RugKind = (typeof RUG_KINDS)[number];
 export const USAGE_KINDS = ["backing", "stick"] as const satisfies RugKind[];
 export type UsageKind = (typeof USAGE_KINDS)[number];
 
+/** Что выбирают в закупке: вид товара или обслуживание инструментов. */
+export type Bought = Kind | "service";
+/** Название строки, под которой записано всё обслуживание. */
+export const SERVICE_NAME = "Обслуживание";
+
 export const SHOP_PLATFORMS = ["allegro", "aliexpress", "site", "offline", "other"] as const;
 export type ShopPlatform = (typeof SHOP_PLATFORMS)[number];
 /** У обычного магазина ссылки может не быть, а магазин на торговой площадке узнают и по названию. */

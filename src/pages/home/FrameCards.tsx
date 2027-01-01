@@ -8,8 +8,9 @@ import { links } from "../../lib/links";
 import { activeFrames, canvasOf, isGlued, rugsOf } from "../../lib/stock";
 
 /** Карточки всех рам. Сначала те, на которых идёт работа: от нового полотна к старому.
- *  В ряду их не больше трёх, последние растягиваются до края. Две и четыре рамы стоят парами. */
-export function FrameCards({ className }: { className: string }) {
+ *  В ряду их не больше трёх, последние растягиваются до края. Две и четыре рамы стоят парами.
+ *  Три в ряд помещаются там, где есть боковое меню (lg). Там же карточка стоячая: макет сверху, текст под ним. */
+export function FrameCards({ className = "" }: { className?: string }) {
   const { s } = useApp();
   const cards = activeFrames(s)
     .map((frame) => ({ frame, canvas: canvasOf(s, frame) }))
@@ -17,7 +18,7 @@ export function FrameCards({ className }: { className: string }) {
   const inPairs = cards.length === 2 || cards.length === 4;
   return (
     <div
-      className={`flex flex-wrap gap-2 *:grow *:basis-full @half:gap-4 @half:*:basis-[calc(50%-0.5rem)] ${inPairs ? "" : "@wide:*:basis-[calc((100%-2rem)/3-0.1px)]"} ${className}`}
+      className={`flex flex-wrap gap-2 *:grow *:basis-full @half:gap-4 @half:*:basis-[calc(50%-0.5rem)] ${inPairs ? "" : "lg:*:basis-[calc((100%-2rem)/3-0.1px)]!"} ${className}`}
     >
       {cards.map(({ frame, canvas }) => (
         <FrameCard key={frame.id} frame={frame} canvas={canvas} rugs={rugsOf(s, canvas)} />
@@ -42,7 +43,10 @@ function progress(canvas: Canvas, rugs: Rug[]): string {
   return [t("home.monthCount", { n: rugs.length }), isGlued(rugs) && t("home.glued")].filter(Boolean).join(", ");
 }
 
-/** Слева макет, рядом текст, справа стрелка. Нажимается вся. Цветная, если на раме есть полотно. */
+const PICTURE = "size-20 shrink-0 rounded-xl lg:ml-[calc(50%-4rem)] lg:size-32 lg:rounded-2xl";
+
+/** Слева макет, рядом текст, справа стрелка. У стоячей макет посередине, а текст начинается чуть правее его края.
+ *  Нажимается вся. Цветная, если на раме есть полотно. */
 type FrameCardProps = { frame: Frame; canvas?: Canvas; rugs: Rug[] };
 function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
   const sub = canvas ? "text-on-brand" : "text-muted",
@@ -50,30 +54,26 @@ function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
   return (
     <a
       href={links.frame(frame.id)}
-      className={`group flex min-w-0 items-center gap-4 rounded-3xl border p-4 transition active:scale-[.98] ${canvas ? "border-transparent bg-brand text-on-brand hover:brightness-110" : "border-line bg-surface hover:border-muted"}`}
+      className={`group flex min-w-0 items-center gap-4 lg:flex-col lg:items-stretch lg:justify-center lg:gap-3 rounded-3xl border p-4 transition active:scale-[.98] ${canvas ? "border-transparent bg-brand text-on-brand hover:brightness-110" : "border-line bg-surface hover:border-muted"}`}
     >
       {canvas?.mockup ? (
-        <img
-          src={fileUrl(canvas.mockup)}
-          alt={t("mockup.title")}
-          className="size-20 shrink-0 rounded-xl object-cover"
-        />
+        <img src={fileUrl(canvas.mockup)} alt={t("mockup.title")} className={`${PICTURE} object-cover`} />
       ) : (
         <span
           aria-hidden
-          className={`grid size-20 shrink-0 place-items-center rounded-xl ${canvas ? "bg-on-brand/10" : `bg-raised ${stageColor.tufting}`}`}
+          className={`grid place-items-center ${PICTURE} ${canvas ? "bg-on-brand/10" : `bg-raised ${stageColor.tufting}`}`}
         >
-          <Placeholder className="size-7" />
+          <Placeholder className="size-7 lg:size-10" />
         </span>
       )}
-      <span className="min-w-0 flex-1 space-y-0.5">
+      <span className="min-w-0 flex-1 space-y-0.5 lg:ml-[calc(50%-3.5rem)] lg:flex-none">
         <span className="block break-words text-lg font-semibold leading-snug">{frame.name}</span>
         <span className={`block text-sm ${sub}`}>
           {canvas ? t("home.canvas", { n: canvas.number }) : t("home.free")}
         </span>
         {canvas && <span className={`block text-[13px] ${sub}`}>{progress(canvas, rugs)}</span>}
       </span>
-      <ArrowRight aria-hidden className="size-6 shrink-0 transition group-hover:translate-x-1" />
+      <ArrowRight aria-hidden className="size-6 shrink-0 transition group-hover:translate-x-1 lg:hidden" />
     </a>
   );
 }

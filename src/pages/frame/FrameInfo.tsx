@@ -10,7 +10,7 @@ import { rugsOf, withYarnOut } from "../../lib/stock";
 import { Card, Menu, Muted, Note, Sheet } from "../../ui";
 import { CanvasSteps } from "./CanvasSteps";
 import { RemoveFrame } from "./FramesSheet";
-import { Mockup } from "./Mockup";
+import { Mockup, MOCKUP_BOX } from "./Mockup";
 import { YarnOutSheet } from "./YarnCheck";
 
 type FrameInfoProps = { frame: Frame; canvas?: Canvas; onUnframed: (canvasId: string) => void };
@@ -29,10 +29,7 @@ export function FrameInfo({ frame, canvas, onUnframed }: FrameInfoProps) {
         {canvas ? (
           <Mockup canvas={canvas} />
         ) : (
-          <span
-            aria-hidden
-            className="grid size-20 shrink-0 place-items-center rounded-xl bg-raised text-muted lg:h-40 lg:w-full"
-          >
+          <span aria-hidden className={`${MOCKUP_BOX} grid place-items-center bg-raised text-muted`}>
             <FrameIcon className="size-7" />
           </span>
         )}

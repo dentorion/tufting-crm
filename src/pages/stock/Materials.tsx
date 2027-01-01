@@ -1,4 +1,4 @@
-import { PackageMinus, PackageOpen, Plus, Scale } from "lucide-react";
+import { ArrowDownWideNarrow, PackageMinus, PackageOpen, Plus, Scale, Search } from "lucide-react";
 import { useState } from "react";
 import { type Kind, type MaterialKind, RUG_KINDS } from "../../../shared/domain";
 import type { Material } from "../../../shared/types";
@@ -8,7 +8,21 @@ import { useApp } from "../../lib/api";
 import { num, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { inStock, knownYarns, outOfStock, yarnsGone } from "../../lib/stock";
-import { Cabinet, Card, Chips, Confirm, Field, KindIcon, Muted, Note, Sheet, SmallButton, YarnSelect } from "../../ui";
+import { foundByColor, savedOrder, saveOrder, SHELF_ORDERS, shelfGroups, type ShelfOrder } from "../../lib/yarnShelf";
+import {
+  Cabinet,
+  Card,
+  Chips,
+  Confirm,
+  Field,
+  KindIcon,
+  Muted,
+  Note,
+  Select,
+  Sheet,
+  SmallButton,
+  YarnSelect,
+} from "../../ui";
 import { GlueShelf } from "./GlueShelf";
 import { OutOfStock } from "./OutOfStock";
 import { RecountSheet } from "./RecountSheet";
@@ -21,6 +35,7 @@ export function Materials({ kind, onKind }: { kind: Kind; onKind: (k: Kind) => v
   return (
     <>
       <Chips value={kind} onChange={onKind} items={RUG_KINDS.map((k) => [k, t(`kind.${k}`), <KindIcon kind={k} />])} />
+      <hr className="border-line" />
       {kind === "yarn" ? <YarnShelf /> : kind === "glue" ? <GlueShelf /> : <MaterialList kind={kind} />}
     </>
   );
@@ -69,20 +84,57 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
 function YarnShelf() {
   const { s } = useApp();
   const [open, setOpen] = useState<"add" | "writeOff" | "recount" | null>(null),
-    [yarnId, setYarnId] = useState<string>();
+    [yarnId, setYarnId] = useState<string>(),
+    [order, setOrder] = useState(savedOrder),
+    [query, setQuery] = useState("");
   /** Без id пряжу выбирают в окне. */
   const recount = (id?: string) => {
     setYarnId(id);
     setOpen("recount");
   };
-  const isEmpty = !s.skeins.some((k) => k.state === "shelf");
+  const onShelf = s.yarns.filter((y) => s.skeins.some((k) => k.yarn_id === y.id && k.state === "shelf")),
+    isEmpty = !onShelf.length,
+    isSearching = query.trim() !== "";
+  const gone = foundByColor(yarnsGone(s), query, (y) => y.color),
+    isFound = shelfGroups(s.yarns, s.skeins, order, query).length > 0;
   return (
     <>
+      {!isEmpty && (
+        <div className="grid grid-cols-2 gap-3 md:max-w-xl">
+          <Select
+            label={t("shelf.order")}
+            icon={ArrowDownWideNarrow}
+            value={order}
+            onChange={(e) => {
+              const next = e.target.value as ShelfOrder;
+              saveOrder(next);
+              setOrder(next);
+            }}
+          >
+            {SHELF_ORDERS.map((x) => (
+              <option key={x} value={x}>
+                {t(`shelf.${x}`)}
+              </option>
+            ))}
+          </Select>
+          <Field
+            label={t("shelf.search")}
+            icon={Search}
+            type="search"
+            // Бывают номера с буквами, тогда нужна обычная клавиатура.
+            inputMode={[...onShelf, ...yarnsGone(s)].every((y) => /^\d*$/.test(y.color)) ? "numeric" : undefined}
+            required={false}
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+          />
+        </div>
+      )}
       <Card>
         {knownYarns(s).length ? (
           <>
             {isEmpty && <Muted>{t("stock.none")}</Muted>}
-            <Cabinet yarns={s.yarns} skeins={s.skeins} onOpen={(k) => recount(k.yarn_id)} />
+            {isSearching && !isFound && <Muted>{t(gone.length ? "shelf.gone" : "shelf.notFound")}</Muted>}
+            <Cabinet yarns={s.yarns} skeins={s.skeins} order={order} query={query} onOpen={(y) => recount(y.id)} />
             <div className="mt-4 flex flex-wrap gap-x-2">
               <SmallButton icon={Plus} text={t("yarn.addOpen")} onClick={() => setOpen("add")} />
               {!isEmpty && <SmallButton icon={PackageMinus} text={t("off.do")} onClick={() => setOpen("writeOff")} />}
@@ -94,7 +146,11 @@ function YarnShelf() {
         )}
       </Card>
       <YarnInWork />
-      <OutOfStock kind="yarn" items={yarnsGone(s).map((yarn) => ({ id: yarn.id, name: yarnName(yarn), yarn }))} />
+      <OutOfStock
+        isOpen={isSearching && !isFound}
+        kind="yarn"
+        items={gone.map((yarn) => ({ id: yarn.id, name: yarnName(yarn), yarn }))}
+      />
       {open === "add" && <AddOpenSheet onClose={() => setOpen(null)} />}
       {open === "writeOff" && <WriteOffSheet target={{ kind: "yarn" }} onClose={() => setOpen(null)} />}
       {open === "recount" && <RecountSheet kind="yarn" id={yarnId} onClose={() => setOpen(null)} />}

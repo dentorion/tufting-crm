@@ -37,7 +37,8 @@ export type Yarn = {
   /** Убрана из списка в «Ещё», но осталась в закупках. */
   removed: number;
 };
-export type MaterialRow = { id: string; kind: MaterialKind; name: string };
+/** service: не вещь, а обслуживание инструментов. В закупках это деньги, на складе его не бывает. */
+export type MaterialRow = { id: string; kind: MaterialKind; name: string; service: number };
 export type Shop = {
   id: string;
   name: string;
@@ -48,7 +49,13 @@ export type Shop = {
   comment: string;
 };
 /** off_stock: закупка только для учёта цен, на склад из неё ничего не приходит. */
-export type PurchaseRow = { id: string; bought_on: string; shop_id: string | null; off_stock: number };
+export type PurchaseRow = {
+  id: string;
+  bought_on: string;
+  shop_id: string | null;
+  off_stock: number;
+  comment: string;
+};
 export type PurchaseItem = {
   id: string;
   purchase_id: string;
@@ -243,6 +250,8 @@ export type EventData = Partial<{
   /** Каким внесли ковёр. */
   step: EntryStep;
   changes: SaleChange[];
+  /** Куплено обслуживание: количества у него нет. */
+  service: boolean;
   ad_status: { from: AdStatus; to: AdStatus };
   /** Изменённый расход на ковёр. null: очистили. */
   norms: { kind: Kind; qty: number | null }[];

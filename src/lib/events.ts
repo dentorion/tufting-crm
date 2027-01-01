@@ -21,6 +21,9 @@ export function eventText(e: HistoryEvent): string {
   for (const [k, v] of Object.entries(data)) if (typeof v === "string" || typeof v === "number") words[k] = v;
   if (data.kind && data.qty !== undefined)
     words.qty = (e.type === "stock.writeoff" ? usedQty : qty)(data.kind, data.qty);
+  if (e.type.startsWith("item.")) words.note = data.service ? "" : `: ${words.qty}`;
+  if (e.type.startsWith("item.") && data.comment) words.note += `${data.service ? ": " : ", "}${data.comment}`;
+  if (e.type === "purchase.edit") words.note = "";
   if (e.type === "stock.recount") {
     words.from = usedQty(data.kind!, Number(data.from));
     words.to = usedQty(data.kind!, Number(data.to));
@@ -62,8 +65,7 @@ export function eventText(e: HistoryEvent): string {
   if (data.changes)
     words.note = data.changes
       .map(changeText)
-      .map((x, i) => (i ? ", " : ": ") + x)
-      .join("");
+      .reduce((note, x) => note + (note ? ", " : ": ") + x, String(words.note ?? ""));
   if (data.date) words.date = day(data.date);
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 

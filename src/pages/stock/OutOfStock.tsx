@@ -8,15 +8,16 @@ import { BuySheet } from "../buy/BuySheet";
 import { RecountSheet } from "./RecountSheet";
 import { RecountButton, StockRow } from "./StockRow";
 
-type Props = { kind: Kind; items: { id: string; name: string; yarn?: Yarn }[] };
-/** То, чего на складе больше нет. Свёрнуто, чтобы не мешать имеющемуся, отсюда же можно купить снова или вернуть найденное. */
-export function OutOfStock({ kind, items }: Props) {
+type Props = { kind: Kind; items: { id: string; name: string; yarn?: Yarn }[]; isOpen?: boolean };
+/** То, чего на складе больше нет. Свёрнуто, чтобы не мешать имеющемуся, отсюда же можно купить снова или вернуть найденное.
+ *  isOpen: сразу развернуть. */
+export function OutOfStock({ kind, items, isOpen = false }: Props) {
   const [buying, setBuying] = useState<string | null>(null),
     [recount, setRecount] = useState<string | null>(null);
   return (
     <>
       {items.length > 0 && (
-        <details className="group rounded-3xl border border-line bg-surface">
+        <details key={String(isOpen)} open={isOpen} className="group rounded-3xl border border-line bg-surface">
           <summary className="flex min-h-13 cursor-pointer list-none items-center gap-3 rounded-3xl px-4 font-medium text-muted transition hover:text-ink sm:px-5 [&::-webkit-details-marker]:hidden">
             <span className="flex-1">{t("stock.out", { n: items.length })}</span>
             <ChevronDown aria-hidden className="size-5 shrink-0 transition group-open:rotate-180" />

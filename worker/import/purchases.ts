@@ -61,6 +61,7 @@ export function readPurchases(doc: Input) {
     id: id(x.id),
     kind: oneOf(x.kind, MATERIAL_KINDS),
     name: title(x.name, MAX_LENGTH.name),
+    service: x.kind === "tool" && x.isService === true ? 1 : 0,
   }));
   const purchases = listOf(doc.purchases, TABLES.purchases, (p): FilePurchase => {
     const purchase_id = id(p.id);
@@ -69,6 +70,7 @@ export function readPurchases(doc: Input) {
       bought_on: date(p.date),
       shop_id: link(p.shopId, shops, TABLES.shops),
       off_stock: p.addedToStock === false ? 1 : 0,
+      comment: optionalText(p.comment, MAX_LENGTH.comment),
       items: listOf(p.items, "товары", (i) => {
         const yarn_id = link(i.yarnId, yarns, TABLES.yarns),
           material_id = link(i.materialId, materials, TABLES.materials),
@@ -133,7 +135,7 @@ export async function addPurchases(tx: Tx, doc: Input): Promise<number> {
     own(
       materials,
       row,
-      (x) => x.kind === row.kind && sameName(x.name, row.name),
+      (x) => x.kind === row.kind && !!x.service === !!row.service && (!!row.service || sameName(x.name, row.name)),
       (x) => tx.insert("materials", x),
     );
   const yarnId = (row: Yarn) =>

@@ -7,6 +7,10 @@ import { Button, Confirm, ErrorText, Note, Sheet } from "../../ui";
 import { MirrorIcon } from "./MirrorIcon";
 import { MockupSheet } from "./MockupSheet";
 
+/** Квадрат на высоту всего блока. На телефоне занимает всё, что остаётся от подписи «Рабочая зона», в колонке на всю её ширину. */
+export const MOCKUP_BOX =
+  "size-[clamp(6.75rem,100vw-15.8rem,9rem)] shrink-0 rounded-xl lg:aspect-square lg:size-auto lg:w-full";
+
 /** Макет полотна: миниатюра, просмотр, загрузка. Сохранённая картинка всегда такая, как на полотне. */
 export function Mockup({ canvas }: { canvas: Canvas }) {
   const input = useRef<HTMLInputElement>(null);
@@ -21,17 +25,14 @@ export function Mockup({ canvas }: { canvas: Canvas }) {
         type="button"
         aria-label={src ? t("mockup.open", { n: canvas.number }) : t("mockup.upload")}
         onClick={src ? () => setViewing(true) : choose}
-        className={`flex size-20 items-center justify-center overflow-hidden rounded-xl border bg-raised transition hover:border-muted lg:w-full ${src ? "border-line lg:h-64" : "border-dashed border-muted lg:h-40"}`}
+        className={`${MOCKUP_BOX} flex items-center justify-center overflow-hidden border bg-raised transition hover:border-muted ${src ? "border-line" : "border-dashed border-muted"}`}
       >
         {src ? (
           <img src={src} alt="" className="h-full w-full object-cover lg:object-contain" />
         ) : (
           <span className="flex flex-col items-center gap-2 text-accent">
-            <ImageUp aria-hidden className="size-6" />
-            <span className="text-xs font-semibold lg:text-base">
-              <span className="lg:hidden">{t("mockup.title")}</span>
-              <span className="hidden lg:inline">{t("mockup.upload")}</span>
-            </span>
+            <ImageUp aria-hidden className="size-7" />
+            <span className="px-2 text-sm font-semibold lg:text-base">{t("mockup.upload")}</span>
           </span>
         )}
       </button>

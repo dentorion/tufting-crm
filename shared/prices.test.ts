@@ -84,3 +84,18 @@ test("средняя цена: все фирмы пряжи вместе, пер
   expect(average("canvas")).toBe(1500);
   expect(average("glue")).toBeNull();
 });
+
+test("средняя цена за единицу взвешена по количеству и не берёт другие товары той же закупки", () => {
+  const kinds = [
+    { id: "s", kind: "stick" },
+    { id: "b", kind: "backing" },
+  ] as Material[];
+  const item = (material_id: string, qty: number, total: number) => ({ material_id, yarn_id: null, qty, total });
+  const bought = [
+    { bought_on: "2026-01-01", items: [item("s", 100, 1000), item("b", 50_000, 9000)] },
+    { bought_on: "2026-02-01", items: [item("s", 300, 6000)] },
+  ] as Purchase[];
+  expect(averagePrice({ purchases: bought, materials: kinds }, "stick")).toBe(17.5);
+  expect(averagePrice({ purchases: bought, materials: kinds }, "backing")).toBe(1800);
+  expect(averagePrice({ purchases: bought, materials: kinds }, "canvas")).toBeNull();
+});

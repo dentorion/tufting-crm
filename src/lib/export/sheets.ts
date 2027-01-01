@@ -68,7 +68,8 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["total", (x) => x.total, "money"],
       ["unitPrice", (x) => x.unitPrice, "money"],
       ["pricePer", ({ unitPricePer: { quantity, unit } }) => (quantity === 1 ? "" : `${quantity} `) + unitName(unit)],
-      ["inStock", (x) => yesNo(x.p.addedToStock)],
+      ["inStock", (x) => yesNo(x.p.addedToStock && !x.isService)],
+      ["comment", (x) => x.p.comment],
       ["addedBy", (x) => x.p.addedBy],
     ]);
   };
