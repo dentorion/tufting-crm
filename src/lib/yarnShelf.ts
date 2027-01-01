@@ -15,6 +15,11 @@ export const savedOrder = (): ShelfOrder =>
   SHELF_ORDERS.find((x) => x === localStorage.getItem(KEY)) ?? SHELF_ORDERS[0];
 export const saveOrder = (order: ShelfOrder) => localStorage.setItem(KEY, order);
 
+/** Мини-режим: одни мотки, без полок. Тоже у каждого устройства свой. */
+const MINI_KEY = "yarnMini";
+export const savedMini = (): boolean => localStorage.getItem(MINI_KEY) === "1";
+export const saveMini = (isMini: boolean) => localStorage.setItem(MINI_KEY, isMini ? "1" : "");
+
 /** Всё, что лежит на складе одного цвета. */
 export type YarnShelf = { yarn: Yarn; skeins: Skein[] };
 /** Без title полки идут одним списком. */

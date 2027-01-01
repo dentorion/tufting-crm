@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react";
 import type { Skein, Yarn } from "../../shared/types";
 import { modelTitle, yarnName, yarnTitle } from "../../shared/yarn";
 import { t } from "../i18n";
@@ -47,10 +48,12 @@ type CabinetProps = {
   onPick?: (ids: Set<string>) => void;
   /** Нажали на полку при просмотре. */
   onOpen?: (y: Yarn) => void;
+  /** Мини-режим: одни мотки, цвета разделены линией. Только для просмотра. */
+  mini?: boolean;
 };
 
 /** Шкаф с пряжей: квадратные полки по одной на цвет. Пустых полок нет. */
-export function Cabinet({ yarns, skeins, order = "model", query, ...rest }: CabinetProps) {
+export function Cabinet({ yarns, skeins, order = "model", query, mini, ...rest }: CabinetProps) {
   const groups = shelfGroups(yarns, skeins, order, query);
   // Мотки выбирают пальцем, поэтому там полки крупнее.
   const columns = rest.picked
@@ -70,12 +73,16 @@ export function Cabinet({ yarns, skeins, order = "model", query, ...rest }: Cabi
                 </span>
               </div>
             )}
-            <div className={`grid gap-1.5 sm:gap-2 ${columns}`}>
-              {shelves.map((x) => (
-                // Один и тот же номер бывает у разных моделей: без заголовка с моделью пишем её на полке.
-                <Shelf key={x.yarn.id} {...x} {...rest} model={title === modelTitle(x.yarn) ? "" : x.yarn.model} />
-              ))}
-            </div>
+            {mini ? (
+              <MiniShelves shelves={shelves} onOpen={rest.onOpen} />
+            ) : (
+              <div className={`grid gap-1.5 sm:gap-2 ${columns}`}>
+                {shelves.map((x) => (
+                  // Один и тот же номер бывает у разных моделей: без заголовка с моделью пишем её на полке.
+                  <Shelf key={x.yarn.id} {...x} {...rest} model={title === modelTitle(x.yarn) ? "" : x.yarn.model} />
+                ))}
+              </div>
+            )}
           </section>
         );
       })}
@@ -88,7 +95,33 @@ const PLACES = 4;
 const shelfBox = "flex aspect-square flex-col justify-between rounded-xl bg-raised p-1.5 text-left sm:p-2";
 /** Моток на полке при просмотре: в узкой полке ниже, чтобы она осталась квадратной. */
 const SMALL = "aspect-5/7 w-full max-w-6 sm:max-w-8";
-const placesBox = "grid w-full items-start";
+const placesBox = "w-full items-start";
+
+/** Цвета подряд. Линия стоит слева от каждого, а у первого в строке попадает за край и не видна. */
+const MiniShelves = ({ shelves, onOpen }: { shelves: YarnShelf[]; onOpen?: (y: Yarn) => void }) => (
+  <div className="flex flex-wrap gap-y-2 overflow-x-clip">
+    {shelves.map(({ yarn, skeins }) => {
+      const label = `${yarnTitle(yarn)}, ${grams(totalGrams(skeins))}`;
+      return (
+        <button
+          key={yarn.id}
+          type="button"
+          title={label}
+          aria-label={label}
+          onClick={() => onOpen?.(yarn)}
+          className="relative min-w-11 rounded-lg px-1.5 py-1 transition before:absolute before:inset-y-1 before:-left-px before:w-px before:bg-edge hover:bg-tint focus-visible:-outline-offset-2"
+        >
+          <SkeinRow
+            all
+            yarn={yarn}
+            skeins={skeins}
+            className="flex flex-wrap justify-center gap-1 *:w-7 [--caption:0.6875rem]"
+          />
+        </button>
+      );
+    })}
+  </div>
+);
 
 /** Мотки одной пряжи: целые и начатые от тяжёлых к лёгким. */
 function sorted(skeins: Skein[]) {
@@ -105,10 +138,14 @@ function sorted(skeins: Skein[]) {
   };
 }
 
+type Look = Pick<ComponentProps<typeof SkeinIcon>, "className" | "inline">;
+/** Моток в строке списка. */
+const TINY = "aspect-5/7 w-4";
+
 /** Целых нет: их место занимает бледный контур, чтобы начатые не сдвигались. */
-const NoWhole = ({ hex, className }: { hex: string; className?: string }) => (
+const NoWhole = ({ hex, ...look }: { hex: string } & Look) => (
   <span className="opacity-40">
-    <SkeinIcon hex={hex} part={0} count="×0" className={className} />
+    <SkeinIcon hex={hex} part={0} count="×0" {...look} />
   </span>
 );
 
@@ -117,34 +154,26 @@ type SkeinRowProps = {
   skeins: Skein[];
   /** Колонки строки: сколько их и какой ширины. */
   className: string;
+  /** Мелкие мотки с подписями справа: для строки списка. */
+  inline?: boolean;
+  /** Показать каждый начатый моток, а место отсутствующих целых не держать. */
+  all?: boolean;
 };
 /** Остаток пряжи строкой: целые с «×N», за ними начатые с весом. Не поместились: «+N». */
-export function SkeinRow({ yarn, skeins, className }: SkeinRowProps) {
+export function SkeinRow({ yarn, skeins, className, inline, all }: SkeinRowProps) {
   const { open, groups } = sorted(skeins);
   const places = PLACES - Math.max(1, groups.length),
-    shown = open.length > places ? open.slice(0, places - 1) : open,
+    shown = !all && open.length > places ? open.slice(0, places - 1) : open,
     hidden = open.length - shown.length;
+  const look: Look = { inline, className: inline ? TINY : SMALL };
   return (
     <span className={`${placesBox} ${className}`}>
-      {!groups.length && <NoWhole hex={yarn.hex} className={SMALL} />}
+      {!all && !groups.length && <NoWhole hex={yarn.hex} {...look} />}
       {groups.map((g) => (
-        <SkeinIcon
-          key={g.full_g}
-          hex={yarn.hex}
-          part={1}
-          count={`×${g.skeins.length}`}
-          weight={g.weight}
-          className={SMALL}
-        />
+        <SkeinIcon key={g.full_g} hex={yarn.hex} part={1} count={`×${g.skeins.length}`} weight={g.weight} {...look} />
       ))}
       {shown.map((s) => (
-        <SkeinIcon
-          key={s.id}
-          hex={yarn.hex}
-          part={s.weight_g / s.full_g}
-          weight={grams(s.weight_g)}
-          className={SMALL}
-        />
+        <SkeinIcon key={s.id} hex={yarn.hex} part={s.weight_g / s.full_g} weight={grams(s.weight_g)} {...look} />
       ))}
       {hidden > 0 && <span className="self-center text-center text-sm font-semibold">+{hidden}</span>}
     </span>
@@ -176,7 +205,7 @@ function Shelf({ yarn, skeins, model, picked, onPick, onOpen }: ShelfProps) {
         <SkeinRow
           yarn={yarn}
           skeins={skeins}
-          className={`sm:grid-cols-4 ${isFull ? "grid-cols-4 [--caption:0.625rem] sm:[--caption:0.75rem]" : "grid-cols-3"}`}
+          className={`grid sm:grid-cols-4 ${isFull ? "grid-cols-4 [--caption:0.625rem] sm:[--caption:0.75rem]" : "grid-cols-3"}`}
         />
       </button>
     );
@@ -194,7 +223,7 @@ function Shelf({ yarn, skeins, model, picked, onPick, onOpen }: ShelfProps) {
           <PutBack key={g.full_g} {...g} yarn={yarn} picked={picked} onToggle={toggle} />
         ))}
       </div>
-      <div className={`${placesBox} grid-cols-4`}>
+      <div className={`grid ${placesBox} grid-cols-4`}>
         {!groups.length && <NoWhole hex={yarn.hex} />}
         {groups.map((g) => (
           <WholeSkeins key={g.full_g} {...g} yarn={yarn} picked={picked} onToggle={toggle} />

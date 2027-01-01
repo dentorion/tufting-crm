@@ -147,6 +147,11 @@ export const kindName = (kind: Kind) => t(kind === "tool" ? "stock.tools" : `kin
 export const activeFrames = (s: State) => s.frames.filter((f) => !f.removed);
 export const canvasOf = (s: State, frame: Frame): Canvas | undefined =>
   s.canvases.find((c) => c.frame_id === frame.id && isOnFrame(c));
+/** Рама, на которой ковёр набивают. */
+export const frameOf = (s: State, rug: Rug): Frame | undefined => {
+  const canvas = s.canvases.find((c) => c.id === rug.canvas_id);
+  return s.frames.find((f) => f.id === canvas?.frame_id);
+};
 /** Полотно проклеено, но ещё на раме. */
 export const isGlued = (rugs: Rug[]) => rugs.some((r) => r.stage === "tufted");
 /** За ковром ещё числится пряжа. */

@@ -23,12 +23,18 @@ export function LowStock() {
         {t("home.low")}
       </Title>
       {shown.map((l) => (
-        <Row key={l.rule.id}>
-          {!l.yarn && <KindIcon kind={l.kind} className="size-5" />}
-          <span className="min-w-0 flex-1 break-words font-medium">{l.name}</span>
+        // Блок бывает выше своих строк: он одной высоты с рамой. Тогда место делится между ними поровну.
+        <Row key={l.rule.id} className="grow py-1.5!">
+          {!l.yarn && <KindIcon kind={l.kind} className="size-4" />}
+          <span className="min-w-0 flex-1 break-words text-sm font-medium">{l.name}</span>
           {l.yarn ? (
-            <span className="shrink-0">
-              <SkeinRow yarn={l.yarn} skeins={shelfSkeins(s, l.yarn.id)} className="auto-cols-[2rem] grid-flow-col" />
+            <span className="max-w-3/5 shrink-0">
+              <SkeinRow
+                inline
+                yarn={l.yarn}
+                skeins={shelfSkeins(s, l.yarn.id)}
+                className="flex flex-wrap items-center justify-end gap-x-2 gap-y-1"
+              />
             </span>
           ) : (
             <span className="whitespace-nowrap font-bold text-accent">{qty(l.kind, l.have)}</span>

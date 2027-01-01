@@ -35,7 +35,7 @@ export function CanvasWork({ canvas }: { canvas: Canvas }) {
           />
         ))}
       </div>
-      {open?.sheet === "take" && <TakeYarnSheet rug={open.rug} onClose={close} />}
+      {open?.sheet === "take" && <TakeYarnSheet rugs={[open.rug]} onClose={close} />}
       {open?.sheet === "back" && <BackYarnSheet rug={open.rug} picked={open.picked} onClose={close} />}
       {open?.sheet === "settle" && <ReturnYarnSheet rug={open.rug} onClose={close} />}
     </div>

@@ -26,6 +26,16 @@ export function priceLine(s: Goods, saved: (UsageLine & Price)[], line: UsageLin
   return { cost, priced_on: cost === null ? null : day };
 }
 
+/** Прежний расход ковра и ещё grams этой пряжи: то, что отправляют в usage.save. Остальные строки не меняются. */
+export function withMoreYarn(saved: UsageLine[], yarn_id: string, grams: number) {
+  const had = saved.find((x) => x.yarn_id === yarn_id)?.qty ?? 0;
+  const yarns = saved.flatMap((x) =>
+    x.yarn_id && x.yarn_id !== yarn_id ? [{ yarn_id: x.yarn_id, grams: x.qty }] : [],
+  );
+  const materials = Object.fromEntries(saved.flatMap((x) => (x.kind ? [[x.kind, x.qty]] : [])));
+  return { yarns: [...yarns, { yarn_id, grams: had + grams }], ...materials };
+}
+
 /** Две строки одной пряжи становятся одной. Без цены одной из них нет и общей. */
 export const joinLines = (a: RugUsage, b: RugUsage): Price & Pick<RugUsage, "qty"> => ({
   qty: a.qty + b.qty,

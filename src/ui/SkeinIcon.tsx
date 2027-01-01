@@ -21,9 +21,11 @@ type SkeinIconProps = {
   weight?: string;
   /** Размер. Пропорции мотка 5:7. */
   className?: string;
+  /** Подписи справа от мотка, а не под ним: строка вдвое ниже. */
+  inline?: boolean;
 };
 /** Моток цвета своей пряжи. Начатый закрашен снизу по остатку, контур виден и у белой, и у чёрной пряжи. */
-export function SkeinIcon({ hex, part, count, weight, className = SIZE }: SkeinIconProps) {
+export function SkeinIcon({ hex, part, count, weight, className = SIZE, inline }: SkeinIconProps) {
   const empty = part > 0 ? (part < 1 ? 100 - Math.max(MIN_FILL_PERCENT, part * 100) : 0) : 100;
   const picture = (
     <span className={`relative block ${className}`}>
@@ -52,7 +54,7 @@ export function SkeinIcon({ hex, part, count, weight, className = SIZE }: SkeinI
   );
   if (!count && !weight) return picture;
   return (
-    <span className="flex w-full flex-col items-center gap-0.5">
+    <span className={inline ? "flex items-center gap-1" : "flex w-full flex-col items-center gap-0.5"}>
       {picture}
       {count && (
         <span className="rounded-full bg-ink px-[0.45em] text-(length:--caption) leading-tight font-bold text-paper">

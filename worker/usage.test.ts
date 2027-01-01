@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { withMoreYarn } from "../shared/usage";
 import { act, buy, d, env, get, stretched, YARN } from "./testing";
 
 const named = (s: any, name: string) => s.rugs.find((r: any) => r.name === name);
@@ -182,6 +183,39 @@ test("удаление и соединение пряжи, удаление ко
     [blue, 30],
     [white, 12],
   ]);
+});
+
+test("пряжа со склада прибавляется к расходу, остальное и остатки прежние", async () => {
+  await buy({ ...YARN, qty: 1, total: 1000 });
+  await buy({ ...YARN, color: "Серый", qty: 1, total: 2000 });
+  let s = await act("rug.enter", { step: "sold", name: "Лис", price: 100, date: d });
+  const rug_id = named(s, "Лис").id,
+    one = s.yarns.find((y: any) => y.color === YARN.color).id,
+    two = s.yarns.find((y: any) => y.color === "Серый").id,
+    stock = stockOf(s);
+  const add = async (yarn_id: string, grams: number, date: string) => {
+    const saved = (await get()).rug_usage.filter((x: any) => x.rug_id === rug_id);
+    return act("usage.save", { rug_id, date, ...withMoreYarn(saved, yarn_id, grams) });
+  };
+  s = await act("usage.save", { rug_id, date: d, yarns: [{ yarn_id: one, grams: 50 }], stick: 3 });
+  const first = s.rug_usage.find((x: any) => x.rug_id === rug_id && x.yarn_id === one);
+  s = await add(two, 20, "2027-02-01");
+  const before = s;
+  expect(s.rug_usage.find((x: any) => x.rug_id === rug_id && x.yarn_id === one)).toMatchObject({
+    cost: first.cost,
+    priced_on: first.priced_on,
+  });
+  s = await add(two, 15, "2027-02-02");
+  expect(usageOf(s, rug_id).sort()).toEqual(
+    [
+      [one, 50],
+      [two, 35],
+      ["stick", 3],
+    ].sort(),
+  );
+  expect(stockOf(s)).toEqual(stock);
+  expect(without(await undoLast(s))).toEqual(without(before));
+  await act("rug.remove", { rug_id });
 });
 
 test("«Экспорт» и «Импорт» сохраняют расход, прежние файлы без него загружаются", async () => {

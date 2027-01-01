@@ -1,15 +1,25 @@
-import { ArrowDownWideNarrow, PackageMinus, PackageOpen, Plus, Scale, Search } from "lucide-react";
+import { ArrowDownWideNarrow, Columns4, PackageMinus, PackageOpen, Plus, Scale, Search } from "lucide-react";
 import { useState } from "react";
 import { type Kind, type MaterialKind, RUG_KINDS } from "../../../shared/domain";
-import type { Material } from "../../../shared/types";
+import type { Material, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { num, qty } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { inStock, knownYarns, outOfStock, yarnsGone } from "../../lib/stock";
-import { foundByColor, savedOrder, saveOrder, SHELF_ORDERS, shelfGroups, type ShelfOrder } from "../../lib/yarnShelf";
 import {
+  foundByColor,
+  savedMini,
+  savedOrder,
+  saveMini,
+  saveOrder,
+  SHELF_ORDERS,
+  shelfGroups,
+  type ShelfOrder,
+} from "../../lib/yarnShelf";
+import {
+  Button,
   Cabinet,
   Card,
   Chips,
@@ -30,6 +40,7 @@ import { StockRow } from "./StockRow";
 import { useStockSheets } from "./useStockSheets";
 import { WriteOffSheet } from "./WriteOffSheet";
 import { YarnInWork } from "./YarnInWork";
+import { YarnSheet } from "./YarnSheet";
 
 export function Materials({ kind, onKind }: { kind: Kind; onKind: (k: Kind) => void }) {
   return (
@@ -84,14 +95,10 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
 function YarnShelf() {
   const { s } = useApp();
   const [open, setOpen] = useState<"add" | "writeOff" | "recount" | null>(null),
-    [yarnId, setYarnId] = useState<string>(),
+    [yarn, setYarn] = useState<Yarn>(),
+    [isMini, setMini] = useState(savedMini),
     [order, setOrder] = useState(savedOrder),
     [query, setQuery] = useState("");
-  /** Без id пряжу выбирают в окне. */
-  const recount = (id?: string) => {
-    setYarnId(id);
-    setOpen("recount");
-  };
   const onShelf = s.yarns.filter((y) => s.skeins.some((k) => k.yarn_id === y.id && k.state === "shelf")),
     isEmpty = !onShelf.length,
     isSearching = query.trim() !== "";
@@ -100,7 +107,7 @@ function YarnShelf() {
   return (
     <>
       {!isEmpty && (
-        <div className="grid grid-cols-2 gap-3 md:max-w-xl">
+        <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] gap-2 sm:gap-3 md:max-w-xl">
           <Select
             label={t("shelf.order")}
             icon={ArrowDownWideNarrow}
@@ -127,6 +134,18 @@ function YarnShelf() {
             value={query}
             onChange={(e) => setQuery(e.target.value)}
           />
+          <Button
+            soft={isMini}
+            icon={Columns4}
+            title={t("shelf.mini")}
+            aria-label={t("shelf.mini")}
+            aria-pressed={isMini}
+            className="min-h-12 self-end px-3.5"
+            onClick={() => {
+              saveMini(!isMini);
+              setMini(!isMini);
+            }}
+          />
         </div>
       )}
       <Card>
@@ -134,11 +153,16 @@ function YarnShelf() {
           <>
             {isEmpty && <Muted>{t("stock.none")}</Muted>}
             {isSearching && !isFound && <Muted>{t(gone.length ? "shelf.gone" : "shelf.notFound")}</Muted>}
-            <Cabinet yarns={s.yarns} skeins={s.skeins} order={order} query={query} onOpen={(y) => recount(y.id)} />
+            <Cabinet yarns={s.yarns} skeins={s.skeins} order={order} query={query} mini={isMini} onOpen={setYarn} />
             <div className="mt-4 flex flex-wrap gap-x-2">
               <SmallButton icon={Plus} text={t("yarn.addOpen")} onClick={() => setOpen("add")} />
               {!isEmpty && <SmallButton icon={PackageMinus} text={t("off.do")} onClick={() => setOpen("writeOff")} />}
-              <SmallButton icon={Scale} text={t("recount.short")} label={t("recount.do")} onClick={() => recount()} />
+              <SmallButton
+                icon={Scale}
+                text={t("recount.short")}
+                label={t("recount.do")}
+                onClick={() => setOpen("recount")}
+              />
             </div>
           </>
         ) : (
@@ -153,7 +177,8 @@ function YarnShelf() {
       />
       {open === "add" && <AddOpenSheet onClose={() => setOpen(null)} />}
       {open === "writeOff" && <WriteOffSheet target={{ kind: "yarn" }} onClose={() => setOpen(null)} />}
-      {open === "recount" && <RecountSheet kind="yarn" id={yarnId} onClose={() => setOpen(null)} />}
+      {open === "recount" && <RecountSheet kind="yarn" onClose={() => setOpen(null)} />}
+      {yarn && <YarnSheet yarn={yarn} onClose={() => setYarn(undefined)} />}
     </>
   );
 }

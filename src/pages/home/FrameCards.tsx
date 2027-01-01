@@ -43,7 +43,7 @@ function progress(canvas: Canvas, rugs: Rug[]): string {
   return [t("home.monthCount", { n: rugs.length }), isGlued(rugs) && t("home.glued")].filter(Boolean).join(", ");
 }
 
-const PICTURE = "size-20 shrink-0 rounded-xl lg:ml-[calc(50%-4rem)] lg:size-32 lg:rounded-2xl";
+const PICTURE = "size-20 shrink-0 rounded-xl lg:ml-[calc(50%-3rem)] lg:size-24 lg:rounded-2xl";
 
 /** Слева макет, рядом текст, справа стрелка. У стоячей макет посередине, а текст начинается чуть правее его края.
  *  Нажимается вся. Цветная, если на раме есть полотно. */
@@ -66,7 +66,7 @@ function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
           <Placeholder className="size-7 lg:size-10" />
         </span>
       )}
-      <span className="min-w-0 flex-1 space-y-0.5 lg:ml-[calc(50%-3.5rem)] lg:flex-none">
+      <span className="min-w-0 flex-1 space-y-0.5 lg:ml-[calc(50%-2.75rem)] lg:flex-none">
         <span className="block break-words text-lg font-semibold leading-snug">{frame.name}</span>
         <span className={`block text-sm ${sub}`}>
           {canvas ? t("home.canvas", { n: canvas.number }) : t("home.free")}
