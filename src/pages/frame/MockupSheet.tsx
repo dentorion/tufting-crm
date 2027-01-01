@@ -1,5 +1,5 @@
 import { CircleOff, ImageUp, Pipette, Ruler, TriangleAlert, Undo2 } from "lucide-react";
-import { type ReactNode, useEffect, useRef, useState } from "react";
+import { type ReactNode, useRef, useState } from "react";
 import { MAX_LENGTH } from "../../../shared/domain";
 import { sumOf } from "../../../shared/sum";
 import type { Canvas } from "../../../shared/types";
@@ -12,6 +12,7 @@ import { isSkewed, TOLERANCE, turned } from "../../lib/shapes";
 import { rugsOf } from "../../lib/stock";
 import { useShapes } from "../../lib/useShapes";
 import { Button, Checkbox, Field, IconButton, Muted, Note, Sheet } from "../../ui";
+import { BackgroundField } from "./BackgroundField";
 import { MirrorIcon } from "./MirrorIcon";
 import { MockupPicture, shapeColor } from "./MockupPicture";
 
@@ -20,11 +21,12 @@ type Props = { canvas: Canvas; file: Blob; isSaved?: boolean; onClose: () => voi
 export function MockupSheet({ canvas, file, isSaved = false, onClose }: Props) {
   const { s, act, upload } = useApp();
   const known = rugsOf(s, canvas);
-  const { found, error, tolerance, changeTolerance, pickBackground } = useShapes(file);
+  const { found, error, tolerance, changeTolerance, pickBackground, background } = useShapes(file);
   const [mirrored, setMirrored] = useState(false),
     [isCounting, setCounting] = useState(true),
     [isPicking, setPicking] = useState(false),
-    [spots, setSpots] = useState<Spot[]>([]);
+    [spots, setSpots] = useState<Spot[]>([]),
+    [counted, setCounted] = useState(found);
   const uploaded = useRef(isSaved),
     list = useRef<HTMLOListElement>(null),
     top = useRef<HTMLDivElement>(null);
@@ -32,13 +34,12 @@ export function MockupSheet({ canvas, file, isSaved = false, onClose }: Props) {
     work = image && turned({ width: canvas.work_w_cm, length: canvas.work_l_cm }, image),
     picture = image && work && { image, work };
 
-  useEffect(() => {
+  // Посчитали заново. Не в useEffect: иначе на один кадр мест и названий разное число, форма пропадает и поле теряет фокус.
+  if (found !== counted) {
+    setCounted(found);
     if (found && picture)
-      setSpots((before) =>
-        before.length ? keepNames(found.shapes, before) : guessNames(found.shapes, picture, known),
-      );
-    // Только когда посчитали заново: названия в это время могли уже вписать.
-  }, [found]);
+      setSpots(spots.length ? keepNames(found.shapes, spots) : guessNames(found.shapes, picture, known));
+  }
 
   const isReady = !!picture && spots.length === found.shapes.length,
     rugs = isReady ? rugsFrom(spots, picture, known) : [],
@@ -66,7 +67,7 @@ export function MockupSheet({ canvas, file, isSaved = false, onClose }: Props) {
       icon={isSaved ? Ruler : ImageUp}
       title={`${t(isSaved ? "area.title" : "mockup.title")}: ${t("home.canvas", { n: canvas.number })}`}
       submit={t(willCount ? "area.submit" : "save")}
-      disabled={!isReady || (isSaved && !willCount)}
+      disabled={!isReady || (isSaved && !willCount) || (willCount && background.isMissing)}
       onClose={onClose}
       onSubmit={save}
     >
@@ -174,6 +175,7 @@ export function MockupSheet({ canvas, file, isSaved = false, onClose }: Props) {
           <details className="rounded-xl bg-raised px-3.5">
             <summary className="flex min-h-12 cursor-pointer items-center font-medium">{t("area.wrong")}</summary>
             <div className="space-y-3 pb-3.5">
+              <BackgroundField background={background} />
               <Button
                 icon={Pipette}
                 aria-pressed={isPicking}

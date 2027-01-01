@@ -1,7 +1,16 @@
 import { expect, test } from "vitest";
 import type { Rug } from "../../shared/types";
 import { guessNames, keepNames, rugsFrom } from "./mockupRugs";
-import { backgroundAt, findBackground, findShapes, isSkewed, measure, type Pixels, turned } from "./shapes";
+import {
+  backgroundAt,
+  backgroundLike,
+  findBackground,
+  findShapes,
+  isSkewed,
+  measure,
+  type Pixels,
+  turned,
+} from "./shapes";
 
 const SIDE = 400,
   WORK = { width: 80, length: 80 };
@@ -33,7 +42,10 @@ function draw(background: Color, width = SIDE, height = SIDE) {
     circle: (color: Color, cx: number, cy: number, r: number) =>
       paint(color, (x, y) => (x - cx) ** 2 + (y - cy) ** 2 < r * r),
     /** Полупрозрачные чёрные линии каждые 10 см поверх всего. */
-    grid: () => paint([0, 0, 0], (x, y) => x % 10 < 0.3 || y % 10 < 0.3, 0.3),
+    grid: (color: Color = [0, 0, 0], alpha = 0.3) => paint(color, (x, y) => x % 10 < 0.3 || y % 10 < 0.3, alpha),
+    /** Рамка вдоль края, толщина в сантиметрах. */
+    frame: (color: Color, wide: number) =>
+      paint(color, (x, y) => Math.min(x, y, WORK.width - x, WORK.length - y) < wide),
   };
 }
 const found = (image: Pixels) => findShapes(image, findBackground(image));
@@ -69,6 +81,53 @@ test("без сетки, у самого края, с мелкими точка�
   p.rect(BLACK, 70, 70, 1, 1);
   p.rect(RED, 40, 40, 20, 0.2);
   expect(sizes(p.image)).toEqual([{ width_cm: 40, length_cm: 20, area_cm2: expect.closeTo(804, -1) }]);
+});
+
+test("рамка вокруг макета это не ковёр, даже когда ковёр её касается и сетка бледная", () => {
+  for (const background of [WHITE, GREEN]) {
+    const p = draw(background);
+    p.rect(BLACK, 0, 10, 30, 20);
+    p.circle(BLACK, 55, 55, 15);
+    p.grid(RED, 0.1);
+    p.frame(RED, 0.6);
+    const [rect, circle, ...rest] = sizes(p.image);
+    expect(rest).toEqual([]);
+    expect(rect).toMatchObject({ width_cm: 29, length_cm: 20 });
+    expect(circle).toMatchObject({ width_cm: 30, length_cm: 30 });
+  }
+});
+
+test("кайма толще двух процентов это ковёр", () => {
+  const p = draw(WHITE);
+  p.frame(RED, 3);
+  // Фон здесь внутри, поэтому его показывают пальцем.
+  const shapes = findShapes(p.image, backgroundAt(p.image, 200, 200)).shapes;
+  expect(measure(shapes, p.image, WORK)).toMatchObject({ width_cm: 80, length_cm: 80 });
+});
+
+test("тёмная сетка на белом и серый ковёр ровно между цветом фона и сетки", () => {
+  const p = draw(WHITE),
+    GRAY: Color = [150, 150, 150];
+  p.rect(GRAY, 5, 5, 30, 20);
+  p.rect(RED, 42, 42, 38, 38);
+  p.grid([50, 50, 50], 1);
+  expect(sizes(p.image)).toEqual([
+    { width_cm: 30, length_cm: 20, area_cm2: expect.closeTo(600, -1) },
+    { width_cm: 38, length_cm: 38, area_cm2: expect.closeTo(1444, -1) },
+  ]);
+});
+
+test("белое место, которое ковёр отрезал от фона, входит в ковёр, а половина макета нет", () => {
+  const p = draw(WHITE);
+  p.rect(RED, 45, 50, 30, 30);
+  p.rect(WHITE, 55, 60, 10, 20);
+  // Полоса делит макет на две части, обе остаются фоном.
+  p.rect(BLACK, 30, 0, 5, 80);
+  p.grid();
+  expect(sizes(p.image)).toEqual([
+    { width_cm: 5, length_cm: 80, area_cm2: expect.closeTo(400, -1) },
+    { width_cm: 30, length_cm: 30, area_cm2: expect.closeTo(900, -1) },
+  ]);
 });
 
 test("пустой макет: ковров нет", () => {
@@ -109,6 +168,18 @@ test("фон показали пальцем", () => {
   g.grid();
   const { shapes } = findShapes(g.image, backgroundAt(g.image, 50, 75));
   expect(measure(shapes, g.image, WORK)).toMatchObject({ width_cm: 20, length_cm: 20 });
+});
+
+test("цвет фона вписали: чуть неточный подходит вместе с сеткой, а того, что только внутри или нет совсем, у края нет", () => {
+  const p = draw(WHITE);
+  p.rect(BLACK, 5, 5, 70, 70);
+  p.rect(RED, 20, 20, 30, 30);
+  p.grid();
+  const by = (color: Color) => findShapes(p.image, backgroundLike(p.image, color));
+  const { shapes, hasBackground } = by([250, 250, 248]);
+  expect([shapes.length, hasBackground]).toEqual([1, true]);
+  expect(measure(shapes, p.image, WORK)).toMatchObject({ width_cm: 70, length_cm: 70 });
+  expect([by(RED).hasBackground, by([0, 0, 255]).hasBackground]).toEqual([false, false]);
 });
 
 test("прямоугольная рама: лежачая картинка подходит и к стоячей зоне, другая форма заметна", () => {
