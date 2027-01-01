@@ -11,7 +11,8 @@ import { Muted, SkeinIcon } from "../../ui";
 const WIDTHS = [64, 52, 40, 30];
 const HEIGHT_TO_WIDTH = 1.4;
 const GAP = 6;
-const MAX_HEIGHT = 200;
+/** Примерно столько же занимает полоса цветов: при переключении блок почти не прыгает. */
+const MAX_HEIGHT = 150;
 /** Место под «+N» в последнем ряду, в мотках. */
 const MORE_CELLS = 2;
 

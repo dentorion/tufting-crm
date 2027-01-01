@@ -1,6 +1,6 @@
 import type { ComponentProps } from "react";
 import type { Skein, Yarn } from "../../shared/types";
-import { modelTitle, yarnName, yarnTitle } from "../../shared/yarn";
+import { modelTitle, shortModel, yarnName, yarnTitle } from "../../shared/yarn";
 import { t } from "../i18n";
 import { grams, pieces } from "../lib/format";
 import { isWhole, totalGrams } from "../lib/stock";
@@ -92,9 +92,11 @@ export function Cabinet({ yarns, skeins, order = "model", query, mini, ...rest }
 
 /** Мест для мотков в строке: первое всегда у целых, остальные у начатых. */
 const PLACES = 4;
-const shelfBox = "flex aspect-square flex-col justify-between rounded-xl bg-raised p-1.5 text-left sm:p-2";
+/** Мест в строке списка: целые и один начатый. */
+const INLINE_PLACES = 2;
+const shelfBox = "@container flex aspect-square flex-col justify-between rounded-xl bg-raised p-1.5 text-left sm:p-2";
 /** Моток на полке при просмотре: в узкой полке ниже, чтобы она осталась квадратной. */
-const SMALL = "aspect-5/7 w-full max-w-6 sm:max-w-8";
+const SMALL = "aspect-5/7 w-full max-w-5 @min-[7rem]:max-w-6";
 const placesBox = "w-full items-start";
 
 /** Цвета подряд. Линия стоит слева от каждого, а у первого в строке попадает за край и не видна. */
@@ -140,7 +142,7 @@ function sorted(skeins: Skein[]) {
 
 type Look = Pick<ComponentProps<typeof SkeinIcon>, "className" | "inline">;
 /** Моток в строке списка. */
-const TINY = "aspect-5/7 w-4";
+const TINY = "aspect-5/7 w-3";
 
 /** Целых нет: их место занимает бледный контур, чтобы начатые не сдвигались. */
 const NoWhole = ({ hex, ...look }: { hex: string } & Look) => (
@@ -162,8 +164,8 @@ type SkeinRowProps = {
 /** Остаток пряжи строкой: целые с «×N», за ними начатые с весом. Не поместились: «+N». */
 export function SkeinRow({ yarn, skeins, className, inline, all }: SkeinRowProps) {
   const { open, groups } = sorted(skeins);
-  const places = PLACES - Math.max(1, groups.length),
-    shown = !all && open.length > places ? open.slice(0, places - 1) : open,
+  const left = (inline ? INLINE_PLACES : PLACES) - Math.max(1, groups.length),
+    shown = !all && open.length > left ? open.slice(0, Math.max(inline ? 1 : 0, left - 1)) : open,
     hidden = open.length - shown.length;
   const look: Look = { inline, className: inline ? TINY : SMALL };
   return (
@@ -175,20 +177,35 @@ export function SkeinRow({ yarn, skeins, className, inline, all }: SkeinRowProps
       {shown.map((s) => (
         <SkeinIcon key={s.id} hex={yarn.hex} part={s.weight_g / s.full_g} weight={grams(s.weight_g)} {...look} />
       ))}
-      {hidden > 0 && <span className="self-center text-center text-sm font-semibold">+{hidden}</span>}
+      {hidden > 0 && (
+        <span className={`self-center text-center font-semibold ${inline ? "text-(length:--caption)" : "text-sm"}`}>
+          +{hidden}
+        </span>
+      )}
     </span>
   );
 }
 
 type ShelfProps = Pick<CabinetProps, "picked" | "onPick" | "onOpen"> & YarnShelf & { model: string };
-/** Полка одного цвета: номер, общий вес и строка мотков. При просмотре нажимается целиком, при выборе каждый моток отдельно. */
+/** Полка одного цвета: номер, название цвета, общий вес и строка мотков. При просмотре нажимается целиком, при выборе каждый моток отдельно. */
 function Shelf({ yarn, skeins, model, picked, onPick, onOpen }: ShelfProps) {
   const { open, groups } = sorted(skeins),
     total = grams(totalGrams(skeins));
   const about = (
     <span className="block w-full min-w-0 leading-tight">
       <span className="block break-words font-bold">{yarn.color}</span>
-      <span className="block truncate text-xs text-muted">{[total, model].filter(Boolean).join(" · ")}</span>
+      {yarn.color_name && (
+        // В узкой полке вторая строка названия не оставила бы места моткам.
+        <span
+          title={yarn.color_name}
+          className="line-clamp-1 text-[0.6875rem] leading-[1.15] break-all @min-[7rem]:line-clamp-2 @min-[7rem]:break-normal @min-[7rem]:wrap-break-word"
+        >
+          {yarn.color_name}
+        </span>
+      )}
+      <span className="block truncate text-[0.6875rem] text-muted @min-[7rem]:text-xs">
+        {[total, shortModel(model)].filter(Boolean).join(" · ")}
+      </span>
     </span>
   );
   if (!picked) {

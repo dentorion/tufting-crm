@@ -114,6 +114,67 @@
   --color-row-4: #63c6d6;
   --color-row-7: #c9d36a;
 }
+/* Контур мотков и линии диаграмм у этих двух из тёмной. Пятый цвет ряда свой: их accent слился бы с соседними. */
+:root[data-palette="amethyst"] {
+  --color-paper: #0e0b1d;
+  --color-surface: #1a1430;
+  --color-raised: #2a1e4d;
+  --color-input: #2a1e4d;
+  --color-line: #3a3a52;
+  --color-field: #55527a;
+  --color-shelf: #5a3b8c;
+  --color-stripe: #241a42;
+  --color-stripe-warm: #30204a;
+  --color-tint-strong: #4b3177;
+  --color-tint-fill: #3b2a66;
+  --color-tint-muted: #c9c2e3;
+  --color-ink: #f0edf9;
+  --color-muted: #ada5cf;
+  --color-accent: #b3a6ea;
+  --color-brand: #8b7cc7;
+  --color-brand-soft: #a193d9;
+  --color-on-brand: #0e0b1d;
+  --color-good: #8fd6b0;
+  --color-danger: #ff8f9b;
+  --color-on-danger: #0e0b1d;
+  --color-row-1: #f09cc4;
+  --color-row-2: #b9a2f5;
+  --color-row-3: #7fb0f5;
+  --color-row-4: #6ccbd9;
+  --color-row-5: #f5a86b;
+  --color-row-7: #d8ca68;
+  --shade: #05030d;
+}
+:root[data-palette="plum"] {
+  --color-paper: #00030e;
+  --color-surface: #0b0e1a;
+  --color-raised: #2c1b2f;
+  --color-input: #2c1b2f;
+  --color-line: #3d2a40;
+  --color-field: #6a4a68;
+  --color-shelf: #5e3a5c;
+  --color-stripe: #1b1524;
+  --color-stripe-warm: #2a1a28;
+  --color-tint-strong: #553453;
+  --color-tint-fill: #44293f;
+  --color-tint-muted: #d9c3cf;
+  --color-ink: #f3e9ec;
+  --color-muted: #b9a3b1;
+  --color-accent: #d79bbb;
+  --color-brand: #b47a9a;
+  --color-brand-soft: #c892af;
+  --color-on-brand: #00030e;
+  --color-good: #8fd1aa;
+  --color-danger: #ff8a75;
+  --color-on-danger: #00030e;
+  --color-row-1: #f29ac0;
+  --color-row-2: #bda3f0;
+  --color-row-3: #7cb0f0;
+  --color-row-4: #6cc8d6;
+  --color-row-5: #f2a569;
+  --color-row-7: #d4c562;
+  --shade: #000107;
+}
 /* Выбранное и важные кнопки: цветная подложка. Подписи на ней контрастнее обычных. */
 @utility bg-tint {
   --color-muted: var(--color-tint-muted);
@@ -246,7 +307,7 @@ input[type="date"]::-webkit-calendar-picker-indicator {
 @keyframes arrived {
   from,
   50% {
-    background-color: var(--color-tint);
+    background-color: var(--color-tint-fill);
     outline: 2px solid var(--color-accent);
   }
 }

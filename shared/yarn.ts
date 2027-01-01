@@ -15,5 +15,13 @@ export const yarnName = (y: Names) => [y.brand, y.model, y.color].filter(Boolean
 /** То же с цветом словами, для выбора и поиска: «YarnArt Norway 30, черный». */
 export const yarnTitle = (y: Names & { color_name: string }) => [yarnName(y), y.color_name].filter(Boolean).join(", ");
 
+/** Модель для тесных мест: второе и следующие слова до первой буквы, «Merino Bulky» → «Merino B.» */
+export function shortModel(model: string) {
+  const [first = "", ...rest] = model.trim().split(/\s+/);
+  return [first, ...rest.map((word) => `${word[0]}.`)].join(" ");
+}
+/** «Merino B. 556»: без фирмы. Если модели нет, фирма остаётся, иначе был бы один номер. */
+export const shortYarnName = (y: Names) => [shortModel(y.model) || y.brand, y.color].filter(Boolean).join(" ");
+
 /** Цвет новой пряжи, пока его не выбрали. */
 export const DEFAULT_HEX = "#d8c3a5";

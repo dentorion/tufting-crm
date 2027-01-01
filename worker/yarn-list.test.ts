@@ -38,11 +38,11 @@ test("цвет в списке добавляют, правят и убираю�
   let s = await get();
   const model_id = s.models.find((m: any) => m.name === "Norway").id,
     color = { hex: "#112233", color_name: "ночь" };
-  expect((await act("color.add", { ...color, model_id, color: "30" })).error).toBe("name_taken");
+  expect((await act("color.add", { ...color, model_id, color: "30" })).error).toBe("yarn_taken");
   expect((await act("color.add", { ...color, model_id, color: "030" })).error).toBe("similar_name");
   s = await act("color.add", { ...color, model_id, color: "777" });
   const { id } = find(s, "777");
-  expect((await act("color.edit", { ...color, id, color: "30" })).error).toBe("name_taken");
+  expect((await act("color.edit", { ...color, id, color: "30" })).error).toBe("yarn_taken");
   s = await act("color.edit", { ...color, id, color: "778" });
   expect(find(s, "778")).toMatchObject({ id, brand: "YarnArt", hex: "#112233" });
   s = await act("color.remove", { id });
@@ -55,4 +55,35 @@ test("цвет в списке добавляют, правят и убираю�
   // Купили снова: она опять в списке, той же записью.
   s = await buy({ ...NEW, color: "843", qty: 1, total: 100 });
   expect(find(s, "843")).toMatchObject({ id: bought.id, removed: 0 });
+});
+
+test("правка цвета: мотки и закупки остаются при пряже, список при запуске её не возвращает, отмена возвращает", async () => {
+  let s = await get();
+  const old = s.yarns.find((y: any) => y.model === "Puchatek" && y.color === "4"),
+    count = s.yarns.length;
+  s = await buy({ kind: "yarn", yarn_id: old.id, skein_g: 100, qty: 2, total: 1000 });
+  const edit = (patch: object) => act("color.edit", { ...old, ...patch });
+  expect((await edit({ color: " " })).error).toBe("bad_input");
+  expect((await edit({ color: "42" })).error).toBe("yarn_taken");
+  expect((await edit({ color: "042" })).error).toBe("similar_name");
+  // «04» похоже только на неё саму: переспрашивать не о чем.
+  s = await edit({ color: "04", color_name: "лимонный", hex: "#ffe000" });
+  const changed = { id: old.id, color: "04", color_name: "лимонный", hex: "#ffe000" };
+  expect(s.yarns.find((y: any) => y.id === old.id)).toMatchObject(changed);
+  expect(s.skeins.filter((k: any) => k.yarn_id === old.id)).toHaveLength(2);
+  expect(s.events[0].data).toMatchObject({
+    name: "Bester Puchatek 04",
+    changes: [
+      { field: "color", from: "4", to: "04" },
+      { field: "color_name", from: old.color_name, to: "лимонный" },
+      { field: "hex", from: old.hex, to: "#ffe000" },
+    ],
+  });
+
+  await fillList();
+  s = await get();
+  expect(s.yarns).toHaveLength(count);
+  expect(s.yarns.find((y: any) => y.id === old.id)).toMatchObject(changed);
+  s = await act("undo", { seq: s.events[0].seq });
+  expect(s.yarns.find((y: any) => y.id === old.id)).toEqual(old);
 });

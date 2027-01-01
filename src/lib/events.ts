@@ -1,15 +1,15 @@
-import type { HistoryEvent, SaleChange } from "../../shared/types";
+import type { HistoryEvent, FieldChange } from "../../shared/types";
 import { t } from "../i18n";
 import { area, day, grams, qty, usedQty, zl } from "./format";
 
 /** «цена 350,00 zł → 300,00 zł». */
-function changeText({ field, from, to }: SaleChange): string {
-  const show = (v: SaleChange["from"]) => {
-    if (v === null || v === "") return t("ev.sale.empty");
+function changeText({ field, from, to }: FieldChange): string {
+  const show = (v: FieldChange["from"]) => {
+    if (v === null || v === "") return t("ev.change.empty");
     if (typeof v === "number") return zl(v);
     return field === "sold_on" ? day(v) : v;
   };
-  return `${t(`ev.sale.${field}`)} ${show(from)} → ${show(to)}`;
+  return `${t(`ev.change.${field}`)} ${show(from)} → ${show(to)}`;
 }
 
 /** Подпись события для истории: шаблон «ev.<тип>» и подробности действия. */
@@ -23,7 +23,7 @@ export function eventText(e: HistoryEvent): string {
     words.qty = (e.type === "stock.writeoff" ? usedQty : qty)(data.kind, data.qty);
   if (e.type.startsWith("item.")) words.note = data.service ? "" : `: ${words.qty}`;
   if (e.type.startsWith("item.") && data.comment) words.note += `${data.service ? ": " : ", "}${data.comment}`;
-  if (e.type === "purchase.edit") words.note = "";
+  if (e.type === "purchase.edit" || e.type === "color.edit") words.note = "";
   if (e.type === "stock.recount") {
     words.from = usedQty(data.kind!, Number(data.from));
     words.to = usedQty(data.kind!, Number(data.to));
@@ -45,7 +45,7 @@ export function eventText(e: HistoryEvent): string {
     words.price = data.prices.map((x) => `${x.price === null ? t("rug.noPrice") : zl(x.price)} (${x.name})`).join(", ");
   if (data.norms)
     words.note = data.norms
-      .map((n) => `${t(`kind.${n.kind}`)} ${n.qty === null ? t("ev.sale.empty") : usedQty(n.kind, n.qty)}`)
+      .map((n) => `${t(`kind.${n.kind}`)} ${n.qty === null ? t("ev.change.empty") : usedQty(n.kind, n.qty)}`)
       .join(", ");
   if (e.type === "usage.save")
     words.note =

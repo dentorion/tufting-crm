@@ -24,6 +24,7 @@ export function look(grids: Record<string, string>): Look {
       const style = getComputedStyle(el),
         edge = el.getBoundingClientRect();
       if (/auto|scroll/.test(style.overflowX)) break; // такой список листают вбок намеренно
+      if (style.textOverflow === "ellipsis" && el.closest("[title]")) break; // сокращено намеренно, целиком в подсказке
       const holds = style.overflowX !== "visible" || parseFloat(style.borderRightWidth) > 0 || el.tagName === "MAIN";
       if (!holds) continue;
       // Целиком за краем: так скрывают лишние строки списка.

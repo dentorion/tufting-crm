@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { t } from "../../i18n";
-import { STOCK_TABS, stockPlace } from "../../lib/links";
+import { LEFTOVERS, STOCK_TABS, stockPlace } from "../../lib/links";
 import { MaterialList, Materials } from "./Materials";
 import { Plan } from "./Plan";
 import { Rugs } from "./Rugs";
@@ -16,7 +16,8 @@ export function Stock({ link, rugId, period }: Props) {
   const place = stockPlace(link);
   const [tab, setTab] = useState(place.tab),
     [view, setView] = useState(place.view),
-    [kind, setKind] = useState(place.kind);
+    [kind, setKind] = useState(place.kind),
+    [onlyLeft, setOnlyLeft] = useState(rugId === LEFTOVERS);
   return (
     <div className="space-y-4">
       <div className="grid grid-cols-6 rounded-xl bg-surface p-1 @half:grid-cols-5 md:max-w-3xl">
@@ -32,7 +33,9 @@ export function Stock({ link, rugId, period }: Props) {
           </button>
         ))}
       </div>
-      {tab === "materials" && <Materials kind={kind} onKind={setKind} />}
+      {tab === "materials" && (
+        <Materials kind={kind} onKind={setKind} onlyLeft={onlyLeft} onAll={() => setOnlyLeft(false)} />
+      )}
       {tab === "rugs" && <Rugs view={view} onView={setView} rugId={rugId} firstPeriod={period} />}
       {tab === "tools" && <MaterialList kind="tool" />}
       {tab === "plan" && <Plan />}

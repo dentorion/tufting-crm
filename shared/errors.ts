@@ -51,6 +51,7 @@ export type ErrorCode =
   | "no_user"
   | "yarn_merge"
   | "similar_name"
+  | "yarn_taken"
   | "weight_over"
   | "stock_changed"
   | "unit_too_heavy"

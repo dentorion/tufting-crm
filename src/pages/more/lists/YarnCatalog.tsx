@@ -1,13 +1,13 @@
-import { ArrowLeft, ChevronRight, Palette, Pencil, Plus, Search, Trash2 } from "lucide-react";
+import { ArrowLeft, ChevronRight, Pencil, Plus, Search, Trash2 } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { MAX_LENGTH } from "../../../../shared/domain";
 import { compareNames, hasWords, sameName } from "../../../../shared/names";
 import type { Brand, Yarn, YarnModel } from "../../../../shared/types";
-import { DEFAULT_HEX, yarnName, yarnTitle } from "../../../../shared/yarn";
+import { yarnName, yarnTitle } from "../../../../shared/yarn";
 import { t } from "../../../i18n";
-import { useActWithConsent, useApp } from "../../../lib/api";
+import { useApp } from "../../../lib/api";
 import { links } from "../../../lib/links";
-import { Button, Confirm, Field, IconButton, Muted, Note, Sheet } from "../../../ui";
+import { Button, Confirm, Field, IconButton, Muted, Note } from "../../../ui";
+import { ColorSheet } from "./ColorSheet";
 import { AddRow, EditableRow, Rows } from "./rows";
 
 /** Известная пряжа: фирмы, модели и цвета. Есть ли она на складе, здесь не важно.
@@ -158,32 +158,5 @@ function AddColor({ model }: { model: YarnModel }) {
       </Button>
       {open && <ColorSheet body={{ model_id: model.id }} onClose={() => setOpen(false)} />}
     </div>
-  );
-}
-
-/** Цвет пряжи. yarn: который правят, без него новый. body: что добавить к запросу. */
-function ColorSheet({ yarn, body, onClose }: { yarn?: Yarn; body: object; onClose: () => void }) {
-  const actWithConsent = useActWithConsent();
-  return (
-    <Sheet
-      icon={Palette}
-      title={yarn ? t("set.color.editTitle") : t("set.color.add")}
-      submit={yarn ? undefined : t("add")}
-      onClose={onClose}
-      onSubmit={({ color, color_name, hex }) =>
-        actWithConsent(yarn ? "color.edit" : "color.add", { ...body, color, color_name, hex })
-      }
-    >
-      <Field label={t("yarn.color")} name="color" maxLength={MAX_LENGTH.name} defaultValue={yarn?.color} />
-      <Field
-        label={t("yarn.colorName")}
-        name="color_name"
-        required={false}
-        maxLength={MAX_LENGTH.name}
-        defaultValue={yarn?.color_name}
-      />
-      <Field label={t("yarn.hex")} name="hex" type="color" defaultValue={yarn?.hex ?? DEFAULT_HEX} />
-      {yarn && <Note>{t("set.color.editHint")}</Note>}
-    </Sheet>
   );
 }

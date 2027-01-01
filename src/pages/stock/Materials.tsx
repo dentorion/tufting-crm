@@ -1,6 +1,6 @@
-import { ArrowDownWideNarrow, Columns4, PackageMinus, PackageOpen, Plus, Scale, Search } from "lucide-react";
+import { ArrowDownWideNarrow, Columns4, FilterX, PackageMinus, PackageOpen, Plus, Scale, Search } from "lucide-react";
 import { useState } from "react";
-import { type Kind, type MaterialKind, RUG_KINDS } from "../../../shared/domain";
+import { type Kind, type MaterialKind, PLAN_SCRAP_G, RUG_KINDS } from "../../../shared/domain";
 import type { Material, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
@@ -10,9 +10,10 @@ import { kindIcon } from "../../lib/icons";
 import { inStock, knownYarns, outOfStock, yarnsGone } from "../../lib/stock";
 import {
   foundByColor,
+  leftovers,
   savedMini,
-  savedOrder,
   saveMini,
+  savedOrder,
   saveOrder,
   SHELF_ORDERS,
   shelfGroups,
@@ -42,12 +43,15 @@ import { WriteOffSheet } from "./WriteOffSheet";
 import { YarnInWork } from "./YarnInWork";
 import { YarnSheet } from "./YarnSheet";
 
-export function Materials({ kind, onKind }: { kind: Kind; onKind: (k: Kind) => void }) {
+/** onlyLeft: пряжа показана не вся, а только остатки. onAll: снять этот отбор. */
+type ShelfFilter = { onlyLeft: boolean; onAll: () => void };
+type MaterialsProps = ShelfFilter & { kind: Kind; onKind: (k: Kind) => void };
+export function Materials({ kind, onKind, ...filter }: MaterialsProps) {
   return (
     <>
       <Chips value={kind} onChange={onKind} items={RUG_KINDS.map((k) => [k, t(`kind.${k}`), <KindIcon kind={k} />])} />
       <hr className="border-line" />
-      {kind === "yarn" ? <YarnShelf /> : kind === "glue" ? <GlueShelf /> : <MaterialList kind={kind} />}
+      {kind === "yarn" ? <YarnShelf {...filter} /> : kind === "glue" ? <GlueShelf /> : <MaterialList kind={kind} />}
     </>
   );
 }
@@ -92,7 +96,7 @@ export function MaterialList({ kind }: { kind: MaterialKind }) {
   );
 }
 
-function YarnShelf() {
+function YarnShelf({ onlyLeft, onAll }: ShelfFilter) {
   const { s } = useApp();
   const [open, setOpen] = useState<"add" | "writeOff" | "recount" | null>(null),
     [yarn, setYarn] = useState<Yarn>(),
@@ -103,7 +107,8 @@ function YarnShelf() {
     isEmpty = !onShelf.length,
     isSearching = query.trim() !== "";
   const gone = foundByColor(yarnsGone(s), query, (y) => y.color),
-    isFound = shelfGroups(s.yarns, s.skeins, order, query).length > 0;
+    yarns = onlyLeft ? leftovers(s.yarns, s.skeins) : s.yarns,
+    isFound = shelfGroups(yarns, s.skeins, order, query).length > 0;
   return (
     <>
       {!isEmpty && (
@@ -151,9 +156,17 @@ function YarnShelf() {
       <Card>
         {knownYarns(s).length ? (
           <>
+            {onlyLeft && (
+              <div className="mb-4">
+                <Button soft icon={FilterX} onClick={onAll}>
+                  {t("shelf.onlyLeft", { g: PLAN_SCRAP_G })}
+                </Button>
+              </div>
+            )}
+            {onlyLeft && !yarns.length && <Muted>{t("shelf.noLeft")}</Muted>}
             {isEmpty && <Muted>{t("stock.none")}</Muted>}
             {isSearching && !isFound && <Muted>{t(gone.length ? "shelf.gone" : "shelf.notFound")}</Muted>}
-            <Cabinet yarns={s.yarns} skeins={s.skeins} order={order} query={query} mini={isMini} onOpen={setYarn} />
+            <Cabinet yarns={yarns} skeins={s.skeins} order={order} query={query} mini={isMini} onOpen={setYarn} />
             <div className="mt-4 flex flex-wrap gap-x-2">
               <SmallButton icon={Plus} text={t("yarn.addOpen")} onClick={() => setOpen("add")} />
               {!isEmpty && <SmallButton icon={PackageMinus} text={t("off.do")} onClick={() => setOpen("writeOff")} />}

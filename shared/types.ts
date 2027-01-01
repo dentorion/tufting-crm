@@ -227,9 +227,11 @@ export type HistoryEvent = {
 };
 /** Часть истории, новые сверху. total: сколько всего подходит под отбор. */
 export type EventsPage = { events: HistoryEvent[]; total: number };
-/** Что исправили в продаже. Площадка названием, null: не указано. */
-export type SaleChange = {
-  field: "price" | "sold_on" | "platform" | "fee" | "shipping" | "comment";
+/** Что исправили в продаже, закупке или цвете пряжи. Площадка названием, null: не указано. */
+/** Что в пряже правит человек. */
+type YarnColor = Pick<Yarn, "color" | "color_name" | "hex">;
+export type FieldChange = {
+  field: "price" | "sold_on" | "platform" | "fee" | "shipping" | "comment" | keyof YarnColor;
   from: string | number | null;
   to: string | number | null;
 };
@@ -249,7 +251,7 @@ export type EventData = Partial<{
   prices: { name: string; price: number | null }[];
   /** Каким внесли ковёр. */
   step: EntryStep;
-  changes: SaleChange[];
+  changes: FieldChange[];
   /** Куплено обслуживание: количества у него нет. */
   service: boolean;
   ad_status: { from: AdStatus; to: AdStatus };

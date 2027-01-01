@@ -31,6 +31,7 @@ async function forgetYarns(tx: Tx, where: Where) {
   for (const y of (await tx.all("yarns")).filter(isOf(where))) await forgetYarn(tx, y);
 }
 
+const YARN_COLOR = ["color", "color_name", "hex"] as const;
 const colorInput = (p: Input) => ({
   color: title(p.color, MAX_LENGTH.name),
   color_name: optionalTitle(p.color_name, MAX_LENGTH.name),
@@ -166,7 +167,7 @@ export const settingsActions = {
       yarn = { brand: brand.name, model: model.name, ...colorInput(p), removed: 0 };
     const yarns = await tx.all("yarns"),
       known = yarns.find((y) => sameYarn(y, yarn));
-    must(!known || known.removed, "name_taken");
+    must(!known || known.removed, "yarn_taken", known && yarnName(known));
     if (known) tx.update("yarns", known, yarn);
     else {
       mustBeNewColor(yarns, yarn, p.new_name === true);
@@ -180,10 +181,16 @@ export const settingsActions = {
       patch = colorInput(p),
       others = (await tx.all("yarns")).filter((y) => y.id !== old.id),
       next = { ...old, ...patch };
-    must(!others.some((y) => sameYarn(y, next)), "name_taken");
+    const twin = others.find((y) => sameYarn(y, next));
+    must(!twin, "yarn_taken", twin && yarnName(twin));
     if (!sameName(old.color, next.color)) mustBeNewColor(others, next, p.new_name === true);
     tx.update("yarns", old, patch);
-    return { from: yarnName(old), name: yarnName(next) };
+    const changes = YARN_COLOR.filter((field) => old[field] !== next[field]).map((field) => ({
+      field,
+      from: old[field],
+      to: next[field],
+    }));
+    return { name: yarnName(next), changes };
   },
   /** Убирает цвет из списка. Купленные мотки и закупки остаются. */
   async "color.remove"(tx, p) {

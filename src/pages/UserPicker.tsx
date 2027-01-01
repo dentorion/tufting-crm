@@ -13,11 +13,11 @@ export const UserPicker = ({ people, chosen, onPick }: Props) => (
         key={id}
         chosen={id === chosen}
         onClick={() => onPick(id)}
-        className="min-w-0 items-center gap-3 py-2 pl-2.5 pr-3 text-base! sm:min-w-44"
+        className="min-w-0 items-center gap-1.5 py-2 pl-2 pr-2.5 text-base! sm:min-w-44 sm:gap-3 sm:pl-2.5 sm:pr-3"
       >
-        <UserIcon icon={icon} className="size-11" />
+        <UserIcon icon={icon} className="size-9 sm:size-11" />
         <span className="min-w-0 flex-1 break-words text-left">{name}</span>
-        {id === chosen && <Check aria-hidden className="size-5 shrink-0" />}
+        {id === chosen && <Check aria-hidden className="size-4 shrink-0 sm:size-5" />}
       </PickButton>
     ))}
   </div>

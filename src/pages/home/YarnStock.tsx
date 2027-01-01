@@ -9,29 +9,16 @@ import { links } from "../../lib/links";
 import { Card, Muted, Title } from "../../ui";
 import { LinkArrow } from "./LinkCard";
 import { SkeinGrid } from "./SkeinGrid";
+import { YarnBand } from "./YarnBand";
 
-/** Два списка пряжи. more: где посмотреть его целиком. */
-const lists = {
-  shelf: { label: "home.inStock", empty: "home.noStock", more: links.materials("yarn") },
-  rug: { label: "home.inWork", empty: "home.noWork", more: links.frames },
-} as const;
-type ListName = keyof typeof lists;
+const PLACES = { shelf: "home.inStock", rug: "home.inWork" } as const;
+type Place = keyof typeof PLACES;
 
-const bigGrams = (n: number) => t("unit.g", { n: n.toLocaleString(lang) });
-
-/** Вся пряжа мотками. Переключатель сверху показывает либо склад, либо то, что взято в работу. */
+/** Вся пряжа. Переключатель показывает либо склад полосой цветов, либо мотки, взятые в работу. */
 export function YarnStock() {
   const { s } = useApp();
-  const [name, setName] = useState<ListName>("shelf");
-  const inList = (k: ListName) => s.skeins.filter((x) => x.state === k);
-  const skeins = inList(name);
-  // Порядок как в шкафу: цвета от светлых к тёмным, у каждого сначала начатые мотки.
-  const list = lightFirst(s.yarns).flatMap((yarn) =>
-    skeins
-      .filter((k) => k.yarn_id === yarn.id)
-      .sort((a, b) => Number(isWhole(a)) - Number(isWhole(b)))
-      .map((skein) => ({ skein, yarn })),
-  );
+  const [place, setPlace] = useState<Place>("shelf");
+  const skeinsIn = (k: Place) => s.skeins.filter((x) => x.state === k);
   return (
     <Card className="flex flex-col">
       {/* Ссылка только стрелка: в блоке свои кнопки. */}
@@ -50,30 +37,53 @@ export function YarnStock() {
       >
         {t("home.yarn")}
       </Title>
-      <div className="my-4 flex gap-2">
-        {(Object.keys(lists) as ListName[]).map((k) => (
-          <ListButton key={k} label={t(lists[k].label)} skeins={inList(k)} on={k === name} onClick={() => setName(k)} />
+      <div
+        role="group"
+        aria-label={t("home.yarnPlace")}
+        className="my-4 grid grid-cols-2 gap-1 rounded-xl bg-raised p-1"
+      >
+        {(Object.keys(PLACES) as Place[]).map((k) => (
+          <PlaceButton key={k} label={t(PLACES[k])} skeins={skeinsIn(k)} on={k === place} onClick={() => setPlace(k)} />
         ))}
       </div>
-      {list.length ? (
-        <SkeinGrid key={name} list={list} moreHref={lists[name].more} />
-      ) : (
-        <Muted>{t(lists[name].empty)}</Muted>
-      )}
+      {/* Не ниже полосы цветов, даже когда в работе пусто. */}
+      <div className="flex min-h-40 flex-1 flex-col">
+        {place === "shelf" ? <YarnBand /> : <InWork skeins={skeinsIn("rug")} />}
+      </div>
     </Card>
   );
 }
 
-type ListButtonProps = { label: string; skeins: Skein[]; on: boolean; onClick: () => void };
-const ListButton = ({ label, skeins, on, onClick }: ListButtonProps) => (
+/** Мотки в работе. Порядок как в шкафу: цвета от светлых к тёмным, у каждого сначала начатые мотки. */
+function InWork({ skeins }: { skeins: Skein[] }) {
+  const { s } = useApp();
+  const list = lightFirst(s.yarns).flatMap((yarn) =>
+    skeins
+      .filter((k) => k.yarn_id === yarn.id)
+      .sort((a, b) => Number(isWhole(a)) - Number(isWhole(b)))
+      .map((skein) => ({ skein, yarn })),
+  );
+  return list.length ? (
+    <SkeinGrid list={list} moreHref={links.frames} />
+  ) : (
+    <div className="m-auto">
+      <Muted>{t("home.noWork")}</Muted>
+    </div>
+  );
+}
+
+type PlaceButtonProps = { label: string; skeins: Skein[]; on: boolean; onClick: () => void };
+const PlaceButton = ({ label, skeins, on, onClick }: PlaceButtonProps) => (
   <button
     type="button"
     aria-pressed={on}
     onClick={onClick}
-    className="min-h-13 min-w-0 rounded-xl border border-transparent bg-raised px-3 py-1.5 text-left leading-tight transition hover:border-muted aria-pressed:border-accent aria-pressed:bg-tint"
+    className="min-h-13 min-w-0 rounded-lg border border-transparent px-2 py-1.5 text-center leading-tight transition hover:bg-ink/5 aria-pressed:border-accent aria-pressed:bg-tint"
   >
-    <span className={`block text-xs ${on ? "text-accent" : "text-muted"}`}>{label}</span>
+    <span className={`block text-xs font-semibold ${on ? "text-accent" : "text-muted"}`}>{label}</span>
     <span className="font-bold">{pieces(skeins.length)}</span>{" "}
-    <span className="whitespace-nowrap text-xs text-muted">{bigGrams(totalGrams(skeins))}</span>
+    <span className="whitespace-nowrap text-xs text-muted">
+      {t("unit.g", { n: totalGrams(skeins).toLocaleString(lang) })}
+    </span>
   </button>
 );

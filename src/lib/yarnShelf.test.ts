@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import type { Skein, Yarn } from "../../shared/types";
-import { byGradient, foundByColor, shelfGroups, type ShelfOrder } from "./yarnShelf";
+import { bandIndex, bandShares, leftovers, byGradient, foundByColor, shelfGroups, type ShelfOrder } from "./yarnShelf";
 
 const yarn = (color: string, hex: string, model = "Bulky", brand = "Альфа") =>
   ({ id: `${model} ${color}`, brand, model, color, hex }) as Yarn;
@@ -34,6 +34,35 @@ test("поиск: нули и пробелы не важны, точный но�
   expect(find("777")).toEqual([]);
   expect(find("  ")).toEqual(list);
   expect(foundByColor(["0", "10"], "0", (x) => x)).toEqual(["0", "10"]);
+});
+
+test("полоса цветов: ширина растёт с весом, последние граммы видны, место находит свой цвет", () => {
+  const shares = bandShares([900, 90, 10]);
+  expect(shares.reduce((a, b) => a + b)).toBeCloseTo(1);
+  expect(shares[0]).toBeGreaterThan(shares[1]);
+  expect(shares[1]).toBeGreaterThan(shares[2]);
+  // Поровну было бы по трети: самый лёгкий цвет не уже 40% от неё.
+  expect(shares[2]).toBeGreaterThan(0.4 / 3);
+  const middles = shares.map((x, i) => shares.slice(0, i).reduce((a, b) => a + b, 0) + x / 2);
+  expect(middles.map((at) => bandIndex(shares, at))).toEqual([0, 1, 2]);
+  expect([-0.1, 0, 1, 1.5].map((at) => bandIndex(shares, at))).toEqual([0, 0, 2, 2]);
+});
+
+test("остатки: меньше 50 г всего цвета на складе, взятое в работу не в счёт", () => {
+  const few = yarn("1", "#ffffff"),
+    edge = yarn("2", "#ffffff"),
+    two = yarn("3", "#ffffff"),
+    busy = yarn("4", "#ffffff"),
+    none = yarn("5", "#ffffff");
+  const skeins = [
+    skein(few, 49),
+    skein(edge, 50),
+    skein(two, 30),
+    skein(two, 30),
+    skein(busy, 10),
+    skein(busy, 90, "rug"),
+  ];
+  expect(leftovers([few, edge, two, busy, none], skeins)).toEqual([few, busy]);
 });
 
 test("полки: группы, количество, поиск вместе с порядком, пустых нет", () => {

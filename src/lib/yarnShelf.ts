@@ -1,4 +1,5 @@
 // Полки с пряжей на складе: порядок, группы и поиск по номеру цвета.
+import { PLAN_SCRAP_G } from "../../shared/domain";
 import { compareNames } from "../../shared/names";
 import type { Skein, Yarn } from "../../shared/types";
 import { modelTitle } from "../../shared/yarn";
@@ -72,6 +73,27 @@ export const foundByColor = <T>(list: T[], query: string, colorOf: (x: T) => str
         .sort((a, b) => a.rank! - b.rank!)
         .map((m) => m.x)
     : list;
+
+/** Цвета, которых на складе почти не осталось. */
+export const leftovers = (yarns: Yarn[], skeins: Skein[]) =>
+  yarns.filter((yarn) => {
+    const left = totalGrams(skeins.filter((k) => k.yarn_id === yarn.id && k.state === "shelf"));
+    return left > 0 && left < PLAN_SCRAP_G;
+  });
+
+/** Часть полосы, которую делят поровну: без неё последние граммы цвета не было бы видно. */
+const EVEN_SHARE = 0.4;
+/** Ширина каждого цвета на полосе, в сумме 1: тем шире, чем больше весит. */
+export function bandShares(weights: number[]): number[] {
+  const total = weights.reduce((a, b) => a + b, 0);
+  return weights.map((w) => EVEN_SHARE / weights.length + ((1 - EVEN_SHARE) * w) / total);
+}
+/** Какой цвет в этом месте полосы. at: от 0 до 1, за краем берём крайний. */
+export function bandIndex(shares: number[], at: number): number {
+  let end = 0;
+  const found = shares.findIndex((x) => at < (end += x));
+  return found < 0 ? shares.length - 1 : found;
+}
 
 const gramsOf = (shelves: YarnShelf[]) => totalGrams(shelves.flatMap((x) => x.skeins));
 

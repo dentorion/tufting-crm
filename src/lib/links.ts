@@ -37,10 +37,14 @@ export function readVisit(query = ""): Visit | undefined {
   return period ? { period } : undefined;
 }
 
+/** Конец адреса «Склад → Пряжа», который оставляет только остатки. */
+export const LEFTOVERS = "left";
+
 export const links = {
   home: "#home",
   purchases: (kind: Kind) => `#buy/${kind}`,
   materials: (kind: RugKind) => `#stock/${kind}`,
+  leftovers: `#stock/yarn/${LEFTOVERS}`,
   /** rugId: к какому ковру прокрутить список. */
   rugs: (view: RugView, rugId?: string) => ["#stock", view, rugId].filter(Boolean).join("/"),
   plan: "#stock/plan",

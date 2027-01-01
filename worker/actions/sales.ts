@@ -1,5 +1,5 @@
 import { ENTRY_STEPS, MAX_LENGTH, stepOf } from "../../shared/domain";
-import type { Listing, RugRow, Sale, SaleChange } from "../../shared/types";
+import type { Listing, RugRow, Sale, FieldChange } from "../../shared/types";
 import { must } from "../errors";
 import { bad, date, type Input, int, oneOf, optionalInt, optionalText } from "../input";
 import type { Tx } from "../tx";
@@ -159,7 +159,7 @@ export const saleActions = {
     const rug = await tx.get("rugs", sale.rug_id),
       next = await saleInput(tx, p, sale);
     const nameOf = async (id: string | null) => id && (await tx.get("platforms", id)).name;
-    const changes: SaleChange[] = [];
+    const changes: FieldChange[] = [];
     for (const field of ["price", "sold_on", "platform", "fee", "shipping", "comment"] as const) {
       const [from, to] = [sale[field], next[field]];
       if (from === to) continue;
