@@ -4,6 +4,7 @@ import { t } from "../../i18n";
 import { useApp, useRun } from "../../lib/api";
 import { grams } from "../../lib/format";
 import { links } from "../../lib/links";
+import { canCut, photosFromMockup } from "../../lib/rugPhotos";
 import { lastUndoable, stepName, withYarnOut } from "../../lib/stock";
 import { Button, Card, ErrorText, Note, Sheet } from "../../ui";
 import { GlueCans, useGlue } from "./GlueCans";
@@ -13,13 +14,19 @@ type UnframeSheetProps = { frame: Frame; canvas: Canvas; rugs: Rug[]; onDone: ()
 /** Подтверждение: полотно проклеено и снято, ковры ждут стрижку, рама свободна.
  *  Если вес клея ещё не записан, его вносят здесь же или явно отказываются. */
 export function UnframeSheet({ frame, canvas, rugs, onDone, onClose }: UnframeSheetProps) {
-  const { s, act } = useApp();
+  const { s, act, upload } = useApp();
   const glue = useGlue();
   const out = withYarnOut(s, rugs),
     weighed = canvas.glue_g > 0,
     look = { icon: Unlink2, title: t("frame.unframeTitle"), onClose };
   if (out.length) return <YarnOutSheet {...look} rugs={out} />;
   const save = async () => {
+    // Фото до снятия: тогда отмена снятия остаётся последней записью. Без фото снять с рамы тоже можно.
+    try {
+      for (const { rug, photo } of await photosFromMockup(canvas, rugs)) await upload(`rugs/${rug.id}/photo`, photo);
+    } catch {
+      // Ковёр останется без фото, его добавят вручную.
+    }
     await act("canvas.unframe", { canvas_id: canvas.id, ...(!weighed && glue.params()) });
     onDone();
   };
@@ -35,6 +42,7 @@ export function UnframeSheet({ frame, canvas, rugs, onDone, onClose }: UnframeSh
           {t("frame.unframeMove", { step: stepName(s, "wait_shear"), rugs: rugNames(rugs) })}
         </p>
         <p className="mt-1 break-words">{t("frame.unframeFree", { frame: frame.name })}</p>
+        {rugs.some((r) => canCut(canvas, r)) && <p className="mt-1">{t("frame.unframePhotos")}</p>}
       </Note>
       <NeverYarn rugs={rugs} />
       {weighed ? (

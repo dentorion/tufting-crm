@@ -1,6 +1,6 @@
 import { Calculator, Coins, Plus, Scale, Spool, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
-import { isEntered, UNIT, USAGE_KINDS, type UsageKind } from "../../../shared/domain";
+import { isEntered, UNIT, USAGE_KINDS, type UsageKind, GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import { costOfRug } from "../../../shared/costs";
 import { fullSum } from "../../../shared/norms";
 import { sumOf } from "../../../shared/sum";
@@ -9,7 +9,7 @@ import { priceLine, type UsageLine } from "../../../shared/usage";
 import { sameModel } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { decimal, decimalZl, exact, grosz, num, today, zl } from "../../lib/format";
+import { decimal, decimalZl, exact, grosz, num, today, zl, WHOLE } from "../../lib/format";
 import { ownUsage } from "../../lib/usage";
 import {
   Button,
@@ -34,6 +34,8 @@ type YarnRow = { key: number; yarn: Yarn; text: string };
 const toGrams = (row: YarnRow, unit: WeightUnit) => num(row.text, unit === "skein" ? row.yarn.skein_g : 1);
 const toText = (grams: number, yarn: Yarn, unit: WeightUnit) =>
   decimal(unit === "skein" ? Number((grams / yarn.skein_g).toFixed(2)) : grams);
+/** Расход в мотках вводят долями до тысячных. */
+const SKEIN_PARTS = 1000;
 const materialQty = (kind: UsageKind, text: string) => (kind === "stick" ? exact : num)(text, UNIT[kind]);
 
 /** Что ушло на готовый ковёр: по пряже и материалам или одной суммой. Склад от этого не меняется. */
@@ -130,7 +132,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
           <Field
             label={t("usage.sum")}
             name="total"
-            inputMode="decimal"
+            scale={GROSZ_PER_ZLOTY}
             value={sum}
             onChange={(e) => setSum(e.target.value)}
           />
@@ -159,7 +161,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
                   <Field
                     label={t(unit === "g" ? "usage.grams" : "usage.skeins", { g: r.yarn.skein_g })}
                     name="w"
-                    inputMode="decimal"
+                    scale={unit === "g" ? WHOLE : SKEIN_PARTS}
                     value={r.text}
                     onChange={(e) => changeRow(r.key, { text: e.target.value })}
                   />
@@ -187,7 +189,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
                     label={`${t(`kind.${kind}`)}, ${t(`norms.unit.${kind}`)}`}
                     name={kind}
                     icon={<KindIcon kind={kind} />}
-                    inputMode="decimal"
+                    scale={UNIT[kind]}
                     required={false}
                     placeholder={t("sale.ifAny")}
                     value={materials[kind]}

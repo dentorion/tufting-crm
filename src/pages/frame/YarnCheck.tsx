@@ -16,7 +16,7 @@ type YarnOutSheetProps = { icon: LucideIcon; title: string; rugs: Rug[]; onClose
 export function YarnOutSheet({ icon, title, rugs, onClose }: YarnOutSheetProps) {
   const { s } = useApp();
   const [settling, setSettling] = useState<Rug | null>(null);
-  if (settling) return <ReturnYarnSheet rug={settling} onClose={() => setSettling(null)} />;
+  if (settling) return <ReturnYarnSheet all rug={settling} onClose={() => setSettling(null)} />;
   return (
     <Sheet icon={icon} title={title} onClose={onClose}>
       <Note icon={TriangleAlert}>{t("frame.yarnOut")}</Note>

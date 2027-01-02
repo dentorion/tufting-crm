@@ -137,6 +137,48 @@ test("остальные страницы: без прокрутки вбок и
   expect(found).toEqual([]);
 });
 
+test("пряжа: окна ковра и склада, подсказка: без прокрутки вбок и сжатого текста", async () => {
+  await fill();
+  const found: string[] = [],
+    some = WIDTHS.filter((_, i) => i % 4 === 0),
+    press = (text: string) =>
+      `[...document.querySelectorAll("main button, main summary")].find((b) => b.innerText.includes("${text}")).click();
+      await new Promise((r) => setTimeout(r, 300));`;
+  for (const [name, page, prepare] of [
+    ["settle", "frame", press("Сдать остатки")],
+    ["take", "frame", press("Взять ещё")],
+    ["back", "frame", press("Вернуть")],
+    ["hint", "frame", press("Подсказка по пряже")],
+    ["shelf", "stock/yarn", `document.querySelector('main button[title^="Himalaya"]').click();`],
+  ]) {
+    const seen = await sweep(page, name, {}, some, prepare);
+    found.push(...readable(seen).map((x) => `${name} ${x}`));
+  }
+  expect(found).toEqual([]);
+});
+
+test("раскрытая карточка ковра не растягивает соседнюю", async () => {
+  await fill();
+  await browser.setWidth(1280);
+  for (const page of ["frame", "stock/listed"]) {
+    await browser.open(`${site.url}/#${page}`);
+    const [before, after] = await browser.run<[number[], number[]]>(`
+      const grid = document.querySelector("main summary").closest("main .grid.items-start:not(:has(.grid.items-start))"),
+        heights = () => [...grid.children].map((x) => Math.round(x.getBoundingClientRect().height)),
+        before = heights(),
+        card = [...grid.children].find((x) => x.querySelector("summary"));
+      card.querySelector("summary").click();
+      await new Promise((r) => setTimeout(r, 500));
+      const after = heights();
+      return [before, after];`);
+    expect(before.length, page).toBeGreaterThan(1);
+    expect(
+      before.filter((h, i) => h !== after[i]),
+      page,
+    ).toHaveLength(1);
+  }
+});
+
 test("рапорты: другой период и вид не сдвигают страницу, а другой раздел открывается сверху", async () => {
   await fill();
   await browser.setWidth(400);

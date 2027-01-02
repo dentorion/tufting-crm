@@ -4,7 +4,7 @@ import { BACKING_MARGIN_CM, isShearing, UNIT } from "../../../shared/domain";
 import type { Rug } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { exact, num } from "../../lib/format";
+import { exact, num, WHOLE } from "../../lib/format";
 import { inStock } from "../../lib/stock";
 import { Checkbox, Choice, CommentField, Field, KindIcon, MaterialOptions, Muted, Note, Select, Sheet } from "../../ui";
 
@@ -47,8 +47,8 @@ export function BackingFields({ rug }: { rug: Rug }) {
           </Select>
           <Muted>{t("rug.backingMargin", { n: BACKING_MARGIN_CM })}</Muted>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("f.width")} name="width" inputMode="numeric" defaultValue={withMargin(rug.width_cm)} />
-            <Field label={t("f.length")} name="length" inputMode="numeric" defaultValue={withMargin(rug.length_cm)} />
+            <Field label={t("f.width")} name="width" scale={WHOLE} defaultValue={withMargin(rug.width_cm)} />
+            <Field label={t("f.length")} name="length" scale={WHOLE} defaultValue={withMargin(rug.length_cm)} />
           </div>
         </>
       )}
@@ -62,7 +62,7 @@ export function BackingFields({ rug }: { rug: Rug }) {
         <MaterialOptions materials={sticks} />
         <option value="">{t("rug.notUsed")}</option>
       </Select>
-      {stick && <Field label={t("rug.stickQty")} name="stick_qty" inputMode="numeric" />}
+      {stick && <Field label={t("rug.stickQty")} name="stick_qty" scale={WHOLE} />}
     </>
   );
 }

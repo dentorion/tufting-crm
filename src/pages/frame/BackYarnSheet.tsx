@@ -4,7 +4,7 @@ import type { Rug, Skein } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { num } from "../../lib/format";
+import { num, WHOLE } from "../../lib/format";
 import { lightFirst, skeinsAt } from "../../lib/stock";
 import { Field, Muted, Note, Sheet, SkeinButton, Checkbox } from "../../ui";
 
@@ -97,7 +97,7 @@ export function BackYarnSheet({ rug, picked = [], onClose }: Props) {
                   key={skein.id}
                   name="w"
                   label={t("some.left", { name: yarn.color, g: skein.weight_g })}
-                  inputMode="numeric"
+                  scale={WHOLE}
                   value={typed(skein)}
                   onChange={(e) => setWeights({ ...weights, [skein.id]: e.target.value })}
                 />

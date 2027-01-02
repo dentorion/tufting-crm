@@ -67,7 +67,7 @@ function NormsForm() {
               label={`${t(`kind.${kind}`)}, ${t(`norms.unit.${kind}`)}`}
               name={kind}
               icon={<KindIcon kind={kind} />}
-              inputMode="decimal"
+              scale={UNIT[kind]}
               autoComplete="off"
               required={false}
               aria-invalid={isWrong}

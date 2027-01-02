@@ -29,8 +29,21 @@ export async function readImage(file: Blob, maxSide: number, mirrored = false): 
   return canvas;
 }
 
+export const pixelsOf = (canvas: HTMLCanvasElement) =>
+  canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+
 /** Готовит картинку к сохранению: уменьшает и сжимает в JPEG. Сведения о месте и времени съёмки пропадают. */
 export async function prepareImage(file: Blob, maxSide: number, mirrored = false): Promise<Blob> {
-  const canvas = await readImage(file, maxSide, mirrored);
-  return new Promise((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(badImage())), "image/jpeg", JPEG_QUALITY));
+  return toJpeg(await readImage(file, maxSide, mirrored));
+}
+const toJpeg = (canvas: HTMLCanvasElement) =>
+  new Promise<Blob>((ok, fail) => canvas.toBlob((b) => (b ? ok(b) : fail(badImage())), "image/jpeg", JPEG_QUALITY));
+
+/** Точки картинкой JPEG. */
+export function jpegOf({ data, width, height }: Pick<ImageData, "data" | "width" | "height">): Promise<Blob> {
+  const canvas = document.createElement("canvas");
+  canvas.width = width;
+  canvas.height = height;
+  canvas.getContext("2d")!.putImageData(new ImageData(data, width, height), 0, 0);
+  return toJpeg(canvas);
 }

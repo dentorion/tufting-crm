@@ -32,7 +32,7 @@ export function FramePage() {
             <Button icon={Settings2} onClick={() => setOpen("frames")}>
               {t("frames.title")}
             </Button>
-            {canvas && !isGlued(rugsOf(s, canvas)) && (
+            {canvas?.mockup && !isGlued(rugsOf(s, canvas)) && (
               <Button soft icon={Plus} aria-label={t("frame.addRug")} onClick={() => setOpen("rug")}>
                 {t("frame.rug")}
               </Button>

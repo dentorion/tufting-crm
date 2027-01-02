@@ -77,6 +77,16 @@ export function exact(v: string, scale = 1): number {
   const decimals = /[.,](\d*?)0*$/.exec(v.trim())?.[1].length ?? 0;
   return 10 ** decimals <= scale ? num(v, scale) : NaN;
 }
+/** Поле целого числа: граммы, штуки, сантиметры. */
+export const WHOLE = 1;
+/** Ввод в поле числа. scale: сколько целых единиц базы в одной введённой, от него зависит, сколько знаков после запятой.
+ *  Убирает пробелы и злотые: «1 200,50 zł». null: это не число для такого поля, и «12,5» не превратится в 125. */
+export function typedNumber(text: string, scale: number): string | null {
+  const s = text.replace(/\s/g, "").replace(/(zł|pln)$/i, ""),
+    parts = /^\d*(?:[.,](\d*))?$/.exec(s),
+    isWhole = scale === WHOLE && /[.,]/.test(s);
+  return parts && !isWhole && 10 ** (parts[1] ?? "").length <= scale ? s : null;
+}
 /** Необязательное число: пустое поле не отправляем, неверное сервер отклонит. */
 export const optExact = (v: string, scale = 1) => (v.trim() ? exact(v, scale) : undefined);
 export const grosz = (v: string) => exact(v, GROSZ_PER_ZLOTY);

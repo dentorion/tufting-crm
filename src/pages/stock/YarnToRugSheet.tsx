@@ -7,7 +7,7 @@ import { priceLine, withMoreYarn } from "../../../shared/usage";
 import { yarnTitle } from "../../../shared/yarn";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { grams, num, today, zl } from "../../lib/format";
+import { grams, num, today, zl, WHOLE } from "../../lib/format";
 import { isYarnOut, rugStepName } from "../../lib/stock";
 import { ownUsage } from "../../lib/usage";
 import { Button, Field, Muted, Note, Sheet } from "../../ui";
@@ -54,7 +54,7 @@ export function YarnToRugSheet({ yarn, onClose }: Props) {
           <Field
             label={t("usage.grams")}
             icon={Scale}
-            inputMode="numeric"
+            scale={WHOLE}
             value={text}
             onChange={(e) => setText(e.target.value)}
           />

@@ -3,14 +3,14 @@ import { isEntered, MAX_LENGTH } from "../../../shared/domain";
 import type { Canvas, Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { num } from "../../lib/format";
+import { num, WHOLE } from "../../lib/format";
 import { isYarnOut, isRugUsed } from "../../lib/stock";
 import { Confirm, Field, Note, Sheet } from "../../ui";
 
 /** Название и габариты: новый ковёр или правка. sizeOptional: у ковра без полотна размер могут не помнить. */
 export function RugFields({ rug, sizeOptional }: { rug?: Rug; sizeOptional?: boolean }) {
   const size = {
-    inputMode: "numeric",
+    scale: WHOLE,
     required: !sizeOptional,
     placeholder: sizeOptional ? t("f.ifKnown") : undefined,
   } as const;
@@ -64,7 +64,7 @@ export function EditRugSheet({ rug, onClose }: RugSheetProps) {
         <Field
           label={t("area.field")}
           name="area"
-          inputMode="numeric"
+          scale={WHOLE}
           required={false}
           placeholder={t("area.bySize")}
           defaultValue={rug.area_cm2 ?? undefined}

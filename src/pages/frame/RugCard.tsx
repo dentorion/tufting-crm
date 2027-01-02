@@ -6,6 +6,7 @@ import { area, size } from "../../lib/format";
 import { skeinsAt, stepName, totalGrams } from "../../lib/stock";
 import { Button, Card, CostDetails, Muted, RugAds, RugPhoto, RugStatus, SkeinButton } from "../../ui";
 import { RugMenu } from "./RugMenu";
+import { YarnHint } from "./YarnHint";
 
 /** Больше мотков на карточке не рисуем: остальные видно числом. */
 const SKEINS_SHOWN = 10;
@@ -24,6 +25,7 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
   const { s } = useApp();
   const taken = skeinsAt(s, r),
     tufting = r.stage === "tufting",
+    hasMockup = !!s.canvases.find((c) => c.id === r.canvas_id)?.mockup,
     settled = !taken.length && r.yarn_g > 0,
     hidden = taken.length - SKEINS_SHOWN;
   return (
@@ -81,6 +83,7 @@ export function RugCard({ rug: r, onTake, onBack, onSettle }: Props) {
         {!taken.length && !r.yarn_g && <Muted>{t("frame.noKit")}</Muted>}
         <div className="text-muted">
           <CostDetails rug={r} />
+          {tufting && hasMockup && <YarnHint rug={r} />}
         </div>
       </div>
       {tufting && (taken.length > 0 || settled) && (

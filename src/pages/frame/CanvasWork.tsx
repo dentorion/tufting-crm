@@ -19,12 +19,13 @@ export function CanvasWork({ canvas }: { canvas: Canvas }) {
     return (
       <Card className="space-y-2 py-8 text-center">
         <h2 className="text-lg font-semibold">{t("frame.noRugs")}</h2>
-        <Muted>{t("frame.noRugsHint")}</Muted>
+        <Muted>{t(canvas.mockup ? "frame.noRugsHint" : "frame.noMockupHint")}</Muted>
       </Card>
     );
   return (
     <div className="min-w-0 space-y-4">
-      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
+      {/* items-start: раскрытая карточка не растягивает соседнюю. */}
+      <div className="grid items-start grid-cols-[repeat(auto-fill,minmax(min(100%,18rem),1fr))] gap-4">
         {rugs.map((r) => (
           <RugCard
             key={r.id}

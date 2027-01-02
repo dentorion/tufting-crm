@@ -22,12 +22,8 @@ const addFrame = (name: string) =>
 
 /** Самая маленькая картинка PNG: одна точка. */
 const DOT = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-const photograph = (rugId: string) =>
-  app.request(
-    `/api/rugs/${rugId}/photo`,
-    { method: "POST", headers: { "x-user": user }, body: Buffer.from(DOT, "base64") },
-    env,
-  );
+const upload = () => ({ method: "POST", headers: { "x-user": user }, body: Buffer.from(DOT, "base64") });
+const photograph = (rugId: string) => app.request(`/api/rugs/${rugId}/photo`, upload(), env);
 
 export const oneFrame = () => addFrame("Рама 1");
 
@@ -58,7 +54,7 @@ export async function fill() {
     });
   s = await buy({
     ...{ kind: "yarn", brand: "Himalaya", model: "Everyday Super Bulky", hex: "#7b5a9c", skein_g: 100, skein_m: 60 },
-    ...{ color: "Тёплый сиреневый меланж", color_name: "сиреневый с отливом", qty: 1, total: 2100 },
+    ...{ color: "Тёплый сиреневый меланж", color_name: "сиреневый с отливом", qty: 2, total: 4200 },
   });
 
   const material = (kind: string) => s.materials.find((m: any) => m.kind === kind).id,
@@ -101,7 +97,25 @@ export async function fill() {
   const usage = s.yarns.slice(0, 5).map((y: any) => ({ yarn_id: y.id, grams: 12_345 }));
   s = await make("usage.save", { rug_id: rug("Без цены").id, yarns: usage, backing: 6400, stick: 12, date: d });
   s = await make("usage.save", { rug_id: rug(`${LONG} дома`).id, own_cost: 1_234_500 });
-  s = await make("skein.take", { rug_id: rug("Кот").id, skein_ids: s.skeins.slice(0, 4).map((k: any) => k.id) });
+  // У «Кота» целые мотки, один начатый и пряжа с самым длинным названием.
+  const cat = rug("Кот").id,
+    skeins = [...s.skeins.slice(0, 4), s.skeins.at(-1)],
+    take = (list: any[]) => make("skein.take", { rug_id: cat, skein_ids: list.map((k) => k.id) });
+  await take(skeins);
+  await make("skein.back", { rug_id: cat, skeins: [{ skein_id: skeins[0].id, weight_g: 37 }] });
+  s = await take(skeins.slice(0, 1));
+  // И цвета с макета: одни похожи на пряжу, другой нет.
+  const canvas_id = canvasOf(2);
+  await app.request(`/api/canvases/${canvas_id}/mockup`, upload(), env);
+  const colors = [
+    { hex: "#1F1E21", share: 600 },
+    { hex: "#C8202F", share: 300 },
+    { hex: "#00FF00", share: 100 },
+  ];
+  s = await make("canvas.areas", {
+    canvas_id,
+    rugs: [{ rug_id: cat, name: "Кот", width_cm: 40, length_cm: 40, area_cm2: 1500, colors }],
+  });
 
   s = await make("norms.save", { yarn: 12_500, canvas: 10_000, backing: 6400, glue: 1333, spray: 100, stick: 0 });
 

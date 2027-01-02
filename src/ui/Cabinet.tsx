@@ -57,7 +57,7 @@ export function Cabinet({ yarns, skeins, order = "model", query, mini, ...rest }
   const groups = shelfGroups(yarns, skeins, order, query);
   // Мотки выбирают пальцем, поэтому там полки крупнее.
   const columns = rest.picked
-    ? "grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
+    ? "grid-cols-[repeat(auto-fill,minmax(8.5rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(9rem,1fr))]"
     : "grid-cols-[repeat(auto-fill,minmax(6.25rem,1fr))] sm:grid-cols-[repeat(auto-fill,minmax(8rem,1fr))]";
   return (
     <div className="space-y-5">
@@ -96,7 +96,7 @@ const PLACES = 4;
 const INLINE_PLACES = 2;
 const shelfBox = "@container flex aspect-square flex-col justify-between rounded-xl bg-raised p-1.5 text-left sm:p-2";
 /** Моток на полке при просмотре: в узкой полке ниже, чтобы она осталась квадратной. */
-const SMALL = "aspect-5/7 w-full max-w-5 @min-[7rem]:max-w-6";
+const SMALL = "max-w-5 @min-[7rem]:max-w-6";
 const placesBox = "w-full items-start";
 
 /** Цвета подряд. Линия стоит слева от каждого, а у первого в строке попадает за край и не видна. */
@@ -140,7 +140,7 @@ function sorted(skeins: Skein[]) {
   };
 }
 
-type Look = Pick<ComponentProps<typeof SkeinIcon>, "className" | "inline">;
+type Look = Pick<ComponentProps<typeof SkeinIcon>, "className" | "max" | "inline">;
 /** Моток в строке списка. */
 const TINY = "aspect-5/7 w-3";
 
@@ -167,7 +167,7 @@ export function SkeinRow({ yarn, skeins, className, inline, all }: SkeinRowProps
   const left = (inline ? INLINE_PLACES : PLACES) - Math.max(1, groups.length),
     shown = !all && open.length > left ? open.slice(0, Math.max(inline ? 1 : 0, left - 1)) : open,
     hidden = open.length - shown.length;
-  const look: Look = { inline, className: inline ? TINY : SMALL };
+  const look: Look = inline ? { inline, className: TINY } : { max: SMALL };
   return (
     <span className={`${placesBox} ${className}`}>
       {!all && !groups.length && <NoWhole hex={yarn.hex} {...look} />}

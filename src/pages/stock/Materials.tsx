@@ -5,7 +5,7 @@ import type { Material, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { num, qty } from "../../lib/format";
+import { num, qty, WHOLE } from "../../lib/format";
 import { kindIcon } from "../../lib/icons";
 import { inStock, knownYarns, outOfStock, yarnsGone } from "../../lib/stock";
 import {
@@ -212,7 +212,7 @@ function AddOpenSheet({ onClose }: { onClose: () => void }) {
     >
       <Note>{t("yarn.addOpenHint")}</Note>
       <YarnSelect yarns={yarns} value={picked} onPick={setPicked} />
-      <Field label={t("yarn.weight")} name="w" inputMode="numeric" />
+      <Field label={t("yarn.weight")} name="w" scale={WHOLE} />
     </Sheet>
   );
 }

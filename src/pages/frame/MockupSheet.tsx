@@ -6,8 +6,9 @@ import type { Canvas } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { area, size } from "../../lib/format";
-import { IMAGE_SIDE, prepareImage } from "../../lib/image";
-import { type FoundRug, guessNames, keepNames, rugsFrom, type Spot } from "../../lib/mockupRugs";
+import { IMAGE_SIDE, pixelsOf, prepareImage } from "../../lib/image";
+import { mockupColors } from "../../lib/mockupColors";
+import { type FoundRug, guessNames, keepNames, markSpots, rugsFrom, type Spot } from "../../lib/mockupRugs";
 import { isSkewed, TOLERANCE, turned } from "../../lib/shapes";
 import { rugsOf } from "../../lib/stock";
 import { useShapes } from "../../lib/useShapes";
@@ -50,16 +51,23 @@ export function MockupSheet({ canvas, file, isSaved = false, onClose }: Props) {
   const save = async () => {
     // Если площадь не записалась, повтор не должен загружать картинку второй раз.
     if (!uploaded.current) {
-      await upload(`canvases/${canvas.id}/mockup`, await prepareImage(file, IMAGE_SIDE.mockup, mirrored));
+      await upload(
+        `canvases/${canvas.id}/mockup?mirrored=${Number(mirrored)}`,
+        await prepareImage(file, IMAGE_SIDE.mockup, mirrored),
+      );
       uploaded.current = true;
     }
-    if (willCount)
+    if (willCount) {
+      const pixels = pixelsOf(image!);
       await act("canvas.areas", {
         canvas_id: canvas.id,
-        rugs: rugs.map(({ rug, name, width_cm, length_cm, area_cm2 }) => ({
+        rugs: rugs.map(({ rug, name, width_cm, length_cm, area_cm2, spots }) => ({
           ...{ rug_id: rug?.id, name, width_cm, length_cm, area_cm2 },
+          colors: mockupColors(pixels, found!.owner, spots),
+          spots: markSpots(found!, pixels, spots, mirrored),
         })),
       });
+    }
   };
 
   return (

@@ -5,7 +5,7 @@ import type { Rug, Skein, Yarn } from "../../../shared/types";
 import { yarnName } from "../../../shared/yarn";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { grams, num } from "../../lib/format";
+import { grams, num, WHOLE } from "../../lib/format";
 import { isWhole, skeinsAt } from "../../lib/stock";
 import { Field, Muted, Note, Select, Sheet, SkeinIcon, Stepper, Checkbox } from "../../ui";
 
@@ -20,8 +20,10 @@ const leftGrams = (b: Back) =>
     .map((x) => num(x))
     .filter((g) => g !== 0);
 
+/** all: полотно закончено, пряжа больше не нужна ни одному его ковру. Сдают всё и только на склад. */
+type ReturnYarnSheetProps = { rug: Rug; all?: boolean; onClose: () => void };
 /** Сдать пряжу, когда ковёр набит. По каждому виду вводят только то, что вернулось, остальное ушло в ковёр. */
-export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => void }) {
+export function ReturnYarnSheet({ rug, all, onClose }: ReturnYarnSheetProps) {
   const { s, act } = useApp();
   const [backs, setBacks] = useState<Record<string, Back>>({});
   // Мотки одной пряжи могут весить по-разному. Их сдают отдельно, иначе неясно, какой из целых вернулся.
@@ -36,7 +38,9 @@ export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => voi
       taken: taken.filter((k) => k.full_g === full_g),
     }));
   });
-  const others = s.rugs.filter((r) => r.canvas_id === rug.canvas_id && r.id !== rug.id && r.stage === "tufting");
+  const others = all
+    ? []
+    : s.rugs.filter((r) => r.canvas_id === rug.canvas_id && r.id !== rug.id && r.stage === "tufting");
   const save = async () => {
     const chosen = groups.map((g) => ({ ...g, ...(backs[g.id] ?? nothing) })).filter((x) => !x.skip);
     if (!chosen.length) throw new Error(t("ret.nothing"));
@@ -67,7 +71,7 @@ export function ReturnYarnSheet({ rug, onClose }: { rug: Rug; onClose: () => voi
           name={name}
           taken={taken}
           otherRugs={others}
-          canSkip={groups.length > 1}
+          canSkip={!all && groups.length > 1}
           value={backs[id] ?? nothing}
           onChange={(b) => setBacks({ ...backs, [id]: b })}
         />
@@ -97,9 +101,9 @@ function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: Ya
       aria-label={name}
       className="space-y-3 rounded-xl border-flow p-3.5 has-[[data-skip]:checked]:opacity-60"
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3">
         <SkeinIcon hex={yarn.hex} part={1} count={`×${taken.length}`} className="h-14 w-10" />
-        <div className="min-w-0 flex-1 break-words font-medium">
+        <div className="min-w-28 flex-1 break-words font-medium">
           {name}
           <Muted>
             {[
@@ -112,7 +116,7 @@ function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: Ya
         </div>
         {canSkip && (
           <Checkbox
-            className="gap-2 text-sm text-muted"
+            className="shrink-0 gap-2 text-sm text-muted"
             data-skip
             checked={value.skip}
             onChange={(e) => set({ skip: e.target.checked })}
@@ -126,13 +130,13 @@ function YarnBack({ yarn, name, taken, otherRugs, canSkip, value, onChange }: Ya
           {whole > 0 && (
             <Stepper label={t("ret.whole")} value={value.whole} max={whole} onChange={(n) => set({ whole: n })} />
           )}
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-[repeat(auto-fill,minmax(9.5rem,1fr))] gap-3">
             {value.left.map((text, i) => (
               <Field
                 key={i}
                 label={t(i ? "ret.leftMore" : "ret.left")}
                 icon={Scale}
-                inputMode="numeric"
+                scale={WHOLE}
                 required={false}
                 placeholder={t("sale.ifAny")}
                 value={text}

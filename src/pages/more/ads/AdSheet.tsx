@@ -1,11 +1,11 @@
 import { CircleDot, CircleOff, Coins, Hourglass, Layers2, Megaphone, Store, TextCursorInput } from "lucide-react";
 import { useState } from "react";
 import { AD_STATUSES, AD_TYPES, type AdStatus, isAdPaid } from "../../../../shared/ads";
-import { isFinished, MAX_LENGTH } from "../../../../shared/domain";
+import { isFinished, MAX_LENGTH, GROSZ_PER_ZLOTY } from "../../../../shared/domain";
 import type { Ad } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
-import { decimalZl, grosz, optExact, today } from "../../../lib/format";
+import { decimalZl, grosz, optExact, today, WHOLE } from "../../../lib/format";
 import { links } from "../../../lib/links";
 import { rugStepName } from "../../../lib/stock";
 import { Button, Choice, CommentField, Field, Muted, Options, Select, Sheet } from "../../../ui";
@@ -117,7 +117,7 @@ export function AdSheet({ ad, rugId, onClose }: AdSheetProps) {
           label={t("ad.cost")}
           name="cost"
           icon={Coins}
-          inputMode="decimal"
+          scale={GROSZ_PER_ZLOTY}
           defaultValue={ad ? decimalZl(ad.cost) : ""}
         />
       </div>
@@ -125,7 +125,7 @@ export function AdSheet({ ad, rugId, onClose }: AdSheetProps) {
         label={t("ad.daysField")}
         name="days"
         icon={Hourglass}
-        inputMode="numeric"
+        scale={WHOLE}
         required={false}
         placeholder={t("sale.optional")}
         defaultValue={ad?.days ?? ""}

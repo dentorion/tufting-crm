@@ -1,6 +1,6 @@
 import { BadgeCheck, PackageX, Pencil, Percent, Store, Truck } from "lucide-react";
 import { useState } from "react";
-import { isEntered } from "../../../shared/domain";
+import { isEntered, GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import type { Platform, Sale } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -62,7 +62,7 @@ export function SaleFields({ sale, price, platform: first, here, others, priceOn
         <Field
           label={t("f.price")}
           name="price"
-          inputMode="decimal"
+          scale={GROSZ_PER_ZLOTY}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -83,7 +83,7 @@ type MoneyProps = { label: string; name: string; icon: typeof Percent; value?: n
 const OptionalMoney = ({ value, ...field }: MoneyProps) => (
   <Field
     {...field}
-    inputMode="decimal"
+    scale={GROSZ_PER_ZLOTY}
     required={false}
     placeholder={t("sale.ifAny")}
     defaultValue={value === null || value === undefined ? "" : decimalZl(value)}

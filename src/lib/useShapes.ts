@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { t } from "../i18n";
 import { colorCode, parseColor } from "./color";
-import { IMAGE_SIDE, readImage } from "./image";
+import { IMAGE_SIDE, pixelsOf, readImage } from "./image";
 import { TOLERANCE } from "./shapes";
 import type { ShapesAnswer, ShapesQuery } from "./shapesWorker";
 
@@ -44,7 +44,7 @@ export function useShapes(file: Blob) {
     readImage(file, IMAGE_SIDE.shapes).then((canvas) => {
       if (isClosed) return;
       picture = canvas;
-      const { data, width, height } = canvas.getContext("2d")!.getImageData(0, 0, canvas.width, canvas.height);
+      const { data, width, height } = pixelsOf(canvas);
       ask.current = send;
       send({ image: { data, width, height }, background: "auto", tolerance: TOLERANCE.usual });
     }, fail);

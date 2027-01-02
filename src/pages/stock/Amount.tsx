@@ -2,7 +2,7 @@ import { Grid2x2, Hash, MoveHorizontal, MoveVertical, Ruler } from "lucide-react
 import { type ReactNode, useState } from "react";
 import { isCloth, isWeighed, type Kind, UNIT } from "../../../shared/domain";
 import { t } from "../../i18n";
-import { exact, num } from "../../lib/format";
+import { exact, num, WHOLE } from "../../lib/format";
 import { Choice, Field } from "../../ui";
 
 /** Введённое количество в единицах склада. Ткань можно указать длиной и шириной куска. */
@@ -45,14 +45,14 @@ export function AmountFields({ value: v, label, children }: Props) {
           <Field
             label={t("f.length")}
             icon={MoveVertical}
-            inputMode="numeric"
+            scale={WHOLE}
             value={v.length}
             onChange={(e) => v.setLength(e.target.value)}
           />
           <Field
             label={t("f.width")}
             icon={MoveHorizontal}
-            inputMode="numeric"
+            scale={WHOLE}
             value={v.width}
             onChange={(e) => v.setWidth(e.target.value)}
           />
@@ -63,7 +63,7 @@ export function AmountFields({ value: v, label, children }: Props) {
             <Field
               label={label}
               icon={Hash}
-              inputMode="decimal"
+              scale={UNIT[v.kind]}
               value={v.amount}
               onChange={(e) => v.setAmount(e.target.value)}
             />

@@ -1,7 +1,16 @@
-import { type Bought, GRAMS_PER_KG, isCloth, type Kind, MAX_LENGTH, UNIT } from "../../../shared/domain";
+import { useState } from "react";
+import {
+  type Bought,
+  GRAMS_PER_KG,
+  isCloth,
+  type Kind,
+  MAX_LENGTH,
+  UNIT,
+  GROSZ_PER_ZLOTY,
+} from "../../../shared/domain";
 import type { PurchaseItem, Material, Yarn } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
-import { decimal, decimalZl, exact, grosz, num } from "../../lib/format";
+import { decimal, decimalZl, exact, grosz, num, WHOLE } from "../../lib/format";
 import { Field, Select } from "../../ui";
 import { YarnFields } from "./YarnFields";
 
@@ -55,13 +64,7 @@ export function ItemFields({ kind, isNew, yarn, chosen, like, material, old }: P
     <div className="space-y-4">
       {isYarn && (isNew || yarn) && <YarnFields yarn={yarn} like={like} skein_g={old?.skein_g} />}
       {isYarn && !isNew && !yarn && (
-        <Field
-          key={chosen?.id}
-          label={t("yarn.skeinG")}
-          name="skein_g"
-          inputMode="numeric"
-          defaultValue={chosen?.skein_g}
-        />
+        <Field key={chosen?.id} label={t("yarn.skeinG")} name="skein_g" scale={WHOLE} defaultValue={chosen?.skein_g} />
       )}
       {!isYarn && kind !== "service" && (isNew || material) && (
         <Field
@@ -82,7 +85,7 @@ function AmountFields({ kind, old }: { kind: Bought; old: PurchaseItem | null })
     <Field
       label={t("f.total")}
       name="total"
-      inputMode="decimal"
+      scale={GROSZ_PER_ZLOTY}
       defaultValue={old ? decimalZl(old.total) : undefined}
     />
   );
@@ -92,15 +95,15 @@ function AmountFields({ kind, old }: { kind: Bought; old: PurchaseItem | null })
       return (
         <>
           <div className="grid grid-cols-2 gap-3">
-            <Field label={t("f.width")} name="width" inputMode="numeric" />
-            <Field label={t("f.length")} name="length" inputMode="numeric" />
+            <Field label={t("f.width")} name="width" scale={WHOLE} />
+            <Field label={t("f.length")} name="length" scale={WHOLE} />
           </div>
           {total}
         </>
       );
     return (
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t("f.area")} name="area" inputMode="decimal" defaultValue={decimal(old.qty / UNIT[kind])} />
+        <Field label={t("f.area")} name="area" scale={UNIT[kind]} defaultValue={decimal(old.qty / UNIT[kind])} />
         {total}
       </div>
     );
@@ -111,7 +114,7 @@ function AmountFields({ kind, old }: { kind: Bought; old: PurchaseItem | null })
       <Field
         label={t(quantityLabel[kind])}
         name="qty"
-        inputMode="decimal"
+        scale={UNIT[kind]}
         defaultValue={old ? decimal(old.qty / UNIT[kind]) : undefined}
       />
       {total}
@@ -120,17 +123,25 @@ function AmountFields({ kind, old }: { kind: Bought; old: PurchaseItem | null })
 }
 
 /** Вес клея, указанный на банке. Пластик сюда не входит. */
-const CanWeight = ({ can_g }: { can_g?: number | null }) => (
-  <>
-    <Field
-      label={t("f.canWeight")}
-      name="can"
-      inputMode="decimal"
-      defaultValue={can_g ? decimal(can_g / GRAMS_PER_KG) : undefined}
-    />
-    <Select label={t("f.unit")} name="can_unit" defaultValue="kg">
-      <option value="kg">{t("u.kg")}</option>
-      <option value="g">{t("u.g")}</option>
-    </Select>
-  </>
-);
+function CanWeight({ can_g }: { can_g?: number | null }) {
+  const [isKg, setKg] = useState(true);
+  return (
+    <>
+      <Field
+        label={t("f.canWeight")}
+        name="can"
+        scale={isKg ? GRAMS_PER_KG : WHOLE}
+        defaultValue={can_g ? decimal(can_g / GRAMS_PER_KG) : undefined}
+      />
+      <Select
+        label={t("f.unit")}
+        name="can_unit"
+        value={isKg ? "kg" : "g"}
+        onChange={(e) => setKg(e.target.value === "kg")}
+      >
+        <option value="kg">{t("u.kg")}</option>
+        <option value="g">{t("u.g")}</option>
+      </Select>
+    </>
+  );
+}

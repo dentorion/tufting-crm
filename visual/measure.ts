@@ -10,7 +10,9 @@ export function look(grids: Record<string, string>): Look {
     const { left, top, width, height } = el.getBoundingClientRect();
     return { x: left, y: top + scrollY, w: width, h: height };
   };
-  /** Текст, который не помещается по ширине: вылез из своего блока или обрезан им. */
+  /** Меньше букв в строке: текст стоит столбиком. Короткие слова не в счёт. */
+  const [MIN_LETTERS, LONG_TEXT] = [4, 8];
+  /** Текст, который не помещается по ширине: вылез из своего блока, обрезан им или сжат в столбик. */
   const cut: string[] = [];
   const texts = document.createTreeWalker(document.querySelector("#root")!, NodeFilter.SHOW_TEXT);
   while (texts.nextNode()) {
@@ -20,6 +22,8 @@ export function look(grids: Record<string, string>): Look {
     range.selectNodeContents(node);
     const { left, right, top, width } = range.getBoundingClientRect();
     if (!width) continue;
+    const letters = node.data.trim().length;
+    if (letters >= LONG_TEXT && letters / range.getClientRects().length < MIN_LETTERS) cut.push(node.data.trim());
     for (let el = node.parentElement; el && el.id !== "root"; el = el.parentElement) {
       const style = getComputedStyle(el),
         edge = el.getBoundingClientRect();
@@ -41,8 +45,9 @@ export function look(grids: Record<string, string>): Look {
     if (!el) throw new Error(`Нет блока ${name}: ${selector}`);
     measured[name] = { box: box(el), items: [...el.children].map(box).filter((x) => x.w) };
   }
-  const { scrollWidth, clientWidth } = document.documentElement;
-  return { sideScroll: scrollWidth - clientWidth, cut, grids: measured };
+  const scrolled = [document.documentElement, ...document.querySelectorAll("dialog[open] .scroll-area")];
+  const sideScroll = Math.max(...scrolled.map((x) => x.scrollWidth - x.clientWidth));
+  return { sideScroll, cut, grids: measured };
 }
 
 const near = (a: number, b: number) => Math.abs(a - b) <= 1.5;

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { WHOLE } from "../../lib/format";
 import { MAX_LENGTH } from "../../../shared/domain";
 import type { Yarn } from "../../../shared/types";
 import { sameName } from "../../../shared/names";
@@ -95,8 +96,8 @@ export function YarnFields({ yarn, like: similar, skein_g }: Props) {
       />
       {/* key: у найденного цвета свои вес и длина. */}
       <div key={known?.id} className="grid grid-cols-2 gap-3">
-        <Field label={t("yarn.skeinG")} name="skein_g" inputMode="numeric" defaultValue={skein.skein_g} />
-        <Field label={t("yarn.skeinM")} name="skein_m" inputMode="numeric" defaultValue={skein.skein_m} />
+        <Field label={t("yarn.skeinG")} name="skein_g" scale={WHOLE} defaultValue={skein.skein_g} />
+        <Field label={t("yarn.skeinM")} name="skein_m" scale={WHOLE} defaultValue={skein.skein_m} />
       </div>
       {known && <Note>{t("yarn.known")}</Note>}
       {yarn && <Note>{t("buy.yarnHint")}</Note>}

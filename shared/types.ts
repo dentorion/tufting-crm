@@ -78,6 +78,8 @@ export type CanvasRow = Size & {
   stretched_on: string;
   stage: CanvasStage;
   mockup: string | null;
+  /** 1: картинку при загрузке отзеркалили. null: неизвестно. */
+  mockup_mirrored: number | null;
   /** Клей по норме, если его вес не записали. null: записан или ещё не снято с рамы. */
   glue_cost: number | null;
   /** Банка спрея по норме. null: полотно ещё на раме или цены не было. */
@@ -114,6 +116,10 @@ export type RugRow = {
   own_cost: number | null;
   /** Площадь по макету, см². null: не считали. */
   area_cm2: number | null;
+  /** Цвета с макета: список MockupColor строкой JSON. null: не считали. */
+  colors: string | null;
+  /** Где он на макете: список SpotMark строкой JSON. null: неизвестно. */
+  spots: string | null;
 };
 /** Что ушло на готовый ковёр, без списания со склада. Заполнено одно из двух: yarn_id или kind. */
 export type RugUsage = {

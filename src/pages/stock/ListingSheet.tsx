@@ -1,6 +1,6 @@
 import { Pencil, Store } from "lucide-react";
 import { useState } from "react";
-import { MAX_LENGTH } from "../../../shared/domain";
+import { MAX_LENGTH, GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimalZl, optGrosz } from "../../lib/format";
@@ -57,7 +57,7 @@ export function ListingSheet({ rug, onClose }: RugSheetProps) {
     <Field
       label={t("rug.listPrice")}
       name="price"
-      inputMode="decimal"
+      scale={GROSZ_PER_ZLOTY}
       required={false}
       placeholder={t("sale.optional")}
       value={common}
@@ -94,7 +94,7 @@ export function ListingSheet({ rug, onClose }: RugSheetProps) {
                   key={p.id}
                   label={t("rug.priceOn", { name: p.name })}
                   name="price"
-                  inputMode="decimal"
+                  scale={GROSZ_PER_ZLOTY}
                   required={false}
                   placeholder={t("sale.optional")}
                   value={priceOn(p.id)}

@@ -7,7 +7,7 @@ import { foundCost } from "../../../shared/prices";
 import { yarnName } from "../../../shared/yarn";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { exact, grams, num, pieces, sign, usedQty, weight, zl } from "../../lib/format";
+import { exact, grams, num, pieces, sign, usedQty, weight, zl, WHOLE } from "../../lib/format";
 import { knownYarns, shelfSkeins, unitsOf, usualUnitG } from "../../lib/stock";
 import { Button, CommentField, Confirm, Field, IconButton, Muted, Note, Sheet, YarnSelect } from "../../ui";
 import { AmountFields, useAmount } from "./Amount";
@@ -198,7 +198,7 @@ function UnitFields({ kind, units }: { kind: "yarn" | "glue"; units: Units }) {
           key={x.full_g}
           label={t(text.whole, { w: weight(x.full_g) })}
           icon={Hash}
-          inputMode="numeric"
+          scale={WHOLE}
           value={x.text}
           onChange={(e) => edit(x.full_g, e.target.value)}
         />
@@ -208,7 +208,7 @@ function UnitFields({ kind, units }: { kind: "yarn" | "glue"; units: Units }) {
           <Field
             label={t(u.tare_g ? "recount.canGross" : text.open, { g: grams(u.left_g) })}
             icon={Scale}
-            inputMode="numeric"
+            scale={WHOLE}
             value={u.text}
             onChange={(e) => edit(u.id, e.target.value)}
           />
@@ -223,7 +223,7 @@ function UnitFields({ kind, units }: { kind: "yarn" | "glue"; units: Units }) {
             <Field
               label={t(kind === "yarn" ? "recount.newSkein" : "recount.newCan")}
               icon={Scale}
-              inputMode="numeric"
+              scale={WHOLE}
               value={x}
               onChange={(e) => setAdded(added.map((y, n) => (n === i ? e.target.value : y)))}
             />

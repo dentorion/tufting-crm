@@ -1,6 +1,6 @@
 import { BadgeCheck, Gift, Plus, Store } from "lucide-react";
 import { useState } from "react";
-import { ENTRY_STEPS, type EntryStep } from "../../../shared/domain";
+import { ENTRY_STEPS, type EntryStep, GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { optGrosz } from "../../lib/format";
@@ -46,7 +46,7 @@ export function EntrySheet({ first, onClose }: { first: EntryStep; onClose: () =
           <Field
             label={t("f.price")}
             name="price"
-            inputMode="decimal"
+            scale={GROSZ_PER_ZLOTY}
             required={false}
             placeholder={t("sale.optional")}
           />

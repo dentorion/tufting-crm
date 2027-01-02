@@ -46,3 +46,9 @@ export const isGlueWeighed = (tx: Tx, canvas: CanvasRow): Promise<boolean> =>
     "SELECT 1 FROM moves v JOIN materials m ON m.id = v.material_id WHERE v.canvas_id = ? AND m.kind = 'glue'",
     canvas.id,
   );
+
+/** Ставит или убирает макет. Где на нём ковры, теперь неизвестно. */
+export async function changeMockup(tx: Tx, canvas: CanvasRow, mockup: string | null, isMirrored = false) {
+  tx.update("canvases", canvas, { mockup, mockup_mirrored: mockup ? Number(isMirrored) : null });
+  for (const rug of await rugsOf(tx, canvas)) if (rug.spots) tx.update("rugs", rug, { spots: null });
+}

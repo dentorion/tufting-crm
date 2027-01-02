@@ -3,7 +3,7 @@ import { useState } from "react";
 import type { Frame } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { exact, qty, size, today } from "../../lib/format";
+import { exact, qty, size, today, WHOLE } from "../../lib/format";
 import { activeFrames, canvasOf, inStock } from "../../lib/stock";
 import { Field, MaterialOptions, Note, Options, Select, Sheet } from "../../ui";
 
@@ -33,7 +33,7 @@ export function StretchSheet({ frame, onClose }: { frame: Frame; onClose: (frame
         <Options items={free} />
       </Select>
       <div className="grid grid-cols-2 gap-3">
-        <Field label={t("frame.number")} name="number" inputMode="numeric" defaultValue={nextNumber} />
+        <Field label={t("frame.number")} name="number" scale={WHOLE} defaultValue={nextNumber} />
         <Field label={t("f.date")} name="date" type="date" max={today()} defaultValue={today()} />
       </div>
       <Select label={t("f.material")} name="material">

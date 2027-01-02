@@ -4,7 +4,7 @@ import { MAX_LENGTH } from "../../../shared/domain";
 import type { Frame } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { num } from "../../lib/format";
+import { num, WHOLE } from "../../lib/format";
 import { activeFrames, canvasOf, rugsOf } from "../../lib/stock";
 import { Button, Confirm, Field, IconTile, Muted, Note, Row, Sheet } from "../../ui";
 
@@ -132,8 +132,8 @@ const SizeFields = ({
   <fieldset>
     <legend className="font-semibold">{legend}</legend>
     <div className="mt-1 grid grid-cols-2 gap-3">
-      <Field label={t("frames.w")} name={w} inputMode="numeric" defaultValue={width} />
-      <Field label={t("frames.l")} name={l} inputMode="numeric" defaultValue={length} />
+      <Field label={t("frames.w")} name={w} scale={WHOLE} defaultValue={width} />
+      <Field label={t("frames.l")} name={l} scale={WHOLE} defaultValue={length} />
     </div>
   </fieldset>
 );

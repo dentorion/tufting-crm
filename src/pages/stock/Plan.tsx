@@ -142,7 +142,7 @@ function AmountFields({ kind, have, scraps, rule }: AmountFieldsProps) {
         label={t("plan.min", { u })}
         name="min"
         icon={Hash}
-        inputMode="decimal"
+        scale={UNIT[kind]}
         defaultValue={rule ? decimal(rule.min_qty / UNIT[kind]) : ""}
       />
       <Field
@@ -150,7 +150,7 @@ function AmountFields({ kind, have, scraps, rule }: AmountFieldsProps) {
         label={t("plan.order", { u })}
         name="order"
         icon={ShoppingCart}
-        inputMode="decimal"
+        scale={UNIT[kind]}
         required={false}
         placeholder={t("sale.optional")}
         defaultValue={rule?.order_qty ? decimal(rule.order_qty / UNIT[kind]) : ""}
@@ -186,11 +186,14 @@ function withoutRule(s: State, kind: Kind) {
     .map((m) => ({ id: m.id, name: m.name, have: materialUnits(s, m), scraps: 0 }));
 }
 
-function AddSheet({ onClose }: { onClose: () => void }) {
+/** yarnId: какую пряжу предложить сразу. */
+export function AddSheet({ yarnId, onClose }: { yarnId?: string; onClose: () => void }) {
   const { s, act } = useApp();
-  const [kind, setKind] = useState<Kind>(() => RUG_KINDS.find((k) => withoutRule(s, k).length) ?? "yarn"),
+  const [kind, setKind] = useState<Kind>(() =>
+      yarnId ? "yarn" : (RUG_KINDS.find((k) => withoutRule(s, k).length) ?? "yarn"),
+    ),
     // Список мог пополнить другой человек. Предложенный материал от этого меняться не должен.
-    [picked, setPicked] = useState(() => withoutRule(s, kind)[0]?.id);
+    [picked, setPicked] = useState(() => yarnId ?? withoutRule(s, kind)[0]?.id);
   const options = withoutRule(s, kind),
     item = options.find((o) => o.id === picked) ?? options[0],
     isYarn = kind === "yarn";

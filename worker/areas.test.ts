@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 import { costOfRug } from "../shared/costs";
-import { act, buy, d, get, YARN } from "./testing";
+import { act, app, buy, d, env, get, user, YARN } from "./testing";
 
 const undo = async () => act("undo", { seq: (await get()).events.find((e: any) => e.can_undo && !e.undone).seq });
 const without = ({ events: _, events_total: __, ...s }: any) => s;
@@ -52,6 +52,28 @@ test("ковры с макета: новые добавляются, прежн�
     expect((await act("canvas.areas", { canvas_id, rugs })).error).toBe(error);
 });
 
+test("цвета с макета хранятся у ковра, а без них прежние стираются", async () => {
+  const canvas_id = await canvasOnFrame(),
+    colors = [
+      { hex: "#C8202F", share: 700 },
+      { hex: "#333333", share: 300 },
+    ];
+  let s = await act("canvas.areas", { canvas_id, rugs: [found("Луна", 1500, { colors })] });
+  const [{ id: rug_id, colors: saved }] = rugsOn(s, canvas_id);
+  expect(JSON.parse(saved)).toEqual(colors);
+  for (const wrong of [
+    "красный",
+    [{ hex: "красный", share: 1 }],
+    [{ hex: "#C8202F", share: 0 }],
+    [colors[0], colors[0]],
+  ])
+    expect(
+      (await act("canvas.areas", { canvas_id, rugs: [found("Луна", 1500, { rug_id, colors: wrong })] })).error,
+    ).toBe("bad_input");
+  s = await act("canvas.areas", { canvas_id, rugs: [found("Луна", 1500, { rug_id })] });
+  expect(rugsOn(s, canvas_id)[0].colors).toBe(null);
+});
+
 test("путь: доли полотна, клей по норме, баллон вместе с тканью, исправление площади", async () => {
   await buy({ kind: "glue", name: "Клей", qty: 1, can_g: 1_000, total: 1_376 });
   await buy({ kind: "spray", name: "Спрей", qty: 100, total: 1_100 });
@@ -101,4 +123,25 @@ test("путь: доли полотна, клей по норме, баллон 
   expect([costs(s, big).canvas, s.events[0].data.area_cm2]).toEqual([1215, 1000]);
   expect(costs(await undo(), big).canvas).toBe(1367);
   expect((await edit({ length_cm: 20 })).error).toBe("area_too_big");
+});
+
+test("макет помнит, отзеркалили ли его, а с новым макетом места ковров забываются до отмены", async () => {
+  const canvas_id = await canvasOnFrame(),
+    spots = [{ x: 50_000, y: 20_000, size: 300_000 }];
+  const load = async (mirrored: number): Promise<any> => {
+    const body = new Uint8Array([0xff, 0xd8, 0xff, 0xe0]),
+      init = { method: "POST", headers: { "x-user": user }, body };
+    return (await app.request(`/api/canvases/${canvas_id}/mockup?mirrored=${mirrored}`, init, env)).json();
+  };
+  const flag = (s: any) => s.canvases.find((c: any) => c.id === canvas_id).mockup_mirrored;
+  expect(flag(await load(1))).toBe(1);
+  const before = await act("canvas.areas", { canvas_id, rugs: [found("Луна", 1500, { spots })] });
+  expect(JSON.parse(rugsOn(before, canvas_id)[0].spots)).toEqual(spots);
+  const s = await load(0);
+  expect([flag(s), rugsOn(s, canvas_id)[0].spots]).toEqual([0, null]);
+  expect(without(await undo())).toEqual(without(before));
+  expect(flag(await act("canvas.mockup_remove", { canvas_id }))).toBe(null);
+  const [{ id: rug_id }] = rugsOn(before, canvas_id),
+    wrong = { canvas_id, rugs: [found("Луна", 1500, { rug_id, spots: [{ x: -1, y: 0, size: 1 }] })] };
+  expect((await act("canvas.areas", wrong)).error).toBe("bad_input");
 });

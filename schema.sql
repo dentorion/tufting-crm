@@ -78,6 +78,7 @@ CREATE TABLE IF NOT EXISTS canvases (
   width_cm INTEGER NOT NULL, length_cm INTEGER NOT NULL,
   work_w_cm INTEGER NOT NULL, work_l_cm INTEGER NOT NULL, stage TEXT NOT NULL CHECK (stage IN ('tufting','glued','torn')),
   mockup TEXT, -- имя файла макета в хранилище FILES
+  mockup_mirrored INTEGER, -- 1: при загрузке картинку отзеркалили, готовый ковёр выглядит наоборот. Пусто: загружали до этой отметки
   -- Стоимость по норме в грошах на день записи: клей, если вес не записали, и спрей. Закрепляются при снятии с рамы.
   glue_cost INTEGER, spray_cost INTEGER
 );
@@ -100,6 +101,8 @@ CREATE TABLE IF NOT EXISTS rugs (
   home_on TEXT, home_comment TEXT NOT NULL DEFAULT '',
   own_cost INTEGER, -- себестоимость по памяти, когда расход не известен. Тогда строк в rug_usage нет
   area_cm2 INTEGER, -- площадь по макету. Пусто: считаем по ширине и длине
+  colors TEXT, -- цвета с макета и их доли в тысячных, JSON: [{"hex":"#C8202F","share":412}]. Пусто: по макету не считали
+  spots TEXT, -- где ковёр на макете: [{"x":50000,"y":31000,"size":120000}], см. SpotMark. Пусто: неизвестно или макет заменили
   CHECK (canvas_id IS NULL OR width_cm IS NOT NULL), CHECK ((width_cm IS NULL) = (length_cm IS NULL))
 );
 

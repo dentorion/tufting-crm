@@ -128,7 +128,8 @@ export function Rugs({ view, onView, rugId, firstPeriod = "" }: RugsProps) {
           )}
         </Card>
       )}
-      <div className="grid gap-3 empty:hidden @half:grid-cols-2">
+      {/* items-start: раскрытая карточка не растягивает соседнюю. */}
+      <div className="grid items-start gap-3 empty:hidden @half:grid-cols-2">
         {rugs.map((r) => (
           <RugTile
             key={r.id}

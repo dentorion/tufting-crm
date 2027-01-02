@@ -4,7 +4,7 @@ import { isNewCan, weigh } from "../../../shared/glue";
 import type { GlueCan, State } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { grams, num, sign, weight } from "../../lib/format";
+import { grams, num, sign, weight, WHOLE } from "../../lib/format";
 import { Button, Field, IconButton, Muted, Note, Select, Checkbox } from "../../ui";
 
 /** Одна банка в проклейке. Вес вводят вместе с банкой. */
@@ -136,7 +136,7 @@ function CanFields({ can, choices, value, onPick, onChange, onRemove }: CanField
         <Field
           label={t("glue.before")}
           icon={Scale}
-          inputMode="numeric"
+          scale={WHOLE}
           value={value.before}
           onChange={(e) => onChange({ before: e.target.value })}
         />
@@ -144,7 +144,7 @@ function CanFields({ can, choices, value, onPick, onChange, onRemove }: CanField
           <Field
             label={t("glue.after")}
             icon={Scale}
-            inputMode="numeric"
+            scale={WHOLE}
             value={value.after}
             onChange={(e) => onChange({ after: e.target.value })}
           />

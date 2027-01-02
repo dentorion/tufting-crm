@@ -155,3 +155,25 @@ test("полотно отметили проклеенным без веса, в
   expect(without(await undo())).toEqual(without(glued));
   expect(without(await undo())).toEqual(without(before));
 });
+
+test("два ковра на полотне: клеить нельзя, пока пряжа есть хоть у одного, на проклеенный её не взять", async () => {
+  const { canvas_id, rugs } = await onFrame("Первый", "Второй");
+  let s = await buy({ ...YARN, color: "Для двух", qty: 2, total: 2000 });
+  const yarn_id = s.yarns.find((y: any) => y.color === "Для двух").id,
+    skeins = s.skeins.filter((k: any) => k.yarn_id === yarn_id);
+  for (const [i, rug] of rugs.entries()) await act("skein.take", { rug_id: rug.id, skein_ids: [skeins[i].id] });
+
+  const give = (rug: any) =>
+      act("skein.return", { rug_id: rug.id, yarns: [{ yarn_id, full_g: 100, whole: 0, left: [40] }] }),
+    refused = async () => {
+      for (const step of ["canvas.glue", "canvas.unframe"])
+        expect((await act(step, { canvas_id, no_weight: true })).error).toBe("return_yarn_all");
+    };
+  await refused();
+  await give(rugs[0]);
+  await refused();
+  await give(rugs[1]);
+  s = await act("canvas.glue", { canvas_id, no_weight: true });
+  expect(stages(s, canvas_id)).toEqual(["tufted", "tufted"]);
+  expect((await act("skein.take", { rug_id: rugs[0].id, skein_ids: [skeins[0].id] })).error).toBe("wrong_stage");
+});

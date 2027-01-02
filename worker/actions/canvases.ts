@@ -1,12 +1,30 @@
 import { isOnFrame } from "../../shared/domain";
+import {
+  MAX_MOCKUP_COLORS,
+  MAX_SPOTS,
+  type MockupColor,
+  type SpotMark,
+  WHOLE_PICTURE,
+  WHOLE_SHARE,
+  WHOLE_SIDE,
+} from "../../shared/mockup";
 import { normCost } from "../../shared/norms";
 import type { CanvasRow, RugRow } from "../../shared/types";
 import { must } from "../errors";
 import { spendGlue } from "../glue";
-import { type Input, date, int, uniqueRecords } from "../input";
+import { type Input, date, hexColor, int, uniqueRecords } from "../input";
 import { consume, goodsOf } from "../stock";
 import type { Tx } from "../tx";
-import { activeFrame, canvasOnFrame, hasYarnOut, isGlued, isGlueWeighed, moveRug, rugsOf } from "../workshop";
+import {
+  activeFrame,
+  canvasOnFrame,
+  changeMockup,
+  hasYarnOut,
+  isGlued,
+  isGlueWeighed,
+  moveRug,
+  rugsOf,
+} from "../workshop";
 import { areaInput, rugInput } from "./rugs";
 import type { ActionGroup } from "./types";
 
@@ -27,6 +45,26 @@ async function glueWeight(tx: Tx, p: Input, canvas: CanvasRow): Promise<number> 
   if (p.no_weight !== true) return spendGlue(tx, p.cans, canvas.id);
   must(!p.cans, "bad_input");
   return 0;
+}
+
+/** Цвета ковра с макета. Их может не быть: тогда прежние, с другого макета, тоже не подходят. */
+function colorsInput(v: unknown): string | null {
+  if (v === undefined) return null;
+  const colors = uniqueRecords(v, MAX_MOCKUP_COLORS, (x) => x.hex).map((x): MockupColor => ({
+    hex: hexColor(x.hex),
+    share: int(x.share, 1, WHOLE_SHARE),
+  }));
+  return JSON.stringify(colors);
+}
+/** Где ковёр на макете. */
+function spotsInput(v: unknown): string | null {
+  if (v === undefined) return null;
+  const spots = uniqueRecords(v, MAX_SPOTS, ({ x, y }) => `${x} ${y}`).map(({ x, y, size }): SpotMark => ({
+    x: int(x, 0, WHOLE_SIDE),
+    y: int(y, 0, WHOLE_SIDE),
+    size: int(size, 1, WHOLE_PICTURE),
+  }));
+  return JSON.stringify(spots);
 }
 
 /** Закупки и нормы: по ним закрепляем стоимость, когда полотно снимают с рамы. */
@@ -56,7 +94,7 @@ export const canvasActions = {
   async "canvas.mockup_remove"(tx, p) {
     const canvas = await tx.get("canvases", p.canvas_id);
     must(canvas.mockup, "not_found");
-    tx.update("canvases", canvas, { mockup: null });
+    await changeMockup(tx, canvas, null);
     return { number: canvas.number };
   },
 
@@ -74,7 +112,13 @@ export const canvasActions = {
       must(rug !== undefined, "not_found");
       must(rug || canAdd, "already_glued");
       const row = rugInput({ ...x, name: rug?.name ?? x.name }, canvas),
-        patch = { width_cm: row.width_cm, length_cm: row.length_cm, ...areaInput(x, row) };
+        patch = {
+          width_cm: row.width_cm,
+          length_cm: row.length_cm,
+          ...areaInput(x, row),
+          colors: colorsInput(x.colors),
+          spots: spotsInput(x.spots),
+        };
       must(patch.area_cm2, "bad_input");
       if (rug) tx.update("rugs", rug, patch);
       else tx.insert("rugs", { canvas_id: canvas.id, name: row.name, ...patch, stage: "tufting" });

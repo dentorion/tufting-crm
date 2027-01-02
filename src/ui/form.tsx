@@ -23,17 +23,19 @@ import {
   Tag,
 } from "lucide-react";
 import {
+  type ChangeEvent,
   type InputHTMLAttributes,
   isValidElement,
   type ReactElement,
   type ReactNode,
   type SelectHTMLAttributes,
+  useRef,
 } from "react";
 import type { Kind } from "../../shared/domain";
 import { MAX_LENGTH } from "../../shared/domain";
 import type { Material } from "../../shared/types";
 import { type Key, t } from "../i18n";
-import { qty } from "../lib/format";
+import { qty, typedNumber, WHOLE } from "../lib/format";
 import { KindIcon } from "./KindIcon";
 
 // Иконка поля выбирается по его имени, поэтому одинаковые поля везде выглядят одинаково.
@@ -112,10 +114,55 @@ function Control({
   );
 }
 
-type FieldProps = InputHTMLAttributes<HTMLInputElement> & { label: string; icon?: Glyph };
-export const Field = ({ label, icon, ...p }: FieldProps) => (
+type InputProps = InputHTMLAttributes<HTMLInputElement>;
+/** Поле числа: лишний знак просто не появляется, а вставленное не числом не меняет поле. */
+function NumberInput({ scale, onChange, ...p }: InputProps & { scale: number }) {
+  /** Что было в поле до последней правки. */
+  const typed = useRef<string>(null);
+  const now = () => String(p.value ?? typed.current ?? p.defaultValue ?? "");
+  const change = (e: { target: EventTarget }, last: string) => {
+    const el = e.target as HTMLInputElement;
+    // Прежнее значение тоже не подходит (сменили единицу): даём его исправить.
+    const next = typedNumber(el.value, scale) ?? (typedNumber(last, scale) === null ? el.value : last);
+    if (next !== el.value) {
+      // Курсор остаётся на месте: справа от него ничего не изменилось.
+      const after = el.value.length - (el.selectionEnd ?? el.value.length),
+        at = Math.max(0, next.length - after);
+      el.value = next;
+      el.setSelectionRange(at, at);
+    }
+    typed.current = next;
+    if (next !== now() || next !== last) onChange?.(e as ChangeEvent<HTMLInputElement>);
+  };
+  /** Экранная клавиатура ещё составляет слово: вмешаться сейчас значит задвоить знаки, проверяем в конце. */
+  const before = useRef("");
+  return (
+    <input
+      required
+      {...p}
+      inputMode={scale === WHOLE ? "numeric" : "decimal"}
+      onCompositionStart={() => (before.current = now())}
+      onCompositionEnd={(e) => change(e, before.current)}
+      onChange={(e) => ((e.nativeEvent as InputEvent).isComposing ? onChange?.(e) : change(e, now()))}
+    />
+  );
+}
+
+type FieldProps = InputProps & {
+  label: string;
+  icon?: Glyph;
+  /** Поле числа: WHOLE для целых, иначе сколько единиц базы в одной введённой. Без него в поле можно писать что угодно. */
+  scale?: number;
+};
+export const Field = ({ label, icon, scale, ...p }: FieldProps) => (
   <Control label={label} name={p.name} icon={icon}>
-    {(cls) => <input required {...p} className={`${cls} ${p.type === "color" ? "h-12 py-1.5" : ""}`} />}
+    {(cls) =>
+      scale ? (
+        <NumberInput {...p} scale={scale} className={cls} />
+      ) : (
+        <input required {...p} className={`${cls} ${p.type === "color" ? "h-12 py-1.5" : ""}`} />
+      )
+    }
   </Control>
 );
 

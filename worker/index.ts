@@ -13,6 +13,7 @@ import { bad, type Input, int, moment, timeZone } from "./input";
 import { storeImage } from "./images";
 import { readEvents, readState } from "./state";
 import { Tx } from "./tx";
+import { changeMockup } from "./workshop";
 
 type Bindings = { DB: D1Database; FILES: R2Bucket };
 type Env = { Bindings: Bindings };
@@ -144,7 +145,7 @@ app.post("/api/canvases/:id/mockup", (c) =>
   writeImage(c, async (tx, key) => {
     const canvas = await tx.get("canvases", c.req.param("id"));
     must(isOnFrame(canvas), "wrong_stage");
-    tx.update("canvases", canvas, { mockup: key });
+    await changeMockup(tx, canvas, key, c.req.query("mirrored") === "1");
     await tx.commit("canvas.mockup", { number: canvas.number });
   }),
 );

@@ -1,6 +1,7 @@
 import { expect, test } from "vitest";
 import type { Rug } from "../../shared/types";
-import { guessNames, keepNames, rugsFrom } from "./mockupRugs";
+import { guessNames, keepNames, markedSpots, markSpots, rugsFrom } from "./mockupRugs";
+import { cutRug } from "./rugPhotos";
 import {
   backgroundAt,
   backgroundLike,
@@ -216,4 +217,35 @@ test("названия: части одного ковра складывают�
     ["кот ", false],
     ["Кот", true],
   ]);
+});
+
+test("фото из макета: ковёр узнаём по отметкам на отражённой картинке и разворачиваем обратно, соседа не берём", () => {
+  const p = draw(WHITE);
+  // Ковёр из двух частей: RED слева, BLACK справа. Между ними чужой GREEN.
+  p.rect(RED, 5, 5, 20, 20);
+  p.rect(GREEN, 30, 10, 5, 5);
+  p.rect(BLACK, 40, 5, 10, 20);
+  const { width, height, data } = p.image,
+    mirrored: Pixels = { width, height, data: new Uint8ClampedArray(data.length) };
+  for (let i = 0; i < width * height; i++) {
+    const x = i % width;
+    mirrored.data.set(data.subarray(4 * i, 4 * i + 4), 4 * (i - x + width - 1 - x));
+  }
+  const before = found(p.image),
+    spots = before.shapes.flatMap(({ pixels }, i) => (pixels > 1000 ? i : [])),
+    marks = markSpots(before, p.image, spots, true);
+  expect(spots).toHaveLength(2);
+  const saved = found(mirrored),
+    again = markedSpots(marks, saved, mirrored);
+  expect(again).toHaveLength(2);
+  const cut = cutRug(mirrored, saved, again, true),
+    at = (share: number) => {
+      const i = 4 * (Math.floor(cut.height / 2) * cut.width + Math.floor(cut.width * share));
+      return [...cut.data.subarray(i, i + 3)];
+    };
+  // 45 см и поля по 5 %: красное слева, как на исходном рисунке, чужое и края закрыты фоном.
+  expect([at(0.2), at(0.9)]).toEqual([RED, BLACK]);
+  expect(new Set([at(0.01), at(0.59), at(0.99)].map(String)).size).toBe(1);
+  // Не тот макет: ковёр не узнали.
+  expect(markedSpots(marks, before, p.image)).toEqual([]);
 });
