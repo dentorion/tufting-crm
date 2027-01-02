@@ -44,6 +44,7 @@ export function readPurchases(doc: Input) {
       url: !url || isWebLink(url) ? url : broken("url"),
       kinds: KINDS.filter((k) => Array.isArray(x.kinds) && x.kinds.includes(k)).join(","),
       comment: optionalText(x.comment, MAX_LENGTH.comment),
+      removed: x.isInList === false ? 1 : 0,
     };
   });
   const yarns = listOf(doc.yarns, TABLES.yarns, (x): Yarn => ({

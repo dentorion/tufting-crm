@@ -30,7 +30,7 @@ export function LowStock({ className = "" }: { className?: string }) {
       </Title>
       {low.length > 0 ? (
         // Блок бывает выше своих строк: он одной высоты с рамой. Тогда место делится между ними поровну.
-        <div className="-mx-1 mt-1 grid sm:-mx-2 grow auto-rows-fr grid-cols-3">
+        <div className="-mx-1 mt-1 grid sm:-mx-2 lg:max-xl:-mx-3 grow auto-rows-fr grid-cols-3">
           {shown.map((l) => (
             <LowItem key={l.rule.id} line={l} />
           ))}

@@ -102,6 +102,7 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "purchase.edit": Pencil,
   "shop.add": Store,
   "shop.edit": Pencil,
+  "shop.remove": Trash2,
 
   "yarn.add_open": Spool,
   "skein.adjust": Scale,
@@ -137,6 +138,7 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "rug.photo_add": Camera,
   "rug.photo_replace": Camera,
   "rug.photo_remove": Trash2,
+  "images.remove": Trash2,
   "rug.shear": Scissors,
   "rug.spoil": Trash2,
   "rug.finish": Package,

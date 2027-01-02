@@ -104,7 +104,10 @@ async function checkHome(name: string) {
       if (grid === "рамы" && width >= MENU_WIDTH && before < MENU_WIDTH) [columns, total] = [0, 0];
       if (now < columns) found.push(`${width}: ${grid}, колонок было ${columns}, стало ${now}`);
       if (wide < total - 1) found.push(`${width}: ${grid}, окно шире, а блок уже: ${total} → ${wide}`);
-      for (const x of faults(grids[grid])) found.push(`${width}: ${grid}, ${x}`);
+      // С боковым меню рамы это квадраты: ряд они не растягивают.
+      const isSquares = grid === "рамы" && width >= MENU_WIDTH;
+      for (const x of faults(grids[grid]))
+        if (!isSquares || !x.includes("не до края")) found.push(`${width}: ${grid}, ${x}`);
       [columns, total, before] = [now, wide, width];
     }
   }
@@ -116,7 +119,7 @@ test("главная: одна рама", async () => {
   await oneFrame();
   await checkHome("one");
 
-  // С боковым меню макет на карточке рамы квадратный, а сама она одной высоты с соседним блоком.
+  // С боковым меню и карточка рамы, и макет на ней квадратные, а высота у неё как у соседнего блока.
   await browser.open(`${site.url}/#home`);
   for (const width of [MENU_WIDTH, 1280, 1920]) {
     await browser.setWidth(width);
@@ -127,6 +130,7 @@ test("главная: одна рама", async () => {
       const row = document.querySelector("${HOME_GRIDS.верх}"), card = row.querySelector("a");
       return { square: box(card.firstElementChild.firstElementChild), card: box(card), neighbour: box(row.lastElementChild) };`);
     expect(Math.abs(square.w - square.h)).toBeLessThan(1);
+    expect(Math.abs(card.w - card.h)).toBeLessThan(1);
     expect(square.h).toBeGreaterThan(card.h / 2);
     expect(Math.abs(card.h - neighbour.h)).toBeLessThan(1);
   }

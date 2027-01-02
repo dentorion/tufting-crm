@@ -22,6 +22,15 @@ export const grams = (n: number) => t("unit.g", { n });
 /** Круглый вес покупки: 5 кг, 900 г. */
 export const weight = (g: number) =>
   g < GRAMS_PER_KG ? grams(g) : t("unit.kg", { n: fraction.format(g / GRAMS_PER_KG) });
+const BYTES_PER_KB = 1024;
+const fileFraction = new Intl.NumberFormat(lang, { maximumFractionDigits: 1 });
+/** Размер файла: 640 КБ, 1,2 МБ. */
+export function fileSize(bytes: number): string {
+  const kb = Math.ceil(bytes / BYTES_PER_KB);
+  return kb < BYTES_PER_KB
+    ? t("unit.kb", { n: kb })
+    : t("unit.mb", { n: fileFraction.format(bytes / BYTES_PER_KB ** 2) });
+}
 export const pieces = (n: number) => t("unit.pcs", { n });
 /** «80 × 80 см». Размера не знаем: пусто. */
 export const size = (x: { width_cm: number | null; length_cm: number | null }) =>

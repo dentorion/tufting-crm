@@ -1,30 +1,43 @@
-import { ExternalLink, Pencil, Plus } from "lucide-react";
+import { ExternalLink, Pencil, Plus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import type { Shop } from "../../../../shared/types";
 import { t } from "../../../i18n";
 import { useApp } from "../../../lib/api";
 import { parseKinds } from "../../../lib/stock";
-import { Button, KindIcon, Row } from "../../../ui";
+import { Button, Confirm, IconButton, KindIcon, Note, Row } from "../../../ui";
 import { ShopSheet } from "./ShopSheet";
 
 /** Где покупаем материалы. Магазин выбирают в закупке. */
 export function Shops() {
-  const { s } = useApp();
-  const [open, setOpen] = useState<Shop | "new" | null>(null);
+  const { s, act } = useApp();
+  const [open, setOpen] = useState<Shop | "new" | null>(null),
+    [removing, setRemoving] = useState<Shop | null>(null);
   return (
     <>
-      {s.shops.map((shop) => (
-        <ShopRow key={shop.id} shop={shop} onEdit={() => setOpen(shop)} />
-      ))}
+      {s.shops
+        .filter((shop) => !shop.removed)
+        .map((shop) => (
+          <ShopRow key={shop.id} shop={shop} onEdit={() => setOpen(shop)} onRemove={() => setRemoving(shop)} />
+        ))}
       <Button icon={Plus} className="mt-3" onClick={() => setOpen("new")}>
         {t("shop.add")}
       </Button>
       {open && <ShopSheet shop={open === "new" ? null : open} onClose={() => setOpen(null)} />}
+      {removing && (
+        <Confirm
+          title={t("del.title", { name: removing.name })}
+          onClose={() => setRemoving(null)}
+          onConfirm={() => act("shop.remove", { shop_id: removing.id })}
+        >
+          <Note>{t("shop.removeHint")}</Note>
+        </Confirm>
+      )}
     </>
   );
 }
 
-function ShopRow({ shop, onEdit }: { shop: Shop; onEdit: () => void }) {
+type ShopRowProps = { shop: Shop; onEdit: () => void; onRemove: () => void };
+function ShopRow({ shop, onEdit, onRemove }: ShopRowProps) {
   return (
     <Row>
       <div className="min-w-0 flex-1 space-y-1">
@@ -54,7 +67,10 @@ function ShopRow({ shop, onEdit }: { shop: Shop; onEdit: () => void }) {
         </div>
         {shop.comment && <div className="break-words text-sm">{shop.comment}</div>}
       </div>
-      <Button aria-label={`${t("frames.edit")}: ${shop.name}`} icon={Pencil} className="px-3" onClick={onEdit} />
+      <div className="-mr-2 flex shrink-0">
+        <IconButton icon={Pencil} label={t("set.edit", { name: shop.name })} onClick={onEdit} />
+        <IconButton danger icon={Trash2} label={t("set.remove", { name: shop.name })} onClick={onRemove} />
+      </div>
     </Row>
   );
 }

@@ -97,6 +97,3 @@ export function periodName(period: string): string {
     }
   }
 }
-
-/** День ровно год назад: с него считаем последние 12 месяцев. Дни сравниваем как строки, поэтому 29 февраля не мешает. */
-export const yearBefore = (day: string) => `${Number(yearOf(day)) - 1}${day.slice(YEAR_LENGTH)}`;

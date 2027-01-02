@@ -141,3 +141,23 @@ test("дата должна существовать в календаре", asy
     expect((await buy({ ...tool, date })).error).toBe("bad_input");
   expect((await buy({ ...tool, date: "2028-02-29" })).error).toBeUndefined();
 });
+
+test("магазин удалили: в старой закупке он остаётся, в новой его не выбрать, добавили снова: он же", async () => {
+  const shop = { name: "Временный", platform: "offline", kinds: ["glue"], comment: "" },
+    find = (s: any) => s.shops.find((x: any) => x.name === shop.name);
+  const { id: shop_id } = find(await act("shop.add", shop)),
+    bought = { purchase_id: crypto.randomUUID(), date: d, shop_id },
+    item = { kind: "tool", name: "Линейка", qty: 1, total: 500 };
+  await act("item.add", { ...bought, ...item });
+  let s = await act("shop.remove", { shop_id });
+  expect(find(s)).toMatchObject({ id: shop_id, removed: 1 });
+  expect((await act("shop.remove", { shop_id })).error).toBe("not_found");
+  s = await act("purchase.edit", { ...bought, comment: "дата та же" });
+  expect(s.purchases.find((x: any) => x.id === bought.purchase_id)).toMatchObject({ shop_id, comment: "дата та же" });
+  expect((await act("item.add", { ...bought, ...item, purchase_id: crypto.randomUUID() })).error).toBe("not_found");
+  s = await act("shop.add", { ...shop, comment: "снова" });
+  expect(find(s)).toMatchObject({ id: shop_id, removed: 0, comment: "снова" });
+  s = await act("shop.remove", { shop_id });
+  s = await act("undo", { seq: s.events[0].seq });
+  expect(find(s)).toMatchObject({ id: shop_id, removed: 0 });
+});

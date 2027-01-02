@@ -1,5 +1,5 @@
 import { expect, test } from "vitest";
-import { rugCost, usageCost } from "./norms";
+import { rugCost, usageCost, yearPrice } from "./norms";
 import type { Material, Purchase, RugNorm } from "./types";
 
 test("стоимость расхода: своя единица у каждого вида, дроби округляются до гроша", () => {
@@ -24,4 +24,21 @@ test("нет расхода или цены: null, а ноль стоит нол
   expect(cost({ canvas: 5000 })).toMatchObject({ of: { canvas: 1000, yarn: null }, total: null });
   expect(cost({ ...zeros, canvas: 5000 })).toMatchObject({ of: { yarn: 0 }, total: 1000 });
   expect(cost({ ...zeros, canvas: 5000, glue: 100 })).toMatchObject({ of: { glue: null }, total: null });
+});
+
+test("цена для расхода: средняя за последние 12 месяцев, а если за год не покупали, за всё время", () => {
+  const materials = [{ id: "s", kind: "spray" }] as Material[],
+    bought = (bought_on: string, total: number, qty = 100) => ({
+      bought_on,
+      items: [{ yarn_id: null, material_id: "s", qty, total }],
+    }),
+    priceOf = (...purchases: object[]) =>
+      yearPrice({ purchases: purchases as Purchase[], materials }, "spray", "2027-01-02");
+  const old = bought("2026-01-01", 500),
+    first = bought("2026-01-02", 1090);
+  expect(priceOf(old, first, bought("2026-12-30", 1190))).toEqual({ price: 1140, isOld: false });
+  // Три банки по новой цене весят больше одной по старой.
+  expect(priceOf(first, bought("2026-12-30", 3570, 300))).toEqual({ price: 1165, isOld: false });
+  expect(priceOf(old)).toEqual({ price: 500, isOld: true });
+  expect(priceOf()).toEqual({ price: null, isOld: false });
 });

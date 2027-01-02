@@ -10,7 +10,7 @@ import { readExport } from "./export";
 import { homeOnly } from "./guard";
 import { addPurchases, checkImport, restore } from "./import";
 import { bad, type Input, int, moment, timeZone } from "./input";
-import { storeImage } from "./images";
+import { readImages, storeImage } from "./images";
 import { readEvents, readState } from "./state";
 import { Tx } from "./tx";
 import { changeMockup } from "./workshop";
@@ -49,6 +49,9 @@ app.get("/api/events", async (c) => {
     }),
   );
 });
+
+/** Все картинки и где какая используется. */
+app.get("/api/images", async (c) => c.json(await readImages(c.env.DB, c.env.FILES)));
 
 /** Все данные для экспорта: файл из них собирает экран. */
 app.get("/api/export", async (c) => c.json(await readExport(c.env.DB)));
@@ -94,7 +97,7 @@ async function write(c: Context<Env>, work: (tx: Tx) => Promise<void>) {
 app.post("/api/act/:type", async (c) => {
   const type = c.req.param("type"),
     p = await fields(c);
-  if (type === "undo") return write(c, (tx) => tx.revertLast(p.seq));
+  if (type === "undo") return write(c, (tx) => tx.revertLast(p.seq, async (file) => !!(await c.env.FILES.head(file))));
   must(isAction(type), "not_found");
   return write(c, async (tx) => tx.commit(type, await actions[type](tx, p)));
 });

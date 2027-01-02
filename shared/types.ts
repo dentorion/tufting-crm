@@ -39,6 +39,14 @@ export type Yarn = {
 };
 /** service: не вещь, а обслуживание инструментов. В закупках это деньги, на складе его не бывает. */
 export type MaterialRow = { id: string; kind: MaterialKind; name: string; service: number };
+/** Картинка в хранилище. canvas_id: это макет полотна, rug_id: фото ковра. Оба пустые: нигде не используется. */
+export type StoredImage = {
+  file: string;
+  bytes: number;
+  saved_at: string;
+  canvas_id: string | null;
+  rug_id: string | null;
+};
 export type Shop = {
   id: string;
   name: string;
@@ -47,6 +55,8 @@ export type Shop = {
   /** Виды материалов через запятую. */
   kinds: string;
   comment: string;
+  /** 1: убран из списка, но остаётся в старых закупках. */
+  removed: number;
 };
 /** off_stock: закупка только для учёта цен, на склад из неё ничего не приходит. */
 export type PurchaseRow = {

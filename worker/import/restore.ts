@@ -124,7 +124,7 @@ export function checkTables(schema: Schema, input: unknown): TableRows {
 export const count = (tables: TableRows): Counts => ({
   purchases: tables.purchases.length,
   total: tables.purchase_items.reduce((n, i) => n + Number(i.total), 0),
-  shops: tables.shops.length,
+  shops: tables.shops.filter((s) => !s.removed).length,
   yarns: tables.yarns.filter((y) => !y.removed).length,
   skeins: tables.skeins.filter((k) => k.state !== "used").length,
   frames: tables.frames.filter((f) => !f.removed).length,

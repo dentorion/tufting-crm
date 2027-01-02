@@ -183,8 +183,9 @@ export class Tx {
     await this.db.batch([event, ...request, ...this.stmts]);
   }
 
-  /** Отменяет последнее ещё не отменённое действие. Только последнее: иначе остатки разойдутся. */
-  async revertLast(expected: unknown) {
+  /** Отменяет последнее ещё не отменённое действие. Только последнее: иначе остатки разойдутся.
+   *  isStored: есть ли ещё такая картинка. Прежний макет могли удалить в «Графике», тогда полотно остаётся без макета. */
+  async revertLast(expected: unknown, isStored: (file: string) => Promise<boolean>) {
     const ev = await this.db
       .prepare(
         "SELECT seq, type, data, undo FROM events WHERE undone = 0 AND undo IS NOT NULL ORDER BY seq DESC LIMIT 1",
@@ -193,8 +194,11 @@ export class Tx {
     if (!ev || ev.seq !== expected) throw new AppError("undo_stale");
     for (const u of (JSON.parse(ev.undo) as Undo[]).reverse()) {
       if (u.gone) this.put(u.t, u.before!);
-      else if (u.before) this.set(u.t, u.id, u.before);
-      else {
+      else if (u.before) {
+        const { mockup } = u.before,
+          isLost = typeof mockup === "string" && !(await isStored(mockup));
+        this.set(u.t, u.id, isLost ? { ...u.before, mockup: null, mockup_mirrored: null } : u.before);
+      } else {
         // Ковёр могли успеть сфотографировать.
         if (u.t === "rugs") await this.setPhoto(u.id, null);
         this.stmts.push(this.db.prepare(`DELETE FROM ${u.t} WHERE id = ?`).bind(u.id));

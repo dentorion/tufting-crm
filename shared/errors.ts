@@ -15,6 +15,7 @@ export type ErrorCode =
   | "half_size"
   | "material_exists"
   | "bad_image"
+  | "image_used"
   | "file_too_big"
   | "choose_kinds"
   | "bad_url"

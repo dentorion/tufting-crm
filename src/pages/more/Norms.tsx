@@ -1,8 +1,7 @@
 import { Check, Save } from "lucide-react";
 import { type FormEvent, useState } from "react";
 import { RUG_KINDS, type RugKind, UNIT } from "../../../shared/domain";
-import { fullSum, usageCost } from "../../../shared/norms";
-import { averagePrice } from "../../../shared/prices";
+import { fullSum, usageCost, yearPrice } from "../../../shared/norms";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { decimal, exact, num, today, zl } from "../../lib/format";
@@ -43,9 +42,9 @@ function NormsForm() {
   const to = today();
   const lines = RUG_KINDS.map((kind) => {
     const qty = parse(kind, fields[kind]),
-      price = averagePrice(s, kind, { to }),
+      { price, isOld } = yearPrice(s, kind, to),
       isWrong = Number.isNaN(qty);
-    return { kind, qty, price, isWrong, cost: isWrong ? null : usageCost(kind, qty, price) };
+    return { kind, qty, price, isOld, isWrong, cost: isWrong ? null : usageCost(kind, qty, price) };
   });
   const total = fullSum(lines.map((l) => l.cost)),
     isChanged = lines.some((l) => l.qty !== saved(l.kind));
@@ -60,7 +59,7 @@ function NormsForm() {
   };
   return (
     <form onSubmit={save} className="space-y-4">
-      {lines.map(({ kind, price, cost, isWrong }) => (
+      {lines.map(({ kind, price, isOld, cost, isWrong }) => (
         <div key={kind} className="flex items-end gap-4">
           <div className="min-w-0 flex-1">
             <Field
@@ -87,6 +86,7 @@ function NormsForm() {
                     ? t("norms.noPrice")
                     : `${zl(price)} ${t("home.costPer", { u: t(`prices.per.${kind}`) })}`}
                 </span>
+                {isOld && <span className="text-xs text-muted">{t("norms.oldPrice")}</span>}
               </>
             )}
           </div>

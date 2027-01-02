@@ -150,7 +150,8 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
           />
           <Select label={t("f.shop")} name="shop" defaultValue={purchase?.shop_id ?? ""}>
             <option value="">{t("f.none")}</option>
-            <Options items={s.shops} />
+            {/* Убранный магазин виден только в закупке, где он уже стоит. */}
+            <Options items={s.shops.filter((x) => !x.removed || x.id === purchase?.shop_id)} />
           </Select>
         </div>
         <CommentField placeholder={t("buy.commentHint")} defaultValue={purchase?.comment} />

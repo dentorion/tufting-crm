@@ -1,4 +1,5 @@
 import { Calculator } from "lucide-react";
+import { yearBefore } from "../../../shared/days";
 import { RUG_KINDS } from "../../../shared/domain";
 import { rugCost } from "../../../shared/norms";
 import { averagePrice } from "../../../shared/prices";
@@ -7,7 +8,6 @@ import { useApp } from "../../lib/api";
 import { today, zl } from "../../lib/format";
 import { blockColor } from "../../lib/icons";
 import { links } from "../../lib/links";
-import { yearBefore } from "../../lib/period";
 import { Card, KindIcon, Muted, NotCounted, Title } from "../../ui";
 import { LinkArrow } from "./LinkCard";
 

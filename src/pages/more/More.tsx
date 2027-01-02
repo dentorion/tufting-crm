@@ -8,6 +8,7 @@ import {
   Clock,
   Download,
   History as HistoryIcon,
+  Images as ImagesIcon,
   ListChecks,
   type LucideIcon,
   Megaphone,
@@ -29,6 +30,7 @@ import { Ads } from "./ads/Ads";
 import { Archive } from "./Archive";
 import { Export } from "./Export";
 import { History } from "./History";
+import { Images } from "./Images";
 import { Import } from "./Import";
 import { Norms } from "./Norms";
 import { PalettePicker } from "./PalettePicker";
@@ -85,6 +87,7 @@ const groups = {
   data: {
     import: { icon: Upload, Page: Import },
     export: { icon: Download, Page: Export },
+    images: { icon: ImagesIcon, Page: Images },
     zone: { icon: Clock, Page: Zone, card: true, note: "set.zone.hint" },
   },
 } satisfies Record<string, Record<string, Section>>;

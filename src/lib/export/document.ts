@@ -318,6 +318,7 @@ const shops = (s: State) =>
     url: text(x.url),
     kinds: x.kinds ? (x.kinds.split(",") as Kind[]) : [],
     comment: text(x.comment),
+    isInList: !x.removed,
   }));
 const yarns = (s: State) =>
   s.yarns.map((y) => ({

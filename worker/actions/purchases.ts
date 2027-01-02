@@ -80,19 +80,28 @@ const hasGoods = (tx: Tx, purchaseId: string) =>
     purchaseId,
   );
 
+/** Магазин закупки. Убранный можно только оставить там, где он уже стоял. */
+async function shopOf(tx: Tx, p: Input, old?: PurchaseRow) {
+  if (!p.shop_id) return null;
+  const shop = await tx.get("shops", p.shop_id);
+  must(!shop.removed || shop.id === old?.shop_id, "not_found");
+  return shop.id;
+}
+
 /** Дата, магазин и комментарий. Номер закупки придумывает окно, поэтому все его товары попадают в одну закупку.
  *  Приходит ли закупка на склад, решают вместе с первым товаром: потом это не меняется. Обслуживание не товар.
  *  note: комментарий для истории, новый или чем его заменили. */
 async function saveHeader(tx: Tx, p: Input): Promise<PurchaseRow & { note: EventData }> {
   const id = typeof p.purchase_id === "string" && /^[0-9a-f-]{36}$/.test(p.purchase_id) ? p.purchase_id : bad();
-  const row = { bought_on: date(p.date), shop_id: p.shop_id ? (await tx.get("shops", p.shop_id)).id : null };
-  if (!(await tx.exists("SELECT 1 FROM purchases WHERE id = ?", id))) {
+  const isKnown = await tx.exists("SELECT 1 FROM purchases WHERE id = ?", id),
+    old = isKnown ? await tx.get("purchases", id) : undefined,
+    row = { bought_on: date(p.date), shop_id: await shopOf(tx, p, old) };
+  if (!old) {
     const comment = optionalText(p.comment, MAX_LENGTH.comment),
       added = { id, ...row, off_stock: p.off_stock === true ? 1 : 0, comment };
     tx.insert("purchases", added);
     return { ...added, note: comment ? { comment } : {} };
   }
-  const old = await tx.get("purchases", id);
   const next = {
     ...row,
     comment: p.comment === undefined ? old.comment : optionalText(p.comment, MAX_LENGTH.comment),

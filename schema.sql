@@ -46,10 +46,10 @@ CREATE TABLE IF NOT EXISTS materials (
   service INTEGER NOT NULL DEFAULT 0
 );
 
--- kinds: виды материалов через запятую. url пустой у офлайн-магазинов.
+-- kinds: виды материалов через запятую. url пустой у офлайн-магазинов. removed: убран из списка, но на него ссылаются закупки.
 CREATE TABLE IF NOT EXISTS shops (
   id TEXT PRIMARY KEY, name TEXT NOT NULL, url TEXT NOT NULL, platform TEXT NOT NULL DEFAULT 'other',
-  kinds TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT ''
+  kinds TEXT NOT NULL DEFAULT '', comment TEXT NOT NULL DEFAULT '', removed INTEGER NOT NULL DEFAULT 0
 );
 
 -- off_stock: закупка только для учёта цен, на склад из неё ничего не приходит.

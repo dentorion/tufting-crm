@@ -1,11 +1,12 @@
+import type { ReactNode } from "react";
 import type { RugStep } from "../../../shared/domain";
 import { rugCost } from "../../../shared/norms";
 import { salesSum } from "../../../shared/report";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
-import { today, zl } from "../../lib/format";
+import { day, today, zl } from "../../lib/format";
 import { links, RUG_VIEWS, type RugView } from "../../lib/links";
-import { listedSum, platformCounts, rugsAt, stepName } from "../../lib/stock";
+import { activeFrames, canvasOf, listedSum, platformCounts, rugsAt, stepName } from "../../lib/stock";
 import { NotCounted, StageIcon } from "../../ui";
 import { LinkArrow } from "./LinkCard";
 
@@ -24,7 +25,9 @@ type Step = {
   /** Где заполнить то, чего не хватает для суммы. */
   fill?: string;
   /** Мелкая строка под суммой. */
-  note?: string;
+  note?: ReactNode;
+  /** Мелкая строка нужна только с боковым меню. */
+  noteBesideMenu?: boolean;
   /** Список этих ковров на складе. */
   href?: string;
 };
@@ -48,6 +51,9 @@ export function RugStages({ className }: { className: string }) {
   const listedNote = platformCounts(s)
     .map(({ name, n }) => `${name ?? t("rug.noPlatform")}\u00a0·\u00a0${n}`)
     .join(", ");
+  // Когда натянуты полотна, которые сейчас на рамах. Одна и та же дата не повторяется.
+  const stretched = activeFrames(s).flatMap((frame) => canvasOf(s, frame)?.stretched_on ?? []),
+    dates = [...new Set(stretched)].sort().map(day).join(", ");
   const steps: Step[] = [
     {
       label: t("home.tufting"),
@@ -56,6 +62,9 @@ export function RugStages({ className }: { className: string }) {
       sum: { label: "home.costOf", grosz: total === null ? null : canvases * total },
       approx: canvases > 0,
       fill: links.norms,
+      // С боковым меню на карточке рамы нет текста, поэтому дата здесь. Иначе она на самой карточке.
+      noteBesideMenu: true,
+      note: dates && <span title={t("frame.date", { d: dates })}>{dates}</span>,
     },
     ...HOME_VIEWS.map((view) => ({
       label: stepName(s, view),
@@ -79,7 +88,7 @@ export function RugStages({ className }: { className: string }) {
   );
 }
 
-function StepCell({ label, step, count, sum, earned, approx, fill, note, href }: Step) {
+function StepCell({ label, step, count, sum, earned, approx, fill, note, noteBesideMenu, href }: Step) {
   const content = (
     <>
       <div className="flex items-center gap-2 text-sm text-muted">
@@ -98,7 +107,9 @@ function StepCell({ label, step, count, sum, earned, approx, fill, note, href }:
           </div>
         </div>
       )}
-      {note && <div className="mt-1 break-words text-xs text-muted">{note}</div>}
+      {note && (
+        <div className={`mt-1 break-words text-xs text-muted ${noteBesideMenu ? "max-lg:hidden" : ""}`}>{note}</div>
+      )}
     </>
   );
   // Строки общие на весь ряд: числа стоят на одной высоте и под длинным названием этапа.

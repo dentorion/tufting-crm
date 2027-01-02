@@ -1,5 +1,9 @@
 // Отбор истории по дням. День считаем в поясе человека, а время событий хранится по UTC, поэтому границы переводим.
 
+const YEAR_LENGTH = 4;
+/** День ровно год назад: с него считаем последние 12 месяцев. Дни сравниваем как строки, поэтому 29 февраля не мешает. */
+export const yearBefore = (day: string) => `${Number(day.slice(0, YEAR_LENGTH)) - 1}${day.slice(YEAR_LENGTH)}`;
+
 /** Последние N дней: календарные, вместе с сегодняшним. */
 export const LAST_DAYS = [1, 7, 30, 90] as const;
 type LastDays = (typeof LAST_DAYS)[number];
