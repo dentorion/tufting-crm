@@ -3,6 +3,8 @@ import {
   BadgeCheck,
   BellPlus,
   Calculator,
+  CalendarClock,
+  Check,
   ClipboardCheck,
   createLucideIcon,
   Factory,
@@ -90,7 +92,7 @@ const steps = inRow(["tufting", "wait_shear", "shearing", "ready", "listed", "so
 export const stageColor: Record<RugStep, string> = { ...steps, tufted: steps.tufting };
 export const kindColor: Record<Kind, string> = inRow(KINDS);
 /** Блоки «Главной», которые не про один этап или материал. Соседние блоки разного цвета. */
-export const blockColor = { low: COLOR_ROW[6], costs: COLOR_ROW[3], events: COLOR_ROW[2] };
+export const blockColor = { low: COLOR_ROW[6], costs: COLOR_ROW[3], events: COLOR_ROW[2], production: COLOR_ROW[4] };
 
 /** Правки и всё, чего здесь нет, с карандашом. */
 const events: Partial<Record<EventType, LucideIcon>> = {
@@ -113,6 +115,10 @@ const events: Partial<Record<EventType, LucideIcon>> = {
   "plan.edit": Pencil,
   "plan.remove": Trash2,
   "norms.save": Calculator,
+  "production.add": CalendarClock,
+  "production.done": Check,
+  "production.reopen": RotateCcw,
+  "production.remove": Trash2,
 
   "frame.add": Plus,
   "frame.edit": Pencil,

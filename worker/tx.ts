@@ -10,6 +10,7 @@ import type {
   Minimum,
   Move,
   Platform,
+  ProductionPlan,
   PurchaseItem,
   PurchaseRow,
   RugNorm,
@@ -44,6 +45,7 @@ type Tables = {
   sales: Sale;
   ads: Ad;
   minimums: Minimum;
+  production_plans: ProductionPlan;
   rug_norms: RugNorm;
   rug_usage: RugUsage;
   platforms: Platform;

@@ -117,6 +117,11 @@ export async function fill() {
     rugs: [{ rug_id: cat, name: "Кот", width_cm: 40, length_cm: 40, area_cm2: 1500, colors }],
   });
 
+  const plan = (title: string, due: string) => make("production.add", { title, due, comment: LONG, lead_days: 30 });
+  await plan("Премьера большого фильма, к которой нужен ковёр", "2026-12-24");
+  await plan("День рождения", "2099-05");
+  await plan("Ярмарка", new Date().toISOString().slice(0, d.length));
+
   s = await make("norms.save", { yarn: 12_500, canvas: 10_000, backing: 6400, glue: 1333, spray: 100, stick: 0 });
 
   for (const status of ["planned", "active", "finished", "cancelled"])

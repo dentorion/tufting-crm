@@ -37,6 +37,9 @@ export function readVisit(query = ""): Visit | undefined {
   return period ? { period } : undefined;
 }
 
+/** Конец адреса «Плана производства», который открывает новую запись. */
+export const NEW_PLAN = "new";
+
 /** Конец адреса «Склад → Пряжа», который оставляет только остатки. */
 export const LEFTOVERS = "left";
 
@@ -58,6 +61,9 @@ export const links = {
   /** Период в адресе: «Назад» из списка записей возвращает к тому же рапорту. */
   report: (period: string, view: ReportView = "money") => `#more/reports/${reportPath(period, view)}`,
   rugAds: (rugId: string) => `#more/ads/${rugId}`,
+  production: "#more/production",
+  /** id: какую запись открыть, или NEW_PLAN. */
+  productionPlan: (id: string) => `#more/production/${id}`,
   platforms: "#more/platforms",
   frames: "#frame",
   frame: (id: string) => `#frame/${id}`,

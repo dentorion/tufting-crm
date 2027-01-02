@@ -26,11 +26,11 @@ export function FrameCards({ className = "" }: { className?: string }) {
       {!cards.length && (
         <a
           href={links.frames}
-          className="flex items-center gap-3 rounded-3xl border-flow p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5"
+          className="flex items-center gap-3 rounded-3xl border-flow p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5 lg:gap-2 lg:p-4"
         >
           <FrameIcon aria-hidden className={`size-5 shrink-0 ${stageColor.tufting}`} />
           <span className="flex-1">{t("frames.add")}</span>
-          <ArrowRight aria-hidden className="size-6 shrink-0" />
+          <ArrowRight aria-hidden className="size-6 shrink-0 lg:size-5" />
         </a>
       )}
     </div>
@@ -89,10 +89,10 @@ function FrameCard({ frame, canvas, rugs, isOnly }: FrameCardProps) {
       >
         <ArrowRight className="size-6" />
       </span>
-      <span className="hidden text-sm lg:block">
+      <span className="hidden text-sm lg:block lg:max-xl:text-xs">
         {!isOnly && <span className="block break-words font-semibold">{frame.name}</span>}
         {canvas ? (
-          <span className="flex flex-wrap justify-between gap-x-3">
+          <span className="flex flex-wrap justify-between gap-x-2">
             <span className="font-semibold">{t("home.monthCount", { n: rugs.length })}</span>
             <span className="text-on-brand/90">{day(canvas.stretched_on)}</span>
           </span>

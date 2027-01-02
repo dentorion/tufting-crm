@@ -6,6 +6,7 @@ import { profitOf } from "../../../shared/profit";
 import { isEntered, isGone, isOnFrame, type Kind, MATERIAL_KINDS, stepOf, UNIT } from "../../../shared/domain";
 import { amount, type Amount, FORMAT, FORMAT_VERSION, packs, type Scope, zloty } from "../../../shared/exchange";
 import { isPriced, PRICE_PER, unitPrice } from "../../../shared/prices";
+import { byDue } from "../../../shared/production";
 import { itemsTotal } from "../../../shared/purchases";
 import { sumOf } from "../../../shared/sum";
 import type {
@@ -416,6 +417,16 @@ function everything(src: ExportSource) {
         order: m.order_qty === null ? null : packs(about.kind, m.order_qty),
       };
     }),
+    /** due: дата или только месяц «2027-05». */
+    productionPlans: [...s.production_plans].sort(byDue).map((p) => ({
+      id: p.id,
+      event: p.title,
+      due: p.due,
+      rug: p.comment,
+      leadDays: p.lead_days,
+      doneOn: p.done_on,
+      isYearly: !!p.yearly,
+    })),
     /** Примерный расход на ковёр 80 × 80 см. */
     rugNorms: s.rug_norms.map((n) => ({ kind: n.id, kindName: t(`kind.${n.id}`), ...amount(n.id, n.qty) })),
     yarns: yarns(s),

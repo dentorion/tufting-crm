@@ -2,6 +2,7 @@
 import { RUG_STEPS } from "../../../shared/domain";
 import { type Key, t } from "../../i18n";
 import { dayOf } from "../period";
+import { dueDate } from "../production";
 import type { Unit } from "../../../shared/exchange";
 import type { Everything, ExportDocument } from "./document";
 import type { Cell, ColumnType, Sheet } from "./xlsx";
@@ -215,6 +216,14 @@ export function toSheets(doc: ExportDocument): Sheet[] {
       ["minimum", (x) => x.minimum.quantity, "number"],
       ["order", (x) => x.order?.quantity, "number"],
       ["unit", (x) => unitName(x.minimum.unit)],
+    ]),
+    table("sheet.production", doc.productionPlans!, [
+      ["event", (x) => x.event],
+      ["due", (x) => dueDate(x.due)],
+      ["rugIdea", (x) => x.rug],
+      ["leadDays", (x) => x.leadDays, "number"],
+      ["doneOn", (x) => x.doneOn, "date"],
+      ["yearly", (x) => yesNo(x.isYearly)],
     ]),
     table("sheet.norms", doc.rugNorms!, [["kind", (x) => x.kindName], ...amount]),
     usageList(),

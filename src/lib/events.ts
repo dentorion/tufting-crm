@@ -1,6 +1,7 @@
 import type { HistoryEvent, FieldChange } from "../../shared/types";
 import { t } from "../i18n";
 import { area, day, grams, qty, usedQty, zl } from "./format";
+import { dueDate } from "./production";
 
 /** «цена 350,00 zł → 300,00 zł». */
 function changeText({ field, from, to }: FieldChange): string {
@@ -67,6 +68,8 @@ export function eventText(e: HistoryEvent): string {
       .map(changeText)
       .reduce((note, x) => note + (note ? ", " : ": ") + x, String(words.note ?? ""));
   if (data.date) words.date = day(data.date);
+  if (data.due) words.due = dueDate(data.due);
+  if (e.type === "production.done") words.note = data.next ? t("ev.nextNote", { due: dueDate(data.next) }) : "";
   if (e.type === "rug.finish") words.note = t(data.has_backing ? "back.now" : "back.later").toLowerCase();
 
   if (e.type === "rug.edit")

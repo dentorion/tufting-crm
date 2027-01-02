@@ -2,6 +2,7 @@ import {
   Archive as ArchiveIcon,
   BadgePercent,
   Calculator,
+  CalendarClock,
   ChartColumn,
   ChevronRight,
   Clock,
@@ -35,6 +36,7 @@ import { Platforms } from "./lists/Platforms";
 import { Shops } from "./lists/Shops";
 import { Statuses } from "./lists/Statuses";
 import { YarnCatalog } from "./lists/YarnCatalog";
+import { Plans } from "./production/Plans";
 import { Reports } from "./reports/Reports";
 import { Zone } from "./Zone";
 
@@ -72,6 +74,7 @@ const groups = {
   },
   promo: {
     ads: { icon: BadgePercent, Page: Ads, backTo: toRugList, hint: adsHint },
+    production: { icon: CalendarClock, Page: Plans, card: true },
   },
   lists: {
     shops: { icon: Store, Page: Shops, card: true },

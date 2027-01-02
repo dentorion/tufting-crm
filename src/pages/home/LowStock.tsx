@@ -12,8 +12,8 @@ import { LinkArrow, LinkCard } from "./LinkCard";
 /** Три колонки, две строки. Остальное видно в плане закупки, куда ведёт блок: последнее место тогда занимает «И ещё». */
 const COLUMNS = 3;
 const PLACES = COLUMNS * 2;
-/** Линии между местами: слева от второй и третьей колонки, сверху у второй строки. */
-const CELL = "border-line px-1 py-1.5 sm:px-2 not-nth-[3n+1]:border-l nth-[n+4]:border-t";
+/** Линии между местами: слева от второй и третьей колонки, сверху у второй строки. Между рамой и планами тесно, поля там меньше. */
+const CELL = "border-line px-1 py-1.5 sm:px-2 lg:max-xl:px-1 not-nth-[3n+1]:border-l nth-[n+4]:border-t";
 
 /** Что пора заказать. Контур появляется, только когда есть что заказать. */
 export function LowStock() {

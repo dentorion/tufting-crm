@@ -22,7 +22,7 @@ const rug = (id: string, stage: string, listed = 0) => ({
   own_cost: null,
 });
 const LISTS =
-  "shops platforms statuses brands models frames sales ads listings minimums rug_norms rug_usage writeoffs glue_cans users".split(
+  "shops platforms statuses brands models frames sales ads listings minimums production_plans rug_norms rug_usage writeoffs glue_cans users".split(
     " ",
   );
 const state = {

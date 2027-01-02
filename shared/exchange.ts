@@ -34,13 +34,14 @@ export const TABLES = {
   moves: "Движение материалов",
   glue_cans: "Банки клея",
   minimums: "План закупки",
+  production_plans: "План производства",
   rug_norms: "Расход на ковёр",
   rug_usage: "Расход без списания",
 };
 export type TableName = keyof typeof TABLES;
 export const TABLE_NAMES = Object.keys(TABLES) as TableName[];
 /** Появились позже первых файлов. Нет в файле: таблица пустая. */
-export const ADDED_TABLES: TableName[] = ["rug_norms", "ads", "rug_usage", "rug_photos"];
+export const ADDED_TABLES: TableName[] = ["rug_norms", "ads", "rug_usage", "rug_photos", "production_plans"];
 /** Этап появился позже первых файлов. Нет в файле: добавляем его при загрузке. */
 export const ADDED_STATUS = { id: "gifted", name: "Подаренные", stage: "gifted", system: 1, sort: 0 } as const;
 export type TableRow = Record<string, string | number | null>;

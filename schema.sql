@@ -194,6 +194,13 @@ CREATE TABLE IF NOT EXISTS rug_norms (
   id TEXT PRIMARY KEY CHECK (id IN ('yarn','canvas','backing','glue','spray','stick')), qty INTEGER NOT NULL CHECK (qty >= 0)
 );
 
+-- Планируемое производство. due: дата «2027-05-15» или только месяц «2027-05». comment: какой ковёр сделать. lead_days: за сколько дней до срока начинать. done_on: когда сделали. yearly: повторять каждый год, due тогда ближайший срок.
+CREATE TABLE IF NOT EXISTS production_plans (
+  id TEXT PRIMARY KEY, title TEXT NOT NULL, due TEXT NOT NULL, comment TEXT NOT NULL DEFAULT '',
+  lead_days INTEGER NOT NULL DEFAULT 30 CHECK (lead_days >= 0), done_on TEXT,
+  yearly INTEGER NOT NULL DEFAULT 0
+);
+
 -- undo хранит, как вернуть всё назад. Номер seq заодно не даёт двум людям записать одновременно.
 CREATE TABLE IF NOT EXISTS events (
   seq INTEGER PRIMARY KEY, at TEXT NOT NULL, user_id TEXT NOT NULL REFERENCES users(id), type TEXT NOT NULL,

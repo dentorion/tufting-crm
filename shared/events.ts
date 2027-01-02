@@ -5,6 +5,7 @@ const ACTIONS = [
   ...["item.add", "item.edit", "item.remove", "purchase.edit", "shop.add", "shop.edit"],
   ...["yarn.add_open", "stock.writeoff", "stock.recount", "spray.empty"],
   ...["plan.add", "plan.edit", "plan.remove", "norms.save"],
+  ...["production.add", "production.edit", "production.done", "production.reopen", "production.remove"],
   ...["frame.add", "frame.edit", "frame.remove"],
   ...["canvas.stretch", "canvas.mockup_remove", "canvas.areas", "canvas.glue", "canvas.unframe", "canvas.tear"],
   ...["skein.take", "skein.back", "skein.return"],

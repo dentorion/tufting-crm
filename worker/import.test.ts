@@ -87,12 +87,14 @@ test("в файле ещё нет расхода на ковёр и площад
   const doc = structuredClone(saved);
   delete doc.restore.rug_norms;
   delete doc.restore.ads;
+  delete doc.restore.production_plans;
   for (const rug of doc.restore.rugs) delete rug.area_cm2;
   for (const canvas of doc.restore.canvases) delete canvas.spray_cost;
   const s = await send("import", doc, "new");
   expect(s.error).toBeUndefined();
   expect(s.rug_norms).toEqual([]);
   expect(s.ads).toEqual([]);
+  expect(s.production_plans).toEqual([]);
   expect(s.rugs.every((r: any) => r.area_cm2 === null)).toBe(true);
 });
 

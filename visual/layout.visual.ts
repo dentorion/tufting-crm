@@ -38,6 +38,7 @@ const PAGES = [
   "more/history",
   "more/norms",
   "more/ads",
+  "more/production",
   "more/reports",
   "more/reports/all",
   "more/reports/all/materials",

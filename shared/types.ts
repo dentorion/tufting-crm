@@ -203,6 +203,21 @@ export type Minimum = {
   min_qty: number;
   order_qty: number | null;
 };
+/** К какой дате сделать ковёр. due: «2027-05-15» или только месяц «2027-05». */
+export type ProductionPlan = {
+  id: string;
+  /** Событие, к которому нужен ковёр. */
+  title: string;
+  due: string;
+  /** Какой ковёр сделать. */
+  comment: string;
+  /** За сколько дней до срока начинать. */
+  lead_days: number;
+  /** У ежегодного пусто: после «Сделано» его срок переходит на следующий год. */
+  done_on: string | null;
+  /** 1: повторять каждый год. */
+  yearly: number;
+};
 /** Примерный расход на ковёр 80 × 80 см. id: вид материала. qty в единицах склада, пряжа и клей-основа в граммах. */
 export type RugNorm = { id: RugKind; qty: number };
 
@@ -265,6 +280,10 @@ export type EventData = Partial<{
   norms: { kind: Kind; qty: number | null }[];
   /** Себестоимость по памяти. */
   own_cost: number;
+  /** Срок плана: дата или месяц. */
+  due: string;
+  /** Следующий срок ежегодного плана. */
+  next: string;
 }> &
   Record<string, unknown>;
 /** Строка журнала списаний. type — действие, которым списали. Пряжа и клей-основа в граммах. date и reason есть только у ручных. */
@@ -310,6 +329,7 @@ export type State = {
   sales: Sale[];
   ads: Ad[];
   minimums: Minimum[];
+  production_plans: ProductionPlan[];
   rug_norms: RugNorm[];
   rug_usage: RugUsage[];
   writeoffs: WriteOff[];

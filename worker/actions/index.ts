@@ -3,6 +3,7 @@ import { canvasActions } from "./canvases";
 import { frameActions } from "./frames";
 import { normActions } from "./norms";
 import { planActions } from "./plan";
+import { productionActions } from "./production";
 import { purchaseActions } from "./purchases";
 import { rugActions } from "./rugs";
 import { saleActions } from "./sales";
@@ -23,6 +24,7 @@ export const actions: Actions = {
   ...saleActions,
   ...adActions,
   ...planActions,
+  ...productionActions,
   ...normActions,
   ...usageActions,
   ...settingsActions,
