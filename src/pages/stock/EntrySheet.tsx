@@ -1,24 +1,26 @@
-import { BadgeCheck, Gift, Plus, Store } from "lucide-react";
+import { Plus, Store } from "lucide-react";
 import { useState } from "react";
-import { ENTRY_STEPS, type EntryStep, GROSZ_PER_ZLOTY } from "../../../shared/domain";
+import { ENTRY_STEPS, type EntryStep, GROSZ_PER_ZLOTY, isEnteredInStock } from "../../../shared/domain";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { optGrosz } from "../../lib/format";
-import { Choice, Field, Note, Options, Select, Sheet } from "../../ui";
+import { stageIcon } from "../../lib/icons";
+import { Checkbox, Choice, Field, Note, Options, Select, Sheet } from "../../ui";
 import { readRug, RugFields } from "../frame/RugForms";
 import { GiftFields, giftBody } from "./GiftSheet";
+import { BackingQuestion } from "./RugSheets";
 import { saleBody, SaleFields } from "./SaleSheets";
-
-const stepIcon = { listed: Store, sold: BadgeCheck, gifted: Gift };
 
 /** Ковёр, который сделали до приложения. first: какой список открыт, такой ковёр и вносим. */
 export function EntrySheet({ first, onClose }: { first: EntryStep; onClose: () => void }) {
   const { s, act } = useApp();
-  const [step, setStep] = useState(first);
+  const [step, setStep] = useState(first),
+    [hasBacking, setHasBacking] = useState<boolean>();
   const platforms = s.platforms.filter((p) => !p.removed);
   const details = (f: Record<string, string>) => {
     if (step === "sold") return saleBody(f);
     if (step === "gifted") return giftBody(f);
+    if (step !== "listed") return {};
     return { places: [{ platform_id: f.platform || null, price: optGrosz(f.price) }] };
   };
   return (
@@ -28,15 +30,25 @@ export function EntrySheet({ first, onClose }: { first: EntryStep; onClose: () =
       title={t("rug.enter")}
       submit={t("add")}
       onClose={onClose}
-      onSubmit={(f) => act("rug.enter", { step, ...readRug(f), ...details(f) })}
+      onSubmit={(f) =>
+        act("rug.enter", {
+          step,
+          ...readRug(f),
+          ...details(f),
+          has_backing: step === "wait_shear" ? f.backed === "on" : hasBacking,
+        })
+      }
     >
-      <RugFields sizeOptional />
+      {/* Ковёр под рукой, его можно измерить. Размер давно выставленного и ушедшего могут не помнить. */}
+      <RugFields sizeOptional={step !== "wait_shear" && step !== "ready"} />
       <Choice
         label={t("ad.status")}
         value={step}
         onChange={setStep}
-        items={ENTRY_STEPS.map((x) => [x, t(`enter.${x}`), stepIcon[x]])}
+        items={ENTRY_STEPS.map((x) => [x, t(`enter.${x}`), stageIcon[x]])}
       />
+      {step === "wait_shear" && <Checkbox name="backed">{t("back.already")}</Checkbox>}
+      {isEnteredInStock(step) && <BackingQuestion no="back.later" value={hasBacking} onChange={setHasBacking} />}
       {step === "listed" && (
         <div className="grid gap-3 @half:grid-cols-2">
           <Select label={t("ad.platform")} name="platform" icon={Store}>

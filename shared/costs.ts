@@ -1,5 +1,5 @@
 // Себестоимость ковра с рамы. Пряжа, ткань и палочки свои, а полотно, клей и спрей общие: их делим по площади ковров.
-import { isGone, type RugKind } from "./domain";
+import { isGone, type RugKind, USAGE_KINDS } from "./domain";
 import { kindFinder } from "./kinds";
 import { fullSum, normCost } from "./norms";
 import { sumOf } from "./sum";
@@ -38,26 +38,34 @@ function shareOf(s: Pick<State, "rugs">, rug: Rug) {
 
 /** qty: сколько ушло в единицах склада, null: по норме или даром. isApprox: не точный расход, а оценка. */
 type CostLine = { kind: RugKind; qty: number | null; cost: number; isApprox: boolean };
+/** Сколько материала списали со склада. null: не списывали. */
+function spentOn(s: Records, kind: RugKind, isOurs: (w: State["writeoffs"][number]) => boolean) {
+  const kindOf = kindFinder(s.materials),
+    list = s.writeoffs.filter((w) => isOurs(w) && kindOf(w) === kind);
+  return list.length ? { qty: sumOf(list, (w) => w.qty), cost: sumOf(list, (w) => w.cost) } : null;
+}
+/** Ткань и палочки, списанные на ковёр со склада. На ковёр без рамы другого списать нельзя. */
+export const takenFor = (s: Records, rug: Rug): CostLine[] =>
+  USAGE_KINDS.flatMap((kind) => {
+    const used = spentOn(s, kind, (w) => w.rug_id === rug.id);
+    return used ? [{ kind, ...used, isApprox: false }] : [];
+  });
+
 /** Из чего сложилась стоимость. missing: чего в ней ещё нет. null: ковёр внесли без полотна. */
 export function costOfRug(s: Records, rug: Rug): { lines: CostLine[]; missing: RugKind[] } | null {
   const canvas = s.canvases.find((c) => c.id === rug.canvas_id);
   if (!canvas) return null;
-  const kindOf = kindFinder(s.materials),
-    share = shareOf(s, rug),
+  const share = shareOf(s, rug),
     lines: CostLine[] = [],
     missing: RugKind[] = [];
-  const spent = (kind: RugKind, isOurs: (w: State["writeoffs"][number]) => boolean) => {
-    const list = s.writeoffs.filter((w) => isOurs(w) && kindOf(w) === kind);
-    return list.length ? { qty: sumOf(list, (w) => w.qty), cost: sumOf(list, (w) => w.cost) } : null;
-  };
   const own = (kind: RugKind) => {
-    const used = spent(kind, (w) => w.rug_id === rug.id);
+    const used = spentOn(s, kind, (w) => w.rug_id === rug.id);
     if (used) lines.push({ kind, ...used, isApprox: false });
     return !!used;
   };
   /** norm: стоимость по норме, если расход не записан. */
   const common = (kind: RugKind, norm: number | null) => {
-    const used = spent(kind, (w) => w.canvas_id === canvas.id);
+    const used = spentOn(s, kind, (w) => w.canvas_id === canvas.id);
     if (used) lines.push({ kind, qty: share.part(used.qty), cost: share.part(used.cost), isApprox: share.isApprox });
     else if (norm !== null) lines.push({ kind, qty: null, cost: share.part(norm), isApprox: true });
     else missing.push(kind);
@@ -97,9 +105,10 @@ export function materialsOf(
       isMemory: false,
     };
   if (!usage.length) return null;
+  const needsBacking = !rug.has_backing && !isGone(rug) && !usage.some((x) => x.kind === "backing");
   return {
-    total: own,
-    missing: hasYarn ? NEVER_COUNTED : ["yarn", ...NEVER_COUNTED],
+    total: fullSum([own, sumOf(takenFor(s, rug), (x) => x.cost)]),
+    missing: [...(hasYarn ? [] : ["yarn" as const]), ...NEVER_COUNTED, ...(needsBacking ? ["backing" as const] : [])],
     isApprox: false,
     isMemory: false,
   };

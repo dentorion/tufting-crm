@@ -39,6 +39,7 @@ export type ErrorCode =
   | "rug_used"
   | "rug_has_yarn"
   | "usage_recorded"
+  | "usage_taken"
   | "rug_too_big"
   | "area_too_big"
   | "return_yarn_all"

@@ -1,5 +1,4 @@
 // Рама и полотно на ней: общее для действий с рамами, полотнами и макетами.
-import { isEntered } from "../shared/domain";
 import type { CanvasRow, Frame, RugRow } from "../shared/types";
 import { must } from "./errors";
 import type { Tx } from "./tx";
@@ -27,10 +26,6 @@ export const hasRugYarnOut = (tx: Tx, rug: RugRow): Promise<boolean> =>
 /** На ковёр уже списали пряжу или материалы. */
 export const isRugUsed = (tx: Tx, rug: RugRow): Promise<boolean> =>
   tx.exists("SELECT 1 FROM yarn_usage WHERE rug_id = ?1 UNION ALL SELECT 1 FROM moves WHERE rug_id = ?1", rug.id);
-
-/** Ковёр уходит из мастерской. Если ткани на нём нет, нужно ответить, приклеили ли её напоследок: потом уже не приклеить.
- *  У ковра без полотна расход не ведём, поэтому и не спрашиваем. */
-export const mustAnswerBacking = (rug: RugRow) => !isEntered(rug) && !rug.has_backing;
 
 /** Переводит ковёр на другой этап. Свой статус относился к прежнему этапу, поэтому сбрасывается. */
 export const moveRug = (tx: Tx, rug: RugRow, patch: Partial<RugRow>) =>

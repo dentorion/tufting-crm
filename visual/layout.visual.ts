@@ -113,6 +113,21 @@ test("главная: пустая база", () => checkHome("empty"));
 test("главная: одна рама", async () => {
   await oneFrame();
   await checkHome("one");
+
+  // С боковым меню макет на карточке рамы квадратный, а сама она одной высоты с соседним блоком.
+  await browser.open(`${site.url}/#home`);
+  for (const width of [MENU_WIDTH, 1280, 1920]) {
+    await browser.setWidth(width);
+    const { square, card, neighbour } = await browser.run<
+      Record<"square" | "card" | "neighbour", { w: number; h: number }>
+    >(`
+      const box = (e) => { const { width, height } = e.getBoundingClientRect(); return { w: width, h: height }; };
+      const row = document.querySelector("${HOME_GRIDS.верх}"), card = row.querySelector("a");
+      return { square: box(card.firstElementChild.firstElementChild), card: box(card), neighbour: box(row.lastElementChild) };`);
+    expect(Math.abs(square.w - square.h)).toBeLessThan(1);
+    expect(square.h).toBeGreaterThan(card.h / 2);
+    expect(Math.abs(card.h - neighbour.h)).toBeLessThan(1);
+  }
 });
 test("главная: много записей, длинные названия, большие суммы", async () => {
   await fill();

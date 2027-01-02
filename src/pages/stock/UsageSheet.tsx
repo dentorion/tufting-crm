@@ -1,7 +1,7 @@
 import { Calculator, Coins, Plus, Scale, Spool, Trash2 } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import { isEntered, UNIT, USAGE_KINDS, type UsageKind, GROSZ_PER_ZLOTY } from "../../../shared/domain";
-import { costOfRug } from "../../../shared/costs";
+import { costOfRug, takenFor } from "../../../shared/costs";
 import { fullSum } from "../../../shared/norms";
 import { sumOf } from "../../../shared/sum";
 import type { Yarn } from "../../../shared/types";
@@ -38,7 +38,7 @@ const toText = (grams: number, yarn: Yarn, unit: WeightUnit) =>
 const SKEIN_PARTS = 1000;
 const materialQty = (kind: UsageKind, text: string) => (kind === "stick" ? exact : num)(text, UNIT[kind]);
 
-/** Что ушло на готовый ковёр: по пряже и материалам или одной суммой. Склад от этого не меняется. */
+/** Что ушло на ковёр: по пряже и материалам или одной суммой. Склад от этого не меняется. */
 export function UsageSheet({ rug, onClose }: RugSheetProps) {
   const { s, act } = useApp();
   const [saved] = useState(() => ownUsage(s, rug).lines);
@@ -85,6 +85,8 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
   const filled = USAGE_KINDS.filter((kind) => materials[kind].trim()),
     materialCost = (kind: UsageKind) => costOf({ yarn_id: null, kind, qty: materialQty(kind, materials[kind]) });
   const framed = costOfRug(s, rug),
+    // Списанное со склада уже в себестоимости: второй раз его не указывают.
+    taken = framed?.lines ?? takenFor(s, rug),
     total = fullSum([...yarnCosts, ...filled.map(materialCost)]);
   const hasLines = rows.some((r) => r.text.trim()) || filled.length > 0;
 
@@ -182,7 +184,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
             </Button>
           )}
           {isEntered(rug) &&
-            USAGE_KINDS.map((kind) => (
+            USAGE_KINDS.filter((kind) => !taken.some((x) => x.kind === kind)).map((kind) => (
               <div key={kind} className="flex items-end gap-3">
                 <div className="min-w-0 flex-1">
                   <Field
@@ -202,7 +204,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
           <div className="flex items-center justify-between gap-4 border-t border-line pt-4">
             <span className="font-medium">{t(framed ? "cost.title" : "usage.cost")}</span>
             <span className="text-xl font-bold">
-              {total === null ? <NotCounted /> : zl(sumOf(framed?.lines ?? [], (x) => x.cost) + total)}
+              {total === null ? <NotCounted /> : zl(sumOf(taken, (x) => x.cost) + total)}
             </span>
           </div>
         </>

@@ -170,7 +170,8 @@ function rugs({ state: s, changes }: ExportSource, list: Rug[]) {
         "backing",
         backing.reduce((n, w) => n + w.qty, 0),
       ).quantity,
-      hasBacking: isEntered(r) ? null : !!r.has_backing,
+      /** Пусто: ковёр внесли уже проданным или подаренным, о ткани не спрашивали. */
+      hasBacking: isEntered(r) && isGone(r) && !r.has_backing ? null : !!r.has_backing,
       isBackingFromScraps: !!r.scrap_backing,
       backedAt: r.backed_at,
       hasMockup: !!canvas?.mockup,

@@ -6,7 +6,12 @@ const without = ({ events: _, events_total: __, ...s }: any) => s;
 const named = (s: any, name: string) => s.rugs.find((r: any) => r.name === name);
 
 test("готовый ковёр списывают для дома и возвращают", async () => {
-  let s = await act("rug.enter", { step: "listed", name: "Ёж", places: [{ platform_id: "olx", price: 100 }] });
+  let s = await act("rug.enter", {
+    step: "listed",
+    name: "Ёж",
+    has_backing: true,
+    places: [{ platform_id: "olx", price: 100 }],
+  });
   const rug_id = named(s, "Ёж").id;
   const home = (body = {}) => act("rug.home", { rug_id, date: d, ...body });
   // Сначала снимают с продажи.

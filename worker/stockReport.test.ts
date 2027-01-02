@@ -139,7 +139,7 @@ test("пряжа по моделям и цветам, закончившейся
 });
 
 test("день, когда выставили: у внесённого сразу в продажу его нет, после снятия и отмены тоже верный", async () => {
-  let s = await ok("rug.enter", { step: "listed", name: "Старый", places: [] });
+  let s = await ok("rug.enter", { step: "listed", name: "Старый", has_backing: false, places: [] });
   const at = (x: any) => x.rugs[0].listed_at,
     { id: rug_id } = s.rugs[0];
   expect(at(s)).toBeNull();

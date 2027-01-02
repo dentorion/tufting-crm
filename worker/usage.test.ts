@@ -1,4 +1,5 @@
 import { expect, test } from "vitest";
+import { materialsOf } from "../shared/costs";
 import { withMoreYarn } from "../shared/usage";
 import { act, buy, d, env, get, stretched, YARN } from "./testing";
 
@@ -147,6 +148,54 @@ test("указать можно только доделанному ковру, 
   expect((await save(empty)).error).toBeUndefined();
   await act("rug.home", { rug_id: empty, date: d, has_backing: false });
   expect(usageOf(await save(empty, { yarns: [{ yarn_id, grams: 20 }] }), empty)).toEqual([[yarn_id, 20]]);
+});
+
+test("расход до стрижки: ткань входит в себестоимость один раз, откуда бы её ни взяли", async () => {
+  let s = await buy({ kind: "backing", name: "Войлок", qty: 10_000, total: 10_000 });
+  const yarn_id = s.yarns[0].id,
+    backing_id = s.materials.find((m: any) => m.name === "Войлок").id,
+    yarn = { yarns: [{ yarn_id, grams: 100 }] };
+  const enter = async (name: string) =>
+    named(await act("rug.enter", { step: "wait_shear", name, width_cm: 46, length_cm: 46 }), name).id;
+  const save = (rug_id: string, more: object) => act("usage.save", { rug_id, date: d, ...more }),
+    cost = (s: any, rug_id: string) =>
+      materialsOf(
+        s,
+        s.rugs.find((r: any) => r.id === rug_id),
+      ),
+    glue = { has_backing: true, backing_id, backing_w: 50, backing_l: 50 };
+
+  // Ткани ещё нет: сумма неполная.
+  const bare = await enter("Бук");
+  s = await save(bare, yarn);
+  const ofYarn = cost(s, bare)!.total!;
+  expect(cost(s, bare)!.missing).toContain("backing");
+  await act("rug.shear", { rug_id: bare });
+  const sheared = await save(bare, yarn);
+  s = await act("rug.finish", { rug_id: bare, ...glue });
+  expect(cost(s, bare)).toMatchObject({ total: ofYarn + 2_500, missing: ["canvas", "glue", "spray"] });
+  expect(without(await undoLast(s))).toEqual(without(sheared));
+  s = await act("rug.finish", { rug_id: bare, ...glue });
+  // Списанную ткань второй раз не указать, а пряжу исправить можно.
+  expect((await save(bare, { ...yarn, backing: 2_500 })).error).toBe("usage_taken");
+  expect(cost(await save(bare, yarn), bare)!.total).toBe(ofYarn + 2_500);
+
+  // Ткань указали заранее, а потом списали: остаётся списанная. Отмена возвращает указанную.
+  const told = await enter("Клён"),
+    before = await save(told, { ...yarn, backing: 1_000 });
+  expect(cost(before, told)!.missing).not.toContain("backing");
+  s = await act("rug.finish", { rug_id: told, ...glue });
+  expect([usageOf(s, told), cost(s, told)!.total]).toEqual([[[yarn_id, 100]], ofYarn + 2_500]);
+  expect(without(await undoLast(s))).toEqual(without(before));
+  // «Ткань уже была»: со склада ничего не ушло, указанное в силе.
+  s = await act("rug.finish", { rug_id: told, has_backing: true, before: true });
+  expect(cost(s, told)).toEqual(cost(before, told));
+
+  // Сумма по памяти это всё сразу, списание её не меняет.
+  const memory = await enter("Вяз");
+  await save(memory, { own_cost: 700 });
+  s = await act("rug.finish", { rug_id: memory, ...glue });
+  expect(cost(s, memory)).toMatchObject({ total: 700, isMemory: true });
 });
 
 test("удаление и соединение пряжи, удаление ковра", async () => {

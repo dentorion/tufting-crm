@@ -1,6 +1,6 @@
 import { BadgeCheck, PackageX, Pencil, Percent, Store, Truck } from "lucide-react";
 import { useState } from "react";
-import { isEntered, GROSZ_PER_ZLOTY } from "../../../shared/domain";
+import { GROSZ_PER_ZLOTY } from "../../../shared/domain";
 import type { Platform, Sale } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -125,7 +125,7 @@ export function SellSheet({ rug, onClose }: RugSheetProps) {
         others={others}
         priceOn={priceOn}
       />
-      {!isEntered(rug) && !rug.has_backing && <BackingQuestion no="back.sent" value={glued} onChange={setGlued} />}
+      {!rug.has_backing && <BackingQuestion no="back.sent" value={glued} onChange={setGlued} />}
       {glued && <BackingFields rug={rug} />}
     </Sheet>
   );

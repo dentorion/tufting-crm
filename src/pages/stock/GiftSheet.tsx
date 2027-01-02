@@ -1,7 +1,6 @@
 import { Gift, Pencil } from "lucide-react";
 import { useState } from "react";
 import type { Rug } from "../../../shared/types";
-import { isEntered } from "../../../shared/domain";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { today } from "../../lib/format";
@@ -37,7 +36,7 @@ export function GiftSheet({ rug, onClose }: RugSheetProps) {
       onSubmit={(f) => act("rug.gift", { rug_id: rug.id, ...giftBody(f), has_backing: glued, ...backingBody(f) })}
     >
       <GiftFields date={today()} />
-      {!isEntered(rug) && !rug.has_backing && <BackingQuestion no="back.gifted" value={glued} onChange={setGlued} />}
+      {!rug.has_backing && <BackingQuestion no="back.gifted" value={glued} onChange={setGlued} />}
       {glued && <BackingFields rug={rug} />}
     </Sheet>
   );

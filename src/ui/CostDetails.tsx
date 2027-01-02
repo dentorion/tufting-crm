@@ -4,9 +4,10 @@ import { costOfRug, materialsOf } from "../../shared/costs";
 import type { Rug } from "../../shared/types";
 import { t } from "../i18n";
 import { useApp } from "../lib/api";
-import { aboutZl, listOf, usedQty } from "../lib/format";
+import { aboutZl, usedQty } from "../lib/format";
 import { links } from "../lib/links";
 import { kindName } from "../lib/stock";
+import { missingNames } from "../lib/usage";
 import { NotCounted } from "./basic";
 import { KindIcon } from "./KindIcon";
 
@@ -31,7 +32,7 @@ export function CostDetails({ rug, children }: Props) {
           <span className="whitespace-nowrap font-semibold text-ink">
             {total === null ? <NotCounted /> : aboutZl(total, isApprox)}
           </span>
-          {missing.length > 0 && <>, {t("cost.without", { list: listOf(missing.map((x) => t(`cost.no.${x}`))) })}</>}
+          {missing.length > 0 && <>, {t("cost.without", { list: missingNames(missing) })}</>}
         </span>
         <ChevronDown aria-hidden className="size-4 shrink-0 transition group-open/cost:rotate-180" />
       </summary>

@@ -79,7 +79,9 @@ export function EditRugSheet({ rug, onClose }: RugSheetProps) {
 export function RemoveRugSheet({ rug, onClose }: RugSheetProps) {
   const { s, act } = useApp();
   const title = t("del.title", { name: rug.name }),
-    refusal = isRugUsed(rug) ? "rug.removeUsed" : isYarnOut(s, rug) ? "rug.removeYarnOut" : null;
+    // На внесённый ковёр со склада могла уйти только ткань с палочками.
+    isUsed = isRugUsed(rug) || s.writeoffs.some((w) => w.rug_id === rug.id),
+    refusal = isUsed ? "rug.removeUsed" : isYarnOut(s, rug) ? "rug.removeYarnOut" : null;
   if (refusal)
     return (
       <Sheet danger icon={Trash2} title={title} onClose={onClose}>

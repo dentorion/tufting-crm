@@ -70,10 +70,16 @@ export const isFinished = (rug: { stage: RugStage }) => ["ready", "sold", "gifte
 export const isMade = (rug: { stage: RugStage; home_on: string | null }) => isFinished(rug) || rug.home_on !== null;
 
 /** Каким вносят ковёр, который сделали до приложения или мимо него. */
-export const ENTRY_STEPS = ["listed", "sold", "gifted"] as const satisfies RugStep[];
+export const ENTRY_STEPS = ["wait_shear", "ready", "listed", "sold", "gifted"] as const satisfies RugStep[];
 export type EntryStep = (typeof ENTRY_STEPS)[number];
+/** Внесённый ковёр доделан и ещё в мастерской: обязательно говорят, есть ли на нём ткань. У ждущего стрижку это необязательно: спросим, когда он будет готов. */
+export const isEnteredInStock = (step: EntryStep) => step === "ready" || step === "listed";
 /** Ковёр внесли сразу на склад: полотна у него нет, расход не записан. */
 export const isEntered = (rug: { canvas_id: string | null }) => rug.canvas_id === null;
+
+/** Ковру можно указать расход без списания: он доделан или его внесли без рамы. Пряжу ковра с рамы до конца стрижки ведёт рама. */
+export const canTellUsage = (rug: { stage: RugStage; home_on: string | null; canvas_id: string | null }) =>
+  isMade(rug) || (isEntered(rug) && isShearing(rug));
 
 /** Этап, который можно пропустить: из «Ждут стрижку» ковёр сразу отмечают готовым. */
 export const isOptionalStep = (step: RugStep) => step === "shearing";

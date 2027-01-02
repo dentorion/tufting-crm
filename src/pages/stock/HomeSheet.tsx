@@ -1,6 +1,5 @@
 import { House, Undo2 } from "lucide-react";
 import { useState } from "react";
-import { isEntered } from "../../../shared/domain";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { today } from "../../lib/format";
@@ -28,7 +27,7 @@ export function HomeSheet({ rug, onClose }: RugSheetProps) {
       <Note>{t("home.hint")}</Note>
       <Field label={t("home.date")} name="date" type="date" max={today()} defaultValue={today()} />
       <CommentField />
-      {!isEntered(rug) && !rug.has_backing && <BackingQuestion no="back.home" value={glued} onChange={setGlued} />}
+      {!rug.has_backing && <BackingQuestion no="back.home" value={glued} onChange={setGlued} />}
       {glued && <BackingFields rug={rug} />}
     </Sheet>
   );

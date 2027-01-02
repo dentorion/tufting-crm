@@ -1,6 +1,6 @@
 import { Check, CircleOff, Grid2x2, PackageCheck, Trash2 } from "lucide-react";
 import { useState } from "react";
-import { BACKING_MARGIN_CM, isShearing, UNIT } from "../../../shared/domain";
+import { BACKING_MARGIN_CM, isEntered, isShearing, UNIT } from "../../../shared/domain";
 import type { Rug } from "../../../shared/types";
 import { type Key, t } from "../../i18n";
 import { useApp } from "../../lib/api";
@@ -29,14 +29,22 @@ export function BackingQuestion({ value, no, onChange }: { value?: boolean; no: 
 }
 
 const withMargin = (cm: number | null) => (cm === null ? undefined : cm + 2 * BACKING_MARGIN_CM);
-/** Ткань и палочки, которые ушли на ковёр. Ткань режут с запасом. */
+/** Ткань и палочки, которые ушли на ковёр. Ткань режут с запасом. У ковра без полотна она могла быть ещё до приложения. */
 export function BackingFields({ rug }: { rug: Rug }) {
   const { s } = useApp();
   const sticks = inStock(s, "stick");
-  const [scrap, setScrap] = useState(false),
+  const [before, setBefore] = useState(false),
+    [scrap, setScrap] = useState(false),
     [stick, setStick] = useState(sticks[0]?.id ?? "");
+  const wasBefore = isEntered(rug) && (
+    <Checkbox name="before" checked={before} onChange={(e) => setBefore(e.target.checked)}>
+      {t("back.before")}
+    </Checkbox>
+  );
+  if (before) return wasBefore;
   return (
     <>
+      {wasBefore}
       <Checkbox name="scrap" checked={scrap} onChange={(e) => setScrap(e.target.checked)}>
         {t("rug.scrap")}
       </Checkbox>
@@ -68,6 +76,7 @@ export function BackingFields({ rug }: { rug: Rug }) {
 }
 /** Поля BackingFields для сервера. Скрытых полей в форме нет, поэтому у каждого есть запасное пустое значение. */
 export const backingBody = (f: Record<string, string>) => ({
+  before: f.before === "on",
   scrap: f.scrap === "on",
   backing_id: f.backing,
   backing_w: num(f.width ?? ""),

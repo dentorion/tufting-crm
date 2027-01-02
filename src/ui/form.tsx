@@ -221,6 +221,9 @@ export const MaterialOptions = ({ materials }: { materials: Material[] }) =>
     </option>
   ));
 
+/** Сколько вариантов помещается в ряд на телефоне. Когда их больше, ряды короче: так у подписей остаётся место. */
+const MAX_IN_ROW = 4;
+const SHORT_ROW = 3;
 /** Крупные варианты ответа внутри окна: выбран всегда один. */
 export function Choice<T>({
   label,
@@ -238,7 +241,7 @@ export function Choice<T>({
       role="group"
       aria-label={label}
       className="grid gap-2"
-      style={{ gridTemplateColumns: `repeat(${items.length}, minmax(0, 1fr))` }}
+      style={{ gridTemplateColumns: `repeat(${items.length > MAX_IN_ROW ? SHORT_ROW : items.length}, minmax(0, 1fr))` }}
     >
       {items.map(([v, text, Icon]) => (
         <button

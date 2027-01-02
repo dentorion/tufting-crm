@@ -1,6 +1,6 @@
 import { Calculator, Plus, Scale, Search } from "lucide-react";
 import { useState } from "react";
-import { isMade } from "../../../shared/domain";
+import { canTellUsage } from "../../../shared/domain";
 import { compareNames } from "../../../shared/names";
 import type { Rug, State, Yarn } from "../../../shared/types";
 import { priceLine, withMoreYarn } from "../../../shared/usage";
@@ -21,7 +21,7 @@ function obstacle(s: State, rug: Rug): Key | undefined {
 }
 
 type Props = { yarn: Yarn; onClose: () => void };
-/** Прибавить пряжу к расходу готового ковра. Остаток на складе не меняется. */
+/** Прибавить пряжу к расходу ковра. Остаток на складе не меняется. */
 export function YarnToRugSheet({ yarn, onClose }: Props) {
   const { s, act } = useApp();
   const [rugId, setRugId] = useState<string>(),
@@ -69,13 +69,13 @@ export function YarnToRugSheet({ yarn, onClose }: Props) {
   );
 }
 
-/** Готовых ковров со временем много, поэтому их ищут по названию. */
+/** Сделанных ковров со временем много, поэтому их ищут по названию. */
 function PickRug({ onPick, onClose }: { onPick: (id: string) => void; onClose: () => void }) {
   const { s } = useApp();
   const [query, setQuery] = useState("");
   const wanted = query.trim().toLowerCase();
   const rugs = s.rugs
-    .filter((r) => isMade(r) && r.name.toLowerCase().includes(wanted))
+    .filter((r) => canTellUsage(r) && r.name.toLowerCase().includes(wanted))
     .sort((a, b) => compareNames(a.name, b.name));
   return (
     <Sheet icon={Calculator} title={t("usage.toRug")} onClose={onClose}>

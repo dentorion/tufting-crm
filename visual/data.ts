@@ -90,10 +90,10 @@ export async function fill() {
   const size = { width_cm: 80, length_cm: 80 };
   s = await make("rug.enter", { step: "gifted", name: "Без даты и размера", comment: "другу" });
   s = await make("rug.enter", { step: "gifted", name: "Очень длинное название подаренного ковра", ...size, date: d });
-  s = await make("rug.enter", { step: "listed", name: `${LONG} дома`, places: [] });
+  s = await make("rug.enter", { step: "listed", name: `${LONG} дома`, has_backing: true, places: [] });
   s = await make("rug.unlist", { rug_id: rug(`${LONG} дома`).id });
   s = await make("rug.home", { rug_id: rug(`${LONG} дома`).id, date: d, comment: LONG });
-  s = await make("rug.enter", { step: "listed", name: "Без цены", places: [] });
+  s = await make("rug.enter", { step: "listed", name: "Без цены", has_backing: false, places: [] });
   const usage = s.yarns.slice(0, 5).map((y: any) => ({ yarn_id: y.id, grams: 12_345 }));
   s = await make("usage.save", { rug_id: rug("Без цены").id, yarns: usage, backing: 6400, stick: 12, date: d });
   s = await make("usage.save", { rug_id: rug(`${LONG} дома`).id, own_cost: 1_234_500 });

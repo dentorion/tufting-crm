@@ -2,7 +2,8 @@ import { ChevronDown } from "lucide-react";
 import type { ReactNode } from "react";
 import type { Profit } from "../../../shared/profit";
 import { t } from "../../i18n";
-import { aboutZl, listOf, zl } from "../../lib/format";
+import { aboutZl, zl } from "../../lib/format";
+import { missingNames } from "../../lib/usage";
 import { NotCounted } from "../../ui";
 
 /** «Прибыль: 120,00 zł» рядом с ценой. Состав открывается ниже, во всю ширину карточки. */
@@ -42,7 +43,7 @@ export function ProfitLines({ profit: { price, materials, fee, shipping, ads, to
   const missing = materials?.missing ?? [],
     notes = [
       materials?.isMemory && t("profit.memory"),
-      missing.length > 0 && t("profit.without", { list: listOf(missing.map((x) => t(`cost.no.${x}`))) }),
+      missing.length > 0 && t("profit.without", { list: missingNames(missing) }),
     ].filter(Boolean);
   const paid = (sum: number | null) =>
     sum === null ? <span className="text-muted">{t("profit.notSet")}</span> : aboutZl(0 - sum);

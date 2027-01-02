@@ -5,7 +5,7 @@ import { must } from "../errors";
 import { bad, type Input, int, optionalInt, optionalText, title, uniqueList, uniqueRecords } from "../input";
 import { consume, useYarn } from "../stock";
 import type { Tx } from "../tx";
-import { hasRugYarnOut, isGlued, isRugUsed, moveRug, mustAnswerBacking } from "../workshop";
+import { hasRugYarnOut, isGlued, isRugUsed, moveRug } from "../workshop";
 import type { ActionGroup } from "./types";
 
 const MAX_SKEINS_AT_ONCE = 200;
@@ -13,8 +13,13 @@ const MAX_BACKING_W_CM = 2_000;
 const MAX_BACKING_L_CM = 5_000;
 
 /** Приклейка антискользящей ткани: сама ткань (или бесплатный обрезок) и палочки.
- *  Банка спрея со склада здесь не уходит: её списывают вручную, когда закончится. */
+ *  Банка спрея со склада здесь не уходит: её списывают вручную, когда закончится.
+ *  before: ткань приклеили ещё до приложения, склад её не помнит. Так бывает только у ковра без полотна. */
 async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
+  if (p.before === true) {
+    must(isEntered(rug), "bad_input");
+    return { has_backing: 1 };
+  }
   const link = { rug_id: rug.id },
     scrap = p.scrap === true;
   if (!scrap) {
@@ -22,12 +27,15 @@ async function glueBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRo
     await consume(tx, "backing", p.backing_id, area, link);
   }
   if (p.stick_id) await consume(tx, "stick", p.stick_id, int(p.stick_qty, 1), link);
+  // Ткань и палочки могли указать заранее. Теперь известен настоящий расход, и указанный посчитался бы второй раз.
+  for (const x of await tx.all("rug_usage", { rug_id: rug.id }))
+    if (x.kind === "backing" || (x.kind === "stick" && p.stick_id)) await tx.remove("rug_usage", x.id);
   return { has_backing: 1, scrap_backing: scrap ? 1 : 0, backed_at: new Date().toISOString() };
 }
 
-/** Вопрос о ткани, когда ковёр уходит: продан, подарен или остаётся дома. */
+/** Вопрос о ткани, когда ковёр готов или уходит: продан, подарен, остаётся дома. Ткань уже есть: не спрашиваем и не списываем. */
 export async function lastBacking(tx: Tx, p: Input, rug: RugRow): Promise<Partial<RugRow>> {
-  if (!mustAnswerBacking(rug)) return {};
+  if (rug.has_backing) return {};
   must(typeof p.has_backing === "boolean", "choose_backing");
   return p.has_backing ? glueBacking(tx, p, rug) : {};
 }
@@ -202,19 +210,19 @@ export const rugActions = {
     return { rug: rug.name, comment };
   },
 
-  /** Ковёр готов. Отметку «на стрижке» можно пропустить. Обязательно указать, приклеена ли уже ткань. */
+  /** Ковёр готов. Отметку «на стрижке» можно пропустить. Обязательно указать, приклеена ли ткань, если её ещё не было. */
   async "rug.finish"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
     must(isShearing(rug), "wrong_stage");
-    must(typeof p.has_backing === "boolean", "choose_backing");
-    moveRug(tx, rug, { stage: "ready", ...(p.has_backing ? await glueBacking(tx, p, rug) : {}) });
-    return { rug: rug.name, has_backing: p.has_backing };
+    const backed = await lastBacking(tx, p, rug);
+    moveRug(tx, rug, { stage: "ready", ...backed });
+    return { rug: rug.name, has_backing: !!(rug.has_backing || backed.has_backing) };
   },
 
   /** Приклеить ткань позже: на складе или в продаже. */
   async "rug.back"(tx, p) {
     const rug = await tx.get("rugs", p.rug_id);
-    must(rug.stage === "ready" && mustAnswerBacking(rug), "wrong_stage");
+    must(rug.stage === "ready" && !rug.has_backing, "wrong_stage");
     tx.update("rugs", rug, await glueBacking(tx, p, rug));
     return { rug: rug.name };
   },

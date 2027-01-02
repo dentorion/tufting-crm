@@ -1,18 +1,19 @@
 import { Calculator, ChevronDown, Pencil } from "lucide-react";
 import type { ReactNode } from "react";
-import { isEntered, isMade } from "../../../shared/domain";
+import { materialsOf, takenFor } from "../../../shared/costs";
+import { canTellUsage, isEntered, isGone } from "../../../shared/domain";
 import type { Rug } from "../../../shared/types";
 import { t } from "../../i18n";
 import { useApp } from "../../lib/api";
 import { day, usedQty, zl } from "../../lib/format";
-import { ownUsage } from "../../lib/usage";
+import { missingNames, ownUsage } from "../../lib/usage";
 import { CostDetails, IconButton, Muted, NotCounted, ProductName } from "../../ui";
 
 /** Себестоимость ковра: с рамы вместе с долей полотна и клея, посчитанная по указанному расходу или по памяти. onEdit открывает окно расхода.
- *  Пусто, если ковёр внесли без расхода. */
+ *  Ковёр внесли без расхода: прочерк, а у ушедшего пусто, у него прочерк стоит рядом с ценой. */
 export function RugCost({ rug, onEdit }: { rug: Rug; onEdit: () => void }) {
   const { s } = useApp();
-  const { lines, total } = ownUsage(s, rug);
+  const { lines } = ownUsage(s, rug);
   if (rug.own_cost !== null) return <Editable onEdit={onEdit}>{t("usage.memory", { c: zl(rug.own_cost) })}</Editable>;
   if (!isEntered(rug))
     return lines.length ? (
@@ -24,23 +25,39 @@ export function RugCost({ rug, onEdit }: { rug: Rug; onEdit: () => void }) {
     ) : (
       <CostDetails rug={rug} />
     );
-  if (lines.length)
+  const known = materialsOf(s, rug);
+  if (known) {
+    const missing = known.missing.filter((kind) => kind === "yarn" || kind === "backing");
     return (
       <Editable onEdit={onEdit}>
         <details className="group/cost min-w-0">
           <summary className="flex min-h-11 cursor-pointer list-none items-center gap-1.5 hover:text-ink [&::-webkit-details-marker]:hidden">
             <span>
-              {t("usage.cost")} {total === null ? <NotCounted /> : zl(total)}
+              {t("usage.cost")} {known.total === null ? <NotCounted /> : zl(known.total)}
+              {missing.length > 0 && <>, {t("cost.without", { list: missingNames(missing) })}</>}
             </span>
             <ChevronDown aria-hidden className="size-4 shrink-0 transition group-open/cost:rotate-180" />
           </summary>
           <ul className="space-y-1.5 pb-2 text-ink">
             <UsageLines lines={lines} />
+            {takenFor(s, rug).map(({ kind, qty, cost }) => (
+              <li key={kind}>
+                {t(`kind.${kind}`)}
+                <Muted>
+                  {usedQty(kind, qty!)} · {zl(cost)} · {t("usage.taken")}
+                </Muted>
+              </li>
+            ))}
           </ul>
         </details>
       </Editable>
     );
-  return null;
+  }
+  return isGone(rug) ? null : (
+    <div>
+      {t("cost.title")} <NotCounted />
+    </div>
+  );
 }
 
 const UsageLines = ({ lines }: Pick<ReturnType<typeof ownUsage>, "lines">) =>
@@ -58,7 +75,7 @@ const UsageLines = ({ lines }: Pick<ReturnType<typeof ownUsage>, "lines">) =>
 export function AddUsage({ rug, onClick }: { rug: Rug; onClick: () => void }) {
   const { s } = useApp();
   const isKnown = rug.yarn_g > 0 || rug.own_cost !== null || ownUsage(s, rug).lines.length > 0;
-  if (isKnown || !isMade(rug)) return null;
+  if (isKnown || !canTellUsage(rug)) return null;
   return (
     <button
       type="button"

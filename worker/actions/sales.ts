@@ -1,4 +1,4 @@
-import { ENTRY_STEPS, MAX_LENGTH, stepOf } from "../../shared/domain";
+import { ENTRY_STEPS, isEnteredInStock, MAX_LENGTH, stepOf } from "../../shared/domain";
 import type { Listing, RugRow, Sale, FieldChange } from "../../shared/types";
 import { must } from "../errors";
 import { bad, date, type Input, int, oneOf, optionalInt, optionalText } from "../input";
@@ -73,17 +73,21 @@ const giftInput = (p: Input) => ({
 });
 
 export const saleActions = {
-  /** Ковёр, который сделали до приложения: сразу на склад, без рамы, полотна и расхода. */
+  /** Ковёр, который сделали до приложения: сразу на склад, без рамы, полотна и расхода.
+   *  Ткань, которая на нём уже есть, со склада не списываем. */
   async "rug.enter"(tx, p) {
     const step = oneOf(p.step, ENTRY_STEPS),
       isListed = step === "listed",
+      isInStock = isEnteredInStock(step),
       row = enteredInput(p);
+    must(!isInStock || typeof p.has_backing === "boolean", "choose_backing");
     const id = tx.insert("rugs", {
       ...{ canvas_id: null, ...row, stage: isListed ? "ready" : step, listed: isListed ? 1 : 0 },
+      ...((isInStock || step === "wait_shear") && { has_backing: p.has_backing === true ? 1 : 0 }),
       ...(step === "gifted" && giftInput(p)),
     });
     if (isListed) return { ...(await saveListings(tx, { id, name: row.name, listed: 0 }, p)), step };
-    if (step === "gifted") return { rug: row.name, step };
+    if (step !== "sold") return { rug: row.name, step };
     const sale = await saleInput(tx, p);
     tx.insert("sales", { rug_id: id, ...sale });
     return { rug: row.name, step, price: sale.price };

@@ -1,4 +1,4 @@
-import { isEntered, isMade, USAGE_KINDS } from "../../shared/domain";
+import { canTellUsage, isEntered, USAGE_KINDS, type UsageKind } from "../../shared/domain";
 import type { RugRow } from "../../shared/types";
 import { priceLine, type UsageLine } from "../../shared/usage";
 import { must } from "../errors";
@@ -10,14 +10,22 @@ import type { ActionGroup } from "./types";
 
 const MAX_YARNS = 100;
 
-/** Ковёр, которому можно указать расход: доделан, а пряжу на него в приложении не списывали. */
+/** Ковёр, которому можно указать расход: этап подходит, а пряжу на него в приложении не списывали. */
 async function ownRug(tx: Tx, id: unknown): Promise<RugRow> {
   const rug = await tx.get("rugs", id);
-  must(isMade(rug), "wrong_stage");
+  must(canTellUsage(rug), "wrong_stage");
   must(!(await tx.exists("SELECT 1 FROM yarn_usage WHERE rug_id = ?", rug.id)), "usage_recorded");
   must(!(await hasRugYarnOut(tx, rug)), "rug_has_yarn");
   return rug;
 }
+
+/** Материал этого вида уже списали на ковёр со склада. */
+const isTakenFor = (tx: Tx, rug: RugRow, kind: UsageKind) =>
+  tx.exists(
+    "SELECT 1 FROM moves v JOIN materials m ON m.id = v.material_id WHERE v.rug_id = ? AND m.kind = ?",
+    rug.id,
+    kind,
+  );
 
 async function linesInput(tx: Tx, rug: RugRow, p: Input): Promise<UsageLine[]> {
   const lines: UsageLine[] = [];
@@ -26,7 +34,10 @@ async function linesInput(tx: Tx, rug: RugRow, p: Input): Promise<UsageLine[]> {
       lines.push({ yarn_id: (await tx.get("yarns", x.yarn_id)).id, kind: null, qty: int(x.grams, 1) });
   for (const kind of USAGE_KINDS) {
     const qty = optionalInt(p[kind], 1);
-    if (qty !== null) lines.push({ yarn_id: null, kind, qty });
+    if (qty === null) continue;
+    // Одна и та же ткань вошла бы в себестоимость дважды.
+    must(!(await isTakenFor(tx, rug, kind)), "usage_taken");
+    lines.push({ yarn_id: null, kind, qty });
   }
   // У ковра с рамы ткань и палочки списывают, когда её приклеивают.
   return lines.length && (isEntered(rug) || lines.every((x) => x.yarn_id)) ? lines : bad();
@@ -38,7 +49,7 @@ async function clear(tx: Tx, rug: RugRow) {
   return old.length > 0 || rug.own_cost !== null;
 }
 
-/** Расход готового ковра без списания: склад, «Списания» и закупки не меняются. */
+/** Расход ковра без списания: склад, «Списания» и закупки не меняются. */
 export const usageActions = {
   /** Либо own_cost, сумма по памяти, либо пряжа и материалы. Прежнее заменяется целиком.
    *  date: день записи, по нему закрепляется цена новых и исправленных строк. */
