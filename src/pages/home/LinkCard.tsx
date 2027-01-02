@@ -17,7 +17,7 @@ type Props = {
 export const LinkCard = ({ href, accent, className = "", children }: Props) => (
   <a
     href={href}
-    className={`group flex flex-col rounded-3xl border ${accent ? "border-accent/70 hover:border-accent" : "border-line hover:border-muted"} bg-surface p-4 transition active:scale-[.98] sm:p-5 ${className}`}
+    className={`group flex flex-col rounded-3xl border-flow ${accent ? "flow-accent hover:border-accent" : "hover:border-muted"} p-4 transition active:scale-[.98] sm:p-5 ${className}`}
   >
     {children}
   </a>

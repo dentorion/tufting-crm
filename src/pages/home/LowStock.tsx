@@ -35,7 +35,7 @@ export function LowStock() {
             <LowItem key={l.rule.id} line={l} />
           ))}
           {hidden > 0 && (
-            <div className={`flex items-center ${CELL}`}>
+            <div className={`flex items-center justify-center ${CELL}`}>
               <Muted>{t("home.lowMore", { n: hidden })}</Muted>
             </div>
           )}
@@ -52,33 +52,35 @@ export function LowStock() {
   );
 }
 
-/** Название, под ним остаток. */
+/** Название, под ним остаток. Строки начинаются на одной линии, а вместе стоят посередине своего места. */
 function LowItem({ line: { kind, name, yarn, have } }: { line: PlanLine }) {
   const { s } = useApp();
   return (
-    <div className={`@container flex min-w-0 flex-col justify-center gap-0.5 ${CELL}`}>
-      <span
-        title={name}
-        className="text-[0.6875rem] leading-tight font-medium tracking-tight @min-[6rem]:text-xs @min-[6rem]:tracking-normal @min-[8.5rem]:text-sm"
-      >
-        <span aria-hidden className="line-clamp-2 wrap-break-word hyphens-auto">
-          {yarn ? shortYarnName(yarn) : name}
+    <div className={`@container grid min-w-0 content-center ${CELL}`}>
+      <div className="mx-auto flex w-fit max-w-full min-w-0 flex-col gap-0.5">
+        <span
+          title={name}
+          className="text-[0.6875rem] leading-tight font-medium tracking-tight @min-[6rem]:text-xs @min-[6rem]:tracking-normal @min-[8.5rem]:text-sm"
+        >
+          <span aria-hidden className="line-clamp-2 wrap-break-word hyphens-auto">
+            {yarn ? shortYarnName(yarn) : name}
+          </span>
+          <span className="sr-only">{name}</span>
         </span>
-        <span className="sr-only">{name}</span>
-      </span>
-      {yarn ? (
-        <SkeinRow
-          inline
-          yarn={yarn}
-          skeins={shelfSkeins(s, yarn.id)}
-          className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5 @min-[6rem]:gap-x-1 *:gap-0.5 [--caption:0.6875rem] @min-[8.5rem]:gap-x-2 @min-[8.5rem]:[--caption:0.75rem]"
-        />
-      ) : (
-        <span className="flex items-center gap-1 text-xs leading-tight font-bold text-accent @min-[8.5rem]:text-sm">
-          <KindIcon kind={kind} className="size-4" />
-          {qty(kind, have)}
-        </span>
-      )}
+        {yarn ? (
+          <SkeinRow
+            inline
+            yarn={yarn}
+            skeins={shelfSkeins(s, yarn.id)}
+            className="flex flex-wrap items-center gap-x-0.5 gap-y-0.5 @min-[6rem]:gap-x-1 *:gap-0.5 [--caption:0.6875rem] @min-[8.5rem]:gap-x-2 @min-[8.5rem]:[--caption:0.75rem]"
+          />
+        ) : (
+          <span className="flex items-center gap-1 text-xs leading-tight font-bold text-accent @min-[8.5rem]:text-sm">
+            <KindIcon kind={kind} className="size-4" />
+            {qty(kind, have)}
+          </span>
+        )}
+      </div>
     </div>
   );
 }

@@ -137,7 +137,7 @@ function GroupLinks({ group }: { group: Group }) {
             <a
               key={name}
               href={`#more/${name}`}
-              className="flex items-center gap-4 rounded-3xl border border-line bg-surface p-4 transition hover:border-muted active:scale-[.98] @half:items-start @half:gap-3"
+              className="flex items-center gap-4 rounded-3xl border-flow p-4 transition hover:border-muted active:scale-[.98] @half:items-start @half:gap-3"
             >
               <IconTile icon={icon} tone="accent" />
               <span className="min-w-0 flex-1">

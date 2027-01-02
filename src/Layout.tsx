@@ -1,5 +1,5 @@
 import { Frame as FrameIcon, House, LayoutGrid, type LucideIcon, ShoppingCart, Warehouse } from "lucide-react";
-import type { ReactNode } from "react";
+import { type ReactNode, useLayoutEffect, useRef } from "react";
 import { APP } from "../shared/app";
 import type { User } from "../shared/types";
 import { t } from "./i18n";
@@ -40,6 +40,23 @@ const MyIcon = ({ me }: { me: User }) => (
   </a>
 );
 
+/** Содержимое проявляется, когда открыли другой раздел или подраздел «Ещё». Сами блоки при этом не пересоздаются. */
+function Section({ name, children }: { name: string; children: ReactNode }) {
+  const ref = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const { classList } = ref.current!;
+    classList.remove("appear");
+    void ref.current!.offsetWidth; // без пересчёта браузер не заметит, что класс сняли, и не начнёт заново
+    classList.add("appear");
+  }, [name]);
+  // Экраны перестраиваются по своей ширине: меню слева и масштаб Windows меняют её сильнее, чем кажется.
+  return (
+    <div ref={ref} className="@container">
+      {children}
+    </div>
+  );
+}
+
 /** Меню (внизу на телефоне, слева на компьютере) и заголовок раздела. «Рама» и подразделы «Ещё» рисуют заголовок сами.
  *  back: рапорт, из которого пришли. */
 type LayoutProps = { page: Page; section?: string; me: User; back?: string; children: ReactNode };
@@ -70,8 +87,7 @@ export function Layout({ page, section, me, back, children }: LayoutProps) {
             </PageTitle>
           </div>
         )}
-        {/* Экраны перестраиваются по своей ширине: меню слева и масштаб Windows меняют её сильнее, чем кажется. */}
-        <div className="@container">{children}</div>
+        <Section name={page === "more" ? `more/${section}` : page}>{children}</Section>
       </main>
       <ToTop />
     </div>

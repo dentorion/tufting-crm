@@ -113,7 +113,7 @@ function PurchaseCard({ purchase: p, kind, onEdit }: { purchase: Purchase; kind?
   const matching = p.items.filter((i) => !isOther(i));
   const shop = s.shops.find((x) => x.id === p.shop_id)?.name;
   return (
-    <article className="rounded-2xl border border-line px-4 py-2 odd:bg-stripe-warm even:bg-stripe">
+    <article className="rounded-2xl border-flow px-4 py-2 odd:[--fill:var(--color-stripe-warm)] even:[--fill:var(--color-stripe)]">
       <div className="flex items-center gap-3 py-1">
         <div className="min-w-0 flex-1">
           <div className="font-semibold">{day(p.bought_on)}</div>

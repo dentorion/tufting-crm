@@ -26,7 +26,7 @@ export function FrameCards({ className = "" }: { className?: string }) {
       {!cards.length && (
         <a
           href={links.frames}
-          className="flex items-center gap-3 rounded-3xl border border-line bg-surface p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5"
+          className="flex items-center gap-3 rounded-3xl border-flow p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5"
         >
           <FrameIcon aria-hidden className={`size-5 shrink-0 ${stageColor.tufting}`} />
           <span className="flex-1">{t("frames.add")}</span>
@@ -49,12 +49,12 @@ const PICTURE = "size-20 shrink-0 rounded-xl lg:ml-[calc(50%-3rem)] lg:size-24 l
  *  Нажимается вся. Цветная, если на раме есть полотно. */
 type FrameCardProps = { frame: Frame; canvas?: Canvas; rugs: Rug[] };
 function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
-  const sub = canvas ? "text-on-brand" : "text-muted",
+  const sub = canvas ? "font-semibold text-on-brand" : "text-muted",
     Placeholder = canvas ? ImageIcon : FrameIcon;
   return (
     <a
       href={links.frame(frame.id)}
-      className={`group flex min-w-0 items-center gap-4 lg:flex-col lg:items-stretch lg:justify-center lg:gap-3 rounded-3xl border p-4 transition active:scale-[.98] ${canvas ? "border-transparent bg-brand text-on-brand hover:brightness-110" : "border-line bg-surface hover:border-muted"}`}
+      className={`group flex min-w-0 items-center gap-4 lg:flex-col lg:items-stretch lg:justify-center lg:gap-3 rounded-3xl p-4 transition active:scale-[.98] ${canvas ? "border border-transparent bg-brand bg-brand-flow bg-origin-border text-on-brand hover:brightness-110" : "border-flow hover:border-muted"}`}
     >
       {canvas?.mockup ? (
         <img src={fileUrl(canvas.mockup)} alt={t("mockup.title")} className={`${PICTURE} object-cover`} />
@@ -63,7 +63,7 @@ function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
           aria-hidden
           className={`grid place-items-center ${PICTURE} ${canvas ? "bg-on-brand/10" : `bg-raised ${stageColor.tufting}`}`}
         >
-          <Placeholder className="size-7 lg:size-10" />
+          <Placeholder className="size-12 lg:size-16" />
         </span>
       )}
       <span className="min-w-0 flex-1 space-y-0.5 lg:ml-[calc(50%-2.75rem)] lg:flex-none">
@@ -73,7 +73,12 @@ function FrameCard({ frame, canvas, rugs }: FrameCardProps) {
         </span>
         {canvas && <span className={`block text-[13px] ${sub}`}>{progress(canvas, rugs)}</span>}
       </span>
-      <ArrowRight aria-hidden className="size-6 shrink-0 transition group-hover:translate-x-1 lg:hidden" />
+      <span
+        aria-hidden
+        className={`grid shrink-0 place-items-center transition group-hover:translate-x-1 lg:hidden ${canvas ? "size-10 rounded-full bg-paper text-ink" : ""}`}
+      >
+        <ArrowRight className="size-6" />
+      </span>
     </a>
   );
 }

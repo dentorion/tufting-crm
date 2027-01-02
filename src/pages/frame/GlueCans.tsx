@@ -114,7 +114,7 @@ type CanFieldsProps = {
 function CanFields({ can, choices, value, onPick, onChange, onRemove }: CanFieldsProps) {
   const { s } = useApp();
   return (
-    <div role="group" className="space-y-3 rounded-xl border border-line bg-surface p-3.5">
+    <div role="group" className="space-y-3 rounded-xl border-flow p-3.5">
       <div className="flex items-end gap-1">
         <div className="min-w-0 flex-1">
           <Select

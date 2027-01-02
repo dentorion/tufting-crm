@@ -97,7 +97,7 @@ export function AdRugSheet({ ad, onClose }: { ad: Ad; onClose: () => void }) {
         {error}
       </p>
       {rug && (
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-line p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-flow p-3">
           <div className="min-w-0">
             <div className="break-words font-semibold">{rug.name}</div>
             <Muted>{about(s, rug)}</Muted>

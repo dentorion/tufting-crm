@@ -70,7 +70,7 @@ export function RugStages({ className }: { className: string }) {
   return (
     <section
       aria-label={t("stock.rugs")}
-      className={`grid grid-cols-2 gap-px overflow-hidden rounded-3xl border border-line bg-line @half:grid-cols-3 @wide:grid-cols-6 ${className}`}
+      className={`grid grid-cols-2 gap-px overflow-hidden rounded-3xl border-flow [--fill:var(--color-line)] @half:grid-cols-3 @wide:grid-cols-6 ${className}`}
     >
       {steps.map((step) => (
         <StepCell key={step.label} {...step} />

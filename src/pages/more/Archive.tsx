@@ -48,7 +48,7 @@ function CanvasRecord({ canvas: c, chosen, rugId }: { canvas: Canvas; chosen: bo
     days = ended ? daysUntil(c.stretched_on, ended.at) : -1,
     yarn = rugs.reduce((sum, r) => sum + r.yarn_g, 0);
   return (
-    <details ref={ref} open={chosen} className="group scroll-mt-4 rounded-3xl border border-line bg-surface">
+    <details ref={ref} open={chosen} className="group scroll-mt-4 rounded-3xl border-flow">
       <summary className="flex cursor-pointer list-none items-center gap-3 rounded-3xl p-4 transition hover:bg-raised/50 sm:p-5 [&::-webkit-details-marker]:hidden">
         {c.mockup ? (
           <img

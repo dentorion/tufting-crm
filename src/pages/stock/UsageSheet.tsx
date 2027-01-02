@@ -148,7 +148,7 @@ export function UsageSheet({ rug, onClose }: RugSheetProps) {
             ]}
           />
           {rows.map((r, i) => (
-            <div key={r.key} className="space-y-3 rounded-2xl border border-line p-3">
+            <div key={r.key} className="space-y-3 rounded-2xl border-flow p-3">
               <YarnSelect
                 yarns={[r.yarn, ...free]}
                 value={r.yarn.id}

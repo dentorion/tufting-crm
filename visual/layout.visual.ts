@@ -127,7 +127,7 @@ test("остальные страницы: без прокрутки вбок и
     found.push(...readable(seen).map((x) => `${page} ${x}`));
   }
   // Диаграмма цен и её таблица: блок раскрыт.
-  const expand = `document.querySelector("main button[aria-expanded]").click();`,
+  const expand = `document.querySelector("main summary").click();`,
     asTable = `${expand} await new Promise((r) => setTimeout(r, 100));
       [...document.querySelectorAll("main button")].find((b) => b.innerText === "Таблицей").click();`;
   for (const [name, prepare] of Object.entries({ "buy-prices": expand, "buy-table": asTable })) {

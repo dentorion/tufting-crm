@@ -55,7 +55,7 @@ export function AdSheet({ ad, rugId, onClose }: AdSheetProps) {
         ]}
       />
       {source === "list" && rug && (
-        <div className="flex items-center justify-between gap-3 rounded-xl border border-line p-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl border-flow p-3">
           <div className="min-w-0">
             <div className="break-words font-semibold">{rug.name}</div>
             <Muted>{rugStepName(s, rug)}</Muted>
@@ -64,7 +64,7 @@ export function AdSheet({ ad, rugId, onClose }: AdSheetProps) {
         </div>
       )}
       {source === "list" && picking && (
-        <div className="scroll-area max-h-80 overflow-y-auto rounded-xl border border-line p-3">
+        <div className="scroll-area max-h-80 overflow-y-auto rounded-xl border-flow p-3">
           <RugPicker
             value={rug_id}
             like={ad?.rug_name}

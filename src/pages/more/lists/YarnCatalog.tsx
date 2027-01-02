@@ -82,7 +82,7 @@ export function YarnCatalog({ path: [item] }: { path: string[] }) {
                 {s.models
                   .filter((m) => m.brand_id === brand.id)
                   .map((m) => (
-                    <section key={m.id} aria-label={m.name} className="rounded-2xl border border-line px-4 py-2">
+                    <section key={m.id} aria-label={m.name} className="rounded-2xl border-flow px-4 py-2">
                       <EditableRow kind="model" item={m}>
                         <span className="text-lg font-semibold">{m.name}</span>
                       </EditableRow>

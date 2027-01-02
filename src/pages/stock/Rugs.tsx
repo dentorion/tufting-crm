@@ -228,7 +228,13 @@ function RugTile({ ref, className = "", rug: r, view, period, onRun, onOpen }: R
         <RugTools rug={r} view={view} onRun={onRun} onOpen={onOpen} />
       </div>
       <div className="break-words text-sm text-muted empty:hidden">
-        {profit && isProfitOpen && <ProfitLines profit={profit} />}
+        {profit && (
+          // Открывает кнопка рядом с ценой, своей строки у блока нет. details нужен ради плавного раскрытия.
+          <details open={isProfitOpen}>
+            <summary hidden />
+            <ProfitLines profit={profit} />
+          </details>
+        )}
         {note && <div>{note}</div>}
         <RugCost rug={r} onEdit={() => onOpen("usage")} />
       </div>

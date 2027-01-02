@@ -79,7 +79,7 @@ export function IconButton({
 }
 
 export const Card = ({ children, className = "" }: { children: ReactNode; className?: string }) => (
-  <section className={`rounded-3xl border border-line bg-surface p-4 sm:p-5 ${className}`}>{children}</section>
+  <section className={`rounded-3xl border-flow p-4 sm:p-5 ${className}`}>{children}</section>
 );
 
 export const Muted = ({ children }: { children: ReactNode }) => (

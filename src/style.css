@@ -81,6 +81,7 @@
   --color-row-3: #2f65bd;
   --color-row-4: #0f7585;
   --color-row-7: #766608;
+  --glow: #fbe3ce;
 }
 :root[data-palette="pine"] {
   --color-paper: #0f1716;
@@ -113,6 +114,9 @@
   --color-row-3: #74b0ea;
   --color-row-4: #63c6d6;
   --color-row-7: #c9d36a;
+  --glow: #19322b;
+  --brand-from: #ffd574;
+  --brand-to: #f2914a;
 }
 /* Контур мотков и линии диаграмм у этих двух из тёмной. Пятый цвет ряда свой: их accent слился бы с соседними. */
 :root[data-palette="amethyst"] {
@@ -144,6 +148,9 @@
   --color-row-5: #f5a86b;
   --color-row-7: #d8ca68;
   --shade: #05030d;
+  --glow: #251a50;
+  --brand-from: #8b9be0;
+  --brand-to: #b07ac4;
 }
 :root[data-palette="plum"] {
   --color-paper: #00030e;
@@ -174,6 +181,29 @@
   --color-row-5: #f2a569;
   --color-row-7: #d4c562;
   --shade: #000107;
+  --glow: #2c1433;
+  --brand-from: #d3a0a8;
+  --brand-to: #9a76b4;
+}
+/* Карточка рамы с полотном: главный цвет посередине, по краям близкие. Текст on-brand читается на всех трёх. */
+@utility bg-brand-flow {
+  background-image: linear-gradient(135deg, var(--brand-from), var(--color-brand), var(--brand-to));
+  @supports (background: linear-gradient(in oklab, red, blue)) {
+    background-image: linear-gradient(135deg in oklab, var(--brand-from), var(--color-brand), var(--brand-to));
+  }
+}
+/* Контур блоков: у левого верхнего угла оттенок главного цвета, дальше обычная line, у правого нижнего близкий цвет.
+   Под контуром две заливки: сам блок и градиент, который виден только под прозрачной рамкой. Так скругления целые, а длинный список не тормозит.
+   --fill: цвет блока, если это не surface. Выбранное, ошибки и поля ввода остаются со сплошным контуром. */
+@utility border-flow {
+  border: 1px solid transparent;
+  background:
+    linear-gradient(var(--fill, var(--color-surface)) 0 0) padding-box,
+    var(--flow, var(--flow-calm)) border-box;
+}
+/* Блок требует внимания: тот же контур ярче. */
+@utility flow-accent {
+  --flow: var(--flow-bright);
 }
 /* Выбранное и важные кнопки: цветная подложка. Подписи на ней контрастнее обычных. */
 @utility bg-tint {
@@ -182,8 +212,28 @@
 }
 :root {
   color-scheme: dark;
+  /* Мягкие пятна света на фоне страницы и края градиента рамы. */
+  --glow: #2c1f16;
+  --brand-from: #ffbe74;
+  --brand-to: #f5785c;
+  /* Контуры блоков, см. border-flow. */
+  --flow-calm: linear-gradient(
+    135deg,
+    color-mix(in srgb, var(--color-accent) 42%, var(--color-line)),
+    var(--color-line) 50%,
+    color-mix(in srgb, var(--brand-to) 26%, var(--color-line))
+  );
+  --flow-bright: linear-gradient(
+    135deg,
+    var(--color-accent),
+    color-mix(in srgb, var(--color-accent) 50%, var(--color-line)) 50%,
+    color-mix(in srgb, var(--brand-to) 85%, var(--color-line))
+  );
   /* Подпись под мотком. Меньше, только когда в узкой полке мотков четыре. */
   --caption: 0.75rem;
+  /* Движение: окна, раскрытие блоков, переключатель и смена раздела. */
+  --motion: 180ms;
+  --motion-curve: cubic-bezier(0.2, 0, 0, 1);
   /* Затемнение под открытым окном. */
   --shade: #0b0807;
   --shade-strength: 70%;
@@ -257,6 +307,19 @@ body {
   @apply bg-paper text-ink antialiased;
   font-variant-numeric: tabular-nums;
 }
+/* Фон: цвет paper и два пятна света. Отдельный слой стоит на месте при прокрутке, а lvh не даёт ему прыгать, когда телефон прячет адресную строку.
+   У правого края пятна гаснут: там место полосы прокрутки, оно цвета paper. */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0 0 auto;
+  height: 100lvh;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(70% 55% at 30% 0, var(--glow), transparent),
+    radial-gradient(45% 45% at 55% 100%, color-mix(in srgb, var(--glow) 60%, transparent), transparent);
+}
 h1,
 h2,
 h3 {
@@ -283,20 +346,53 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   color: var(--color-muted);
 }
 .sheet {
-  @apply m-auto mb-0 w-full max-w-lg rounded-t-3xl border border-line bg-surface p-0 text-ink sm:mb-auto sm:rounded-3xl;
+  @apply m-auto mb-0 w-full max-w-lg rounded-t-3xl border-flow p-0 text-ink sm:mb-auto sm:rounded-3xl;
 }
 .sheet::backdrop {
   background: color-mix(in srgb, var(--shade) var(--shade-strength), transparent);
 }
-@media (prefers-reduced-motion: no-preference) {
-  .sheet[open] {
-    animation: rise 0.2s ease-out;
+.sheet[open] {
+  animation: rise var(--motion) var(--motion-curve);
+}
+@keyframes rise {
+  from {
+    transform: translateY(16px);
+    opacity: 0;
   }
-  @keyframes rise {
-    from {
-      transform: translateY(16px);
-      opacity: 0;
-    }
+}
+/* Новый раздел проявляется. Класс заново ставит Layout. */
+.appear {
+  animation: appear var(--motion) var(--motion-curve);
+}
+@keyframes appear {
+  from {
+    opacity: 0;
+  }
+}
+/* Подробности открываются и закрываются плавно. Браузер, который этого не умеет, показывает их сразу.
+   Пока блок движется, лишнее обрезано, а у открытого снова видны рамки фокуса у края. */
+@supports (interpolate-size: allow-keywords) and selector(::details-content) {
+  details {
+    interpolate-size: allow-keywords;
+  }
+  details::details-content {
+    block-size: 0;
+    overflow: clip;
+    opacity: 0;
+    transition:
+      block-size var(--motion) var(--motion-curve),
+      opacity var(--motion) var(--motion-curve),
+      content-visibility var(--motion) allow-discrete;
+  }
+  details[open]::details-content {
+    block-size: auto;
+    overflow: visible;
+    opacity: 1;
+    transition:
+      block-size var(--motion) var(--motion-curve),
+      opacity var(--motion) var(--motion-curve),
+      content-visibility var(--motion) allow-discrete,
+      overflow 0s var(--motion) allow-discrete;
   }
 }
 
@@ -309,5 +405,22 @@ input[type="date"]::-webkit-calendar-picker-indicator {
   50% {
     background-color: var(--color-tint-fill);
     outline: 2px solid var(--color-accent);
+  }
+}
+
+/* В системе включено «Уменьшить движение»: всё меняется сразу, а подсветка записи гаснет без перехода. */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion: 0s;
+  }
+  *:not(.arrived),
+  ::before,
+  ::after,
+  ::backdrop {
+    animation: none !important;
+    transition: none !important;
+  }
+  .arrived {
+    animation-timing-function: step-end;
   }
 }

@@ -171,7 +171,7 @@ export function BuySheet({ purchase, firstKind = "yarn", firstId, onClose }: Pro
         <section
           ref={panel}
           aria-label={t(editing ? "buy.editItem" : "buy.newItem")}
-          className={`space-y-4 rounded-2xl border p-4 ${editing ? "border-accent" : "border-line"}`}
+          className={`space-y-4 rounded-2xl p-4 ${editing ? "border border-accent" : "border-flow"}`}
           onInput={(e) => {
             // У нового товара выбор в списке ещё ничего не значит, а при правке это уже другой товар.
             if (editing || e.target instanceof HTMLInputElement) setDirty(true);
@@ -251,7 +251,7 @@ function SavedItems({
 }) {
   const { s } = useApp();
   return (
-    <section aria-live="polite" aria-label={t("buy.inside")} className="rounded-2xl border border-line px-4 py-2">
+    <section aria-live="polite" aria-label={t("buy.inside")} className="rounded-2xl border-flow px-4 py-2">
       <div className="flex items-center justify-between py-2">
         <h3 className="font-semibold">
           {t("buy.inside")} · {items.length}

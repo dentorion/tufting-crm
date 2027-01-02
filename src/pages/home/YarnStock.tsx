@@ -40,8 +40,13 @@ export function YarnStock() {
       <div
         role="group"
         aria-label={t("home.yarnPlace")}
-        className="my-4 grid grid-cols-2 gap-1 rounded-xl bg-raised p-1"
+        className="relative my-4 grid grid-cols-2 rounded-xl bg-raised p-1"
       >
+        {/* Подложка выбранной половины: переезжает, а не появляется на новом месте. */}
+        <span
+          aria-hidden
+          className={`absolute inset-y-1 left-1 w-[calc(50%-0.25rem)] rounded-lg border border-accent bg-tint transition-transform duration-(--motion) ease-(--motion-curve) ${place === "rug" ? "translate-x-full" : ""}`}
+        />
         {(Object.keys(PLACES) as Place[]).map((k) => (
           <PlaceButton key={k} label={t(PLACES[k])} skeins={skeinsIn(k)} on={k === place} onClick={() => setPlace(k)} />
         ))}
@@ -78,7 +83,7 @@ const PlaceButton = ({ label, skeins, on, onClick }: PlaceButtonProps) => (
     type="button"
     aria-pressed={on}
     onClick={onClick}
-    className="min-h-13 min-w-0 rounded-lg border border-transparent px-2 py-1.5 text-center leading-tight transition hover:bg-ink/5 aria-pressed:border-accent aria-pressed:bg-tint"
+    className="relative min-h-13 min-w-0 rounded-lg px-2 py-1.5 text-center leading-tight transition hover:bg-ink/5 aria-pressed:[--color-muted:var(--color-tint-muted)]"
   >
     <span className={`block text-xs font-semibold ${on ? "text-accent" : "text-muted"}`}>{label}</span>
     <span className="font-bold">{pieces(skeins.length)}</span>{" "}

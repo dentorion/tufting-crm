@@ -1,5 +1,5 @@
 import { ChartLine, ChevronDown, Table } from "lucide-react";
-import { useId, useState } from "react";
+import { useState } from "react";
 import { PRICED_BRAND, type PricedKind, priceHistory, type PriceLine } from "../../../shared/prices";
 import type { Purchase } from "../../../shared/types";
 import { t } from "../../i18n";
@@ -17,29 +17,22 @@ type Props = {
   period: string;
   kind: PricedKind;
 };
-/** Свёрнутый блок с диаграммой цен одного вида. */
+/** Свёрнутый блок с диаграммой цен одного вида. Диаграмму рисуем, когда блок открыли впервые. */
 export function Prices({ purchases, period, kind }: Props) {
-  const [open, setOpen] = useState(false),
-    id = useId();
+  const [wasOpen, setWasOpen] = useState(false);
   return (
-    <section className="mb-4 rounded-2xl border border-line">
-      <button
-        type="button"
-        aria-expanded={open}
-        aria-controls={id}
-        onClick={() => setOpen(!open)}
-        className="flex min-h-12 w-full items-center gap-3 rounded-2xl px-4 text-left font-medium transition hover:text-accent"
-      >
+    <details onToggle={() => setWasOpen(true)} className="group mb-4 rounded-2xl border-flow">
+      <summary className="flex min-h-12 cursor-pointer list-none items-center gap-3 rounded-2xl px-4 font-medium transition hover:text-accent [&::-webkit-details-marker]:hidden">
         <ChartLine aria-hidden className="size-5 shrink-0 text-muted" />
         <span className="min-w-0 flex-1">
           {kind === "yarn" ? t("prices.titleOf", { brand: PRICED_BRAND }) : t("prices.title")}
         </span>
-        <ChevronDown aria-hidden className={`size-5 shrink-0 text-muted transition ${open ? "rotate-180" : ""}`} />
-      </button>
-      <div id={id} hidden={!open} className="border-t border-line p-4">
-        {open && <KindPrices purchases={purchases} period={period} kind={kind} />}
+        <ChevronDown aria-hidden className="size-5 shrink-0 text-muted transition group-open:rotate-180" />
+      </summary>
+      <div className="border-t border-line p-4">
+        {wasOpen && <KindPrices purchases={purchases} period={period} kind={kind} />}
       </div>
-    </section>
+    </details>
   );
 }
 
