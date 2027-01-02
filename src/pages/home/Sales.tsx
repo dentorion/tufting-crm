@@ -13,13 +13,13 @@ import { LinkArrow } from "./LinkCard";
 const RECENT_SALES = 5;
 
 /** Деньги за месяц, как в «Рапортах», и последние продажи. Заголовок, каждая сумма и каждый ковёр ведут в своё место. */
-export function Sales() {
+export function Sales({ className = "" }: { className?: string }) {
   const { s } = useApp();
   const sold = goneRugs(s, "sold"),
     month = monthOf(today()),
     report = reportOn(s, (day) => isInPeriod(day, month));
   return (
-    <Card className="flex flex-col">
+    <Card className={`flex flex-col ${className}`}>
       <a href={links.rugs("sold")} className="group -m-2 rounded-2xl p-2 hover:bg-raised">
         <Title icon={TrendingUp} color={stageColor.sold} right={<LinkArrow />}>
           {t("home.sales")}

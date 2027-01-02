@@ -14,13 +14,13 @@ import { LinkArrow } from "./LinkCard";
 const PLACES = 3;
 
 /** Ближайшие планы. Весь блок ведёт в раздел, а запись открывает саму себя. */
-export function Production() {
+export function Production({ className = "" }: { className?: string }) {
   const { s } = useApp();
   const plans = openPlans(s.production_plans, today()),
     shown = plans.length > PLACES ? plans.slice(0, PLACES - 1) : plans,
     hidden = plans.length - shown.length;
   return (
-    <Card className="group relative flex min-w-0 flex-col transition hover:border-muted">
+    <Card className={`group relative flex min-w-0 flex-col transition hover:border-muted ${className}`}>
       <Title icon={CalendarClock} color={blockColor.production} right={<LinkArrow />}>
         {/* Ссылка растянута на весь блок. Ссылки записей лежат поверх неё. */}
         <a href={links.production} className="after:absolute after:inset-0 after:rounded-3xl">

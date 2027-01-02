@@ -15,12 +15,12 @@ const PLACES = { shelf: "home.inStock", rug: "home.inWork" } as const;
 type Place = keyof typeof PLACES;
 
 /** Вся пряжа. Переключатель показывает либо склад полосой цветов, либо мотки, взятые в работу. */
-export function YarnStock() {
+export function YarnStock({ className = "" }: { className?: string }) {
   const { s } = useApp();
   const [place, setPlace] = useState<Place>("shelf");
   const skeinsIn = (k: Place) => s.skeins.filter((x) => x.state === k);
   return (
-    <Card className="flex flex-col">
+    <Card className={`flex flex-col ${className}`}>
       {/* Ссылка только стрелка: в блоке свои кнопки. */}
       <Title
         icon={kindIcon.yarn}

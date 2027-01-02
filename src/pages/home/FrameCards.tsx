@@ -26,10 +26,10 @@ export function FrameCards({ className = "" }: { className?: string }) {
       {!cards.length && (
         <a
           href={links.frames}
-          className="flex items-center gap-3 rounded-3xl border-flow p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5 lg:gap-2 lg:p-4"
+          className="flex items-center gap-3 rounded-3xl border-flow p-4 font-semibold transition hover:border-muted active:scale-[.98] sm:p-5 lg:flex-col lg:items-start lg:justify-center lg:gap-2 lg:p-4"
         >
           <FrameIcon aria-hidden className={`size-5 shrink-0 ${stageColor.tufting}`} />
-          <span className="flex-1">{t("frames.add")}</span>
+          <span className="flex-1 lg:flex-none">{t("frames.add")}</span>
           <ArrowRight aria-hidden className="size-6 shrink-0 lg:size-5" />
         </a>
       )}
@@ -44,11 +44,12 @@ function progress(canvas: Canvas, rugs: Rug[]): string {
 }
 
 /** У лежачей карточки макет небольшой, у стоячей это квадрат во всё свободное место. Высоту карточке он не задаёт, только наименьшую. */
-const PICTURE = "size-20 shrink-0 place-items-center lg:grid lg:h-auto lg:w-full lg:grow lg:[container-type:size]";
+const PICTURE =
+  "size-20 shrink-0 place-items-center lg:grid lg:h-auto lg:w-full lg:grow lg:p-3 lg:[container-type:size]";
 const SQUARE = "size-full rounded-xl lg:size-[min(100cqw,100cqh)] lg:rounded-2xl";
 
-/** Лежачая: слева макет, рядом текст, справа стрелка. Стоячая: макет и одна строка под ним, остальное слышно из aria-label.
- *  Нажимается вся. Цветная, если на раме есть полотно. isOnly: рама одна, и её имя в стоячей карточке не нужно. */
+/** Лежачая: слева макет, рядом текст, справа стрелка. Стоячая: макет и подпись под ним, остальное слышно из aria-label.
+ *  Нажимается вся. Если на раме есть полотно, лежачая цветная вся, а стоячая только за макетом: подпись там как в соседних блоках. isOnly: рама одна, и её имя в стоячей карточке не нужно. */
 type FrameCardProps = { frame: Frame; canvas?: Canvas; rugs: Rug[]; isOnly: boolean };
 function FrameCard({ frame, canvas, rugs, isOnly }: FrameCardProps) {
   const sub = canvas ? "font-semibold text-on-brand" : "text-muted",
@@ -63,9 +64,11 @@ function FrameCard({ frame, canvas, rugs, isOnly }: FrameCardProps) {
     <a
       href={links.frame(frame.id)}
       aria-label={label.filter(Boolean).join(", ")}
-      className={`group flex min-w-0 items-center gap-4 lg:flex-col lg:items-stretch lg:gap-2 rounded-3xl p-4 transition active:scale-[.98] ${canvas ? "border border-transparent bg-brand bg-brand-flow bg-origin-border text-on-brand hover:brightness-110" : "border-flow hover:border-muted"}`}
+      className={`group flex min-w-0 items-center gap-4 rounded-3xl p-4 transition lg:flex-col lg:items-stretch lg:gap-0 lg:overflow-hidden lg:p-0 active:scale-[.98] ${canvas ? "border border-transparent bg-brand bg-brand-flow bg-origin-border text-on-brand hover:brightness-110 lg:border-flow lg:text-ink" : "border-flow hover:border-muted"}`}
     >
-      <span className={`${PICTURE} ${isOnly ? "lg:min-h-36" : "lg:min-h-32"}`}>
+      <span
+        className={`${PICTURE} ${isOnly ? "lg:min-h-38" : "lg:min-h-36"} ${canvas ? "lg:bg-brand lg:bg-brand-flow lg:text-on-brand" : ""}`}
+      >
         {canvas?.mockup ? (
           <img src={fileUrl(canvas.mockup)} alt="" className={`${SQUARE} object-cover lg:object-contain`} />
         ) : (
@@ -89,15 +92,17 @@ function FrameCard({ frame, canvas, rugs, isOnly }: FrameCardProps) {
       >
         <ArrowRight className="size-6" />
       </span>
-      <span className="hidden text-sm lg:block lg:max-xl:text-xs">
-        {!isOnly && <span className="block break-words font-semibold">{frame.name}</span>}
+      <span className="hidden px-3 py-2 text-sm leading-tight lg:block">
+        {!isOnly && <span className="block break-words font-medium">{frame.name}</span>}
         {canvas ? (
-          <span className="flex flex-wrap justify-between gap-x-2">
-            <span className="font-semibold">{t("home.monthCount", { n: rugs.length })}</span>
-            <span className="text-on-brand/90">{day(canvas.stretched_on)}</span>
+          <span className="flex flex-wrap items-baseline justify-between gap-x-2">
+            <span className={isOnly ? "font-medium" : "text-xs text-muted"}>
+              {t("home.monthCount", { n: rugs.length })}
+            </span>
+            <span className="text-xs text-muted">{day(canvas.stretched_on)}</span>
           </span>
         ) : (
-          <span className={`block text-muted ${isOnly ? "text-center" : ""}`}>{t("home.frameFree")}</span>
+          <span className={`block text-xs text-muted ${isOnly ? "text-center" : ""}`}>{t("home.frameFree")}</span>
         )}
       </span>
     </a>

@@ -39,11 +39,25 @@ export function look(grids: Record<string, string>): Look {
       }
     }
   }
+  /** Блоки сетки в том порядке, в каком их ставит order. Обёртка с display: contents сама места не занимает, вместо неё её блоки. */
+  const itemsOf = (el: Element): Element[] =>
+    [...el.children]
+      .flatMap((x) => (getComputedStyle(x).display === "contents" ? [...x.children] : [x]))
+      .sort((a, b) => Number(getComputedStyle(a).order) - Number(getComputedStyle(b).order));
   const measured: Record<string, Grid> = {};
   for (const [name, selector] of Object.entries(grids)) {
     const el = document.querySelector(selector);
     if (!el) throw new Error(`Нет блока ${name}: ${selector}`);
-    measured[name] = { box: box(el), items: [...el.children].map(box).filter((x) => x.w) };
+    // Сетка, которая на этой ширине распалась, меряется вместе с внешней.
+    const isGrid = getComputedStyle(el).display !== "contents";
+    measured[name] = {
+      box: box(el),
+      items: isGrid
+        ? itemsOf(el)
+            .map(box)
+            .filter((x) => x.w)
+        : [],
+    };
   }
   const scrolled = [document.documentElement, ...document.querySelectorAll("dialog[open] .scroll-area")];
   const sideScroll = Math.max(...scrolled.map((x) => x.scrollWidth - x.clientWidth));

@@ -16,7 +16,7 @@ const PLACES = COLUMNS * 2;
 const CELL = "border-line px-1 py-1.5 sm:px-2 lg:max-xl:px-1 not-nth-[3n+1]:border-l nth-[n+4]:border-t";
 
 /** Что пора заказать. Контур появляется, только когда есть что заказать. */
-export function LowStock() {
+export function LowStock({ className = "" }: { className?: string }) {
   const { s } = useApp();
   const low = s.minimums.map((m) => planLine(s, m)).filter((l) => l.low);
   const shown = low.length > PLACES ? low.slice(0, PLACES - 1) : low,
@@ -24,7 +24,7 @@ export function LowStock() {
     // Во второй строке пустые места тоже рисуем, иначе линии обрывались бы.
     empty = low.length > COLUMNS ? Math.max(0, PLACES - low.length) : 0;
   return (
-    <LinkCard href={links.plan} accent={low.length > 0}>
+    <LinkCard href={links.plan} accent={low.length > 0} className={className}>
       <Title icon={TriangleAlert} tone={low.length ? "accent" : undefined} color={blockColor.low} right={<LinkArrow />}>
         {t("home.low")}
       </Title>

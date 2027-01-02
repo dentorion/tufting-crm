@@ -98,6 +98,7 @@ async function checkHome(name: string) {
       total = 0,
       before = 0;
     for (const [width, { grids }] of seen) {
+      if (!grids[grid].items.length) continue;
       const now = columnsOf(grids[grid]),
         wide = grids[grid].box.w;
       if (grid === "рамы" && width >= MENU_WIDTH && before < MENU_WIDTH) [columns, total] = [0, 0];

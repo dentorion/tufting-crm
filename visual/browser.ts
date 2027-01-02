@@ -82,7 +82,8 @@ export async function openBrowser() {
       return Buffer.from((await send("Page.captureScreenshot")).data, "base64");
     },
     async close() {
-      await send("Browser.close").catch(() => {});
+      // Ответа не ждём: браузер может закрыться раньше, чем пришлёт его.
+      send("Browser.close").catch(() => {});
       await exited;
       rmSync(profile, { recursive: true, force: true, maxRetries: 10, retryDelay: 200 });
     },
